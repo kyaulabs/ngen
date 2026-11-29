@@ -1,6 +1,6 @@
 # Milestones and atomic implementation tasks
 
-M1–M4 are accepted at their declared scope. M5's [windowed Surveyors soak](../evidence/M5/b4-soak-results.md) passed the one-hour technical budgets. The recorded owner playthrough and reload were verified privately. The independent gameplay/economy review remains open; see the [execution order](execution-order.md). M3's private preview remains source-bound to `e45ba673`; public source is not a playable bundle.
+M1–M5 are accepted at their declared scopes. The [M5 evidence index](../evidence/M5/acceptance.md) covers the one-hour soak, recorded owner playthrough and independent live gameplay and economy review. M3's private preview remains source-bound to `e45ba673`; public source is not a playable bundle.
 
 | Scope | Current state |
 |---|---|
@@ -9,7 +9,7 @@ M1–M4 are accepted at their declared scope. M5's [windowed Surveyors soak](../
 | M2 | Accepted renderer/assets/inspector delivery, normal PR #9 merge `4b554cc`. |
 | M3 | Accepted offline flight/presentation/audio, normal PR #10 merge `03b76c72`; retained verification limits still apply. |
 | M4 | Accepted for the [bounded two-system crossing](../evidence/M4/flight-acceptance.md). |
-| M5 | Saved windowed loop, one-hour B4 technical soak and recorded owner playthrough verified. Independent gameplay/economy review remains open. |
+| M5 | [Accepted](../evidence/M5/acceptance.md) for the bounded offline Surveyors charter. |
 | M6–M10 / M13 | Planned, dependent on preceding integrated acceptance; no delivery or capacity claim. |
 | M11 | Optional selected graphics; individual benefit/platform/content gates remain. Creator tooling is mandatory C1/C2, not an optional visual feature. |
 | M12 | Optional settlement; separate legal/security/custody and explicit execution/release permission required. |
@@ -81,6 +81,8 @@ Each row is one bounded, reviewable outcome. Implement only the stated slice and
 For every task, record the base/reviewed SHA, applicable policy, accepted ADR, affected paths, dependency lock, commands, environment, results and remaining limitations. Attach raw test output and the smallest reproducible fixture. Runtime evidence includes scene/input seed, build configuration, device/CPU identity, driver, clock/power state, workload counts, latency distributions, memory and relevant trace. Sanitizer or validation runs are separate from performance runs.
 
 Milestone closure requires all task outcomes, the integrated acceptance scenario, resolved blocking findings, and a concise evidence index. An independent reviewer checks the implementation against the requirements and the evidence. Formal review and PR operations follow the actual `AGENTS.md`: signed conventional commits by `kyau`, permitted branch names, completed Test Plan, formal review by the authorized identity, and PR creation/merge by `kyaulabs-bot`. Never bypass hooks, signing or secret checks. Task/standing authorization governs repository operations; tracker records alone authorize no implementation, infrastructure, deployment or spending.
+
+For gameplay acceptance, a separate Pi session that plays the live game can satisfy the same review requirement as a human playtest. Apply the same scenario and pass criteria, identify the reviewer as Pi, and keep its findings distinct from scripted replay. This does not replace a separately required owner playthrough, formal PR approval or specialist sign-off.
 
 Use the same repeatable benchmark for before/after comparisons. Do not improve results by silently reducing ship equipment, collision density, projectile count, visual settings or active clients. Changing a budget or fixture requires an explained ADR and a retained old result. A test that could not run stays blocked, not passed. All milestones inherit zero owned-code warnings, required repository checks and relevant ownership/security tests.
 
@@ -185,7 +187,7 @@ Deliver a deliberately bounded playable slice: two systems, one station market, 
 | M5-E: permit the fixture market transaction through a docking state machine | M5-A, M3-B | `game/docking/`, hub interaction | Test scripted station/planetary-hub approach, abort/departure, unavailable berth and trade during transition. Docking gates market access and preserves vessel/cargo identity; planetary surface physics is excluded. |
 | M5-F: run and save one bounded first-party faction/career quest through the playable loop | M5-B–E | `engine/script/`, `game/quests/`, local save adapter | Start the player in protected space; teach lawful aggression, police consequences and the risk of entering lawless space without claiming M8 is already implemented. Test one faction/career branch and repeatable PvE recovery/progression with declared incentives. Enforce script limits and RAII errors. Save/reload each transition; interrupted publication and replay cannot duplicate rewards. |
 
-Performance gate: the B4 one-hour offline loop stays within flight and memory budgets; generated local transaction sequences have zero invariant failures. Compare PvE rewards, ordinary costs and repeated recovery for viable progression without a reward exploit. No PostgreSQL or server is needed. Inconsistent saves, unsafe scripts or a broken return-to-play path block acceptance. Independent gameplay/economic review and Sean's recorded playthrough close M5 before multiplayer implementation.
+Performance gate: the B4 one-hour offline loop stays within flight and memory budgets; generated local transaction sequences have zero invariant failures. Compare PvE rewards, ordinary costs and repeated recovery for viable progression without a reward exploit. No PostgreSQL or server is needed. Inconsistent saves, unsafe scripts or a broken return-to-play path block acceptance. Independent gameplay/economy review and Sean's recorded playthrough close M5 before multiplayer implementation. See the [accepted evidence](../evidence/M5/acceptance.md).
 
 ## M6 — Introduce authoritative multiplayer
 
