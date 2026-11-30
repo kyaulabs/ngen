@@ -24,9 +24,9 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **22 — [C2-E #81](https://github.com/kyaulabs/ngen/issues/81)**; [integrated local creator workflow](../evidence/C2/creator-workflow.md). |
+| Last completed step | **22 — [C2-E #81](https://github.com/kyaulabs/ngen/issues/81)**; [integrated local creator workflow](../evidence/C2/creator-workflow.md). |
 | Entry gates for 22a | [M5 offline acceptance](../evidence/M5/acceptance.md), C1 and C2 are complete at their declared scopes. |
-| Next numbered step | **22a — [M6 handoff #131](https://github.com/kyaulabs/ngen/issues/131)**; prove the offline slice in a separate Space MMO repository against a pinned NGEN source release. Repository setup and implementation still require authorization. |
+| Current handoff | **22a — [M6 handoff #131](https://github.com/kyaulabs/ngen/issues/131)**; [Nullfield's playable verification](https://github.com/kyaulabs/ngen/issues/131#issuecomment-7285818194) passed on `develop`. Wait for the tested change to reach Nullfield's `main`, then verify #131 closure. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -116,7 +116,7 @@ validation path or a shortcut to host/production authority.
 | 20 | [x] | [C1-F #76](https://github.com/kyaulabs/ngen/issues/76) | Accept an independently used creator workflow and packaged non-space game. |
 | 21 | [x] | [C2-D #80](https://github.com/kyaulabs/ngen/issues/80) | Inspect/control only an owned development playtest. |
 | 22 | [x] | [C2-E #81](https://github.com/kyaulabs/ngen/issues/81) | Prove game creation and abuse containment through real MCP messages. |
-| 22a | [ ] | [M6 handoff #131](https://github.com/kyaulabs/ngen/issues/131) | Run the offline slice in its own repo against a pinned NGEN release. [SDK prerequisite #191](https://github.com/kyaulabs/ngen/issues/191) covers the public flight and crossing boundary, not acceptance of the game. |
+| 22a | [ ] | [M6 handoff #131](https://github.com/kyaulabs/ngen/issues/131) | Nullfield's clean-checkout offline run passed against NGEN v0.24.0; [SDK prerequisite #191](https://github.com/kyaulabs/ngen/issues/191) is closed. Promotion of the tested Nullfield change to `main` and #131 closure remain pending. |
 
 **Before 17/21:** establish explicit project execution authority, proven host
 isolation, bounded owned jobs and development sessions. No credential inheritance,
@@ -137,9 +137,10 @@ C1/C2 releases can ship independently of MMO production, when separately authori
 ## 23–28: Authoritative multiplayer
 
 After M5 and full C1/C2 acceptance, finish **22a before 23**: prove the offline
-slice from a clean Space MMO checkout before assembling its server. Game design
-and website work can start earlier. Keep transport and database dependencies out
-of the offline game and generic engine path.
+slice from a clean Space MMO checkout, promote the tested change to the game's
+`main` and verify #131 closure before assembling its server. Game design and
+website work can start earlier. Keep transport and database dependencies out of
+the offline game and generic engine path.
 
 | Step | Done | Issue | Outcome |
 |---|---|---|---|
@@ -323,5 +324,6 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 20 — C1-F | [Creator acceptance](../evidence/C1/creator-acceptance.md); [bootstrap fix #181](https://github.com/kyaulabs/ngen/pull/181) | A separate, owner-approved Pi walkthrough reproduced the modified 64 mm board from its source package and verified the corrected toolchain setup in a fresh checkout and empty Conan cache. No independent human or M5 sign-off is claimed. |
 | 21 — C2-D | [PR #184](https://github.com/kyaulabs/ngen/pull/184); [owned playtest evidence](../evidence/C2/owned-playtest.md) | Separate board-only grant exercised start, inspect, reload and stop over stdio. Stale/foreign sessions were denied and teardown left the other client running. [Integration CPU](https://github.com/kyaulabs/ngen/actions/runs/46051254950) passed 4/4. No live control at this checkpoint. |
 | 22 — C2-E | [PR #187](https://github.com/kyaulabs/ngen/pull/187); [integrated stdio evidence](../evidence/C2/creator-workflow.md) | A scripted client created, edited, tested, played and packaged a fresh board under separate grants. Stale identities, a bounded request burst and cancellation passed. [Integration CPU](https://github.com/kyaulabs/ngen/actions/runs/46112542176) passed 4/4. No AI-host usability or M5 acceptance is claimed. |
+| 22a — Nullfield playable verification | [Acceptance evidence](https://github.com/kyaulabs/ngen/issues/131#issuecomment-7285818194); [Nullfield PR #3](https://github.com/kyaulabs/nullfield/pull/3) | A clean Nullfield checkout at `dadd25e8f22b295dae5c479eb3280b9c2657e9ff` used the installed [NGEN v0.24.0](https://github.com/kyaulabs/ngen/releases/tag/v0.24.0) Flight and Assets SDK. Release and instrumented CTests each passed 3/3. Automated keyboard input drove the actual offline SDL window through victory, loss/recovery/salvage, and save/reopen with unchanged receipts and save bytes on replay. This was not a human review. Signed `develop` merge `af03b035157f43a82f5885f713bef134f553ec8e` contains the exact tested tree; `main` promotion and #131 closure are pending. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
