@@ -63,5 +63,6 @@ python3 tools/b4_report.py docs/evidence/M5/b4-soak-trace.csv
 Shorter Vulkan-validation and strict ASan/UBSan/LSan runs exercised the
 workload separately from timing. Native save and script tests rejected damaged
 saves, malformed rules and instruction/heap overruns. The one-hour test is
-technical evidence, not the independent gameplay/economy review or Sean's
-recorded interactive playthrough. Those two gates remain open.
+technical evidence, not a playthrough. See the [M5 acceptance index](acceptance.md)
+for the separate independent gameplay/economy review and recorded owner
+playthrough.

@@ -25,8 +25,8 @@ engine, game or MCP implementation.
 | Field | Value |
 |---|---|
 | Last verified step | **22 — [C2-E #81](https://github.com/kyaulabs/ngen/issues/81)**; [integrated local creator workflow](../evidence/C2/creator-workflow.md). |
-| Open gate | **M5 integrated acceptance**; the B4 technical gate and recorded owner playthrough with reload are verified. The independent gameplay/economy review is pending. |
-| Next numbered step | **22a — [M6 handoff #131](https://github.com/kyaulabs/ngen/issues/131)**; blocked on M5 acceptance. |
+| Entry gates for 22a | [M5 offline acceptance](../evidence/M5/acceptance.md), C1 and C2 are complete at their declared scopes. |
+| Next numbered step | **22a — [M6 handoff #131](https://github.com/kyaulabs/ngen/issues/131)**; prove the offline slice in a separate Space MMO repository against a pinned NGEN source release. Repository setup and implementation still require authorization. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -116,23 +116,19 @@ validation path or a shortcut to host/production authority.
 | 20 | [x] | [C1-F #76](https://github.com/kyaulabs/ngen/issues/76) | Accept an independently used creator workflow and packaged non-space game. |
 | 21 | [x] | [C2-D #80](https://github.com/kyaulabs/ngen/issues/80) | Inspect/control only an owned development playtest. |
 | 22 | [x] | [C2-E #81](https://github.com/kyaulabs/ngen/issues/81) | Prove game creation and abuse containment through real MCP messages. |
-| 22a | [ ] | [M6 handoff #131](https://github.com/kyaulabs/ngen/issues/131) | Start runnable Space MMO development in its own repo against a pinned NGEN release. |
+| 22a | [ ] | [M6 handoff #131](https://github.com/kyaulabs/ngen/issues/131) | Run the offline slice in its own repo against a pinned NGEN release. [SDK prerequisite #191](https://github.com/kyaulabs/ngen/issues/191) covers the public flight and crossing boundary, not acceptance of the game. |
 
 **Before 17/21:** establish explicit project execution authority, proven host
 isolation, bounded owned jobs and development sessions. No credential inheritance,
 unrestricted shell, live shard or implicit network/spending/publication grant.
-**After 18:** close M5's saved one-hour offline loop, recovery/progression/invariant
-gates and recorded owner playthrough. The [windowed voyage checkpoint](../evidence/M5/windowed-voyage.md)
-uses live controls and a streamed frontier landmark over the
-[saved native voyage](../evidence/M5/saved-voyage.md). The [one-hour B4 result](../evidence/M5/b4-soak-results.md)
-met the flight, memory and separate market-latency budgets. The owner playthrough
-and reload were verified locally; the recordings and save are not published.
-The independent gameplay/economy review still gates M5. Teaching security
-rules is not a substitute for M8 enforcement.
+**After 18:** [M5 offline acceptance](../evidence/M5/acceptance.md) records the
+saved windowed loop, one-hour B4 run, recorded owner playthrough and independent
+live gameplay/economy review. The recordings, saves and raw playtest logs stay
+local. Teaching security rules is not a substitute for M8 enforcement.
 
-**Sequencing exception:** The owner authorized step 19 while that review is
-pending. C1-E depends on C1-A–D, not M5 acceptance. This does not waive the
-review or permit step 22a or runnable multiplayer work.
+**Sequencing exception:** The owner authorized step 19 while the M5 review was
+pending. C1-E depends on C1-A–D, not M5 acceptance. This did not waive M5's
+review requirement for step 22a.
 **After 20:** accept the independently used C1 workflow and supported sample/package
 results. **After 22:** accept C2's real protocol/authoring/build/play and abuse/cleanup
 checks. A scripted MCP client is protocol evidence, not fabricated AI-host usage.

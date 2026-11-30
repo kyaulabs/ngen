@@ -15,7 +15,7 @@ def run(*args, env=None):
     subprocess.run(args, check=True, timeout=90, env=env)
 
 
-def verify(build, toolchain, preset, renderer):
+def verify(build, toolchain, preset, renderer, flight):
     configuration = "Release" if preset == "release" else "Debug"
     if not toolchain.is_file():
         raise ValueError(f"Missing locked build toolchain: {toolchain}")
@@ -32,6 +32,9 @@ def verify(build, toolchain, preset, renderer):
                 raise ValueError(f"Unexpected installed header-tree entry: {path.relative_to(includes)}")
         if renderer and not (prefix / "share/doc/ngen/licenses/vma.txt").is_file():
             raise ValueError("The renderer prefix is missing the embedded VMA notice")
+        for private in ("physics", "flight", "travel", "quests", "Jolt"):
+            if (includes / private).exists():
+                raise ValueError(f"SDK installed a private flight header tree: {private}")
 
         source = shutil.copytree(FIXTURE, workspace / "consumer source")
         configure = ("cmake", "-S", source, "-G", "Ninja", f"-DCMAKE_BUILD_TYPE={configuration}",
@@ -44,17 +47,23 @@ def verify(build, toolchain, preset, renderer):
                        UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1")
         elif preset == "tsan":
             env["TSAN_OPTIONS"] = "halt_on_error=1"
-        for name in ("headless", "renderer") if renderer else ("headless",):
+        for name, enabled in (("headless", True), ("renderer", renderer), ("flight", flight)):
+            if not enabled:
+                continue
             consumer = workspace / name
-            flag = "ON" if name == "renderer" else "OFF"
-            run(*configure, "-B", consumer, f"-DWITH_RENDERER={flag}")
+            flags = () if name == "headless" else (f"-DWITH_{name.upper()}=ON",)
+            run(*configure, "-B", consumer, *flags)
             run("cmake", "--build", consumer, "--parallel", "2")
             run("ctest", "--test-dir", consumer, "--output-on-failure", "--no-tests=error", env=env)
-        if not renderer:
-            result = subprocess.run((*configure, "-B", workspace / "missing-renderer", "-DWITH_RENDERER=ON"),
+        for component, enabled in (("Renderer", renderer), ("Flight", flight)):
+            if enabled:
+                continue
+            result = subprocess.run((*configure, "-B", workspace / f"missing-{component.lower()}",
+                                     f"-DWITH_{component.upper()}=ON"),
                                     capture_output=True, text=True, timeout=90)
-            if result.returncode == 0 or "This SDK prefix has no Renderer component" not in result.stderr:
-                raise ValueError(f"Expected an explicit missing Renderer diagnostic:\n{result.stdout}{result.stderr}")
+            diagnostic = f"This SDK prefix has no {component} component"
+            if result.returncode == 0 or diagnostic not in result.stderr:
+                raise ValueError(f"Expected: {diagnostic}\n{result.stdout}{result.stderr}")
 
 
 def main():
@@ -62,11 +71,12 @@ def main():
     parser.add_argument("build", type=Path)
     parser.add_argument("preset", choices=("debug", "release", "asan", "tsan"))
     parser.add_argument("--renderer", action="store_true")
+    parser.add_argument("--flight", action="store_true")
     parser.add_argument("--toolchain", type=Path)
     args = parser.parse_args()
     build = args.build.resolve()
     toolchain = args.toolchain or build / "conan_toolchain.cmake"
-    verify(build, toolchain.resolve(), args.preset, args.renderer)
+    verify(build, toolchain.resolve(), args.preset, args.renderer, args.flight)
 
 
 if __name__ == "__main__":
