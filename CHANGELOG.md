@@ -1,4 +1,18 @@
 ## 📜 Changelog
+### [0.24.0](https://github.com/kyaulabs/ngen/releases/tag/v0.24.0)
+
+#### 📝 Documentation
+
+- **roadmap:** Record M5 offline gameplay acceptance ([b197189](https://github.com/kyaulabs/ngen/commit/b1971893feee90e9f13c479c5bfd9677e9d10ddc))
+
+- **roadmap:** Record M5 offline gameplay acceptance (#190) ([f467aa7](https://github.com/kyaulabs/ngen/commit/f467aa7a4ecd406a8cf89ae49e229e4ce752180a))
+
+#### 🚀 Features
+
+- **sdk:** Expose native flight and prepared crossings ([740e077](https://github.com/kyaulabs/ngen/commit/740e07713571f568dbfc6d89ae6ed56e0089d447))
+
+- **sdk:** Expose native flight and prepared crossings (#192) ([a345c62](https://github.com/kyaulabs/ngen/commit/a345c62473d572129681c19f81d8b2c09d252391))
+
 ### [0.23.0](https://github.com/kyaulabs/ngen/releases/tag/v0.23.0)
 
 #### 🚀 Features
