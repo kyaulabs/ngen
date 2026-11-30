@@ -116,7 +116,7 @@ validation path or a shortcut to host/production authority.
 | 20 | [x] | [C1-F #76](https://github.com/kyaulabs/ngen/issues/76) | Accept an independently used creator workflow and packaged non-space game. |
 | 21 | [x] | [C2-D #80](https://github.com/kyaulabs/ngen/issues/80) | Inspect/control only an owned development playtest. |
 | 22 | [x] | [C2-E #81](https://github.com/kyaulabs/ngen/issues/81) | Prove game creation and abuse containment through real MCP messages. |
-| 22a | [ ] | [M6 handoff #131](https://github.com/kyaulabs/ngen/issues/131) | Start runnable Space MMO development in its own repo against a pinned NGEN release. |
+| 22a | [ ] | [M6 handoff #131](https://github.com/kyaulabs/ngen/issues/131) | Run the offline slice in its own repo against a pinned NGEN release. [SDK prerequisite #191](https://github.com/kyaulabs/ngen/issues/191) covers the public flight and crossing boundary, not acceptance of the game. |
 
 **Before 17/21:** establish explicit project execution authority, proven host
 isolation, bounded owned jobs and development sessions. No credential inheritance,
