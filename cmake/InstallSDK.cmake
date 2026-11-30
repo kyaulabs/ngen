@@ -36,6 +36,19 @@ if(TARGET ngen_assets)
   install(EXPORT NGENAssetsTargets NAMESPACE NGEN:: DESTINATION "${ngen_sdk_cmake_dir}")
 endif()
 
+if(TARGET ngen_flight_sdk)
+  ngen_sdk_headers(ngen_coordinates engine/world/coordinates/position.hpp)
+  set_target_properties(ngen_flight_sdk PROPERTIES EXPORT_NAME flight EXPORT_NO_SYSTEM ON)
+  foreach(target IN ITEMS coordinates physics flight travel)
+    set_target_properties(ngen_${target} PROPERTIES EXPORT_NAME detail_${target})
+  endforeach()
+  # Static link closure only. The native physics, pilot and travel headers stay private.
+  install(TARGETS ngen_flight_sdk ngen_coordinates ngen_physics ngen_flight ngen_travel
+    EXPORT NGENFlightTargets ARCHIVE DESTINATION "${ngen_sdk_lib_dir}"
+    FILE_SET HEADERS DESTINATION "${ngen_sdk_include_dir}")
+  install(EXPORT NGENFlightTargets NAMESPACE NGEN:: DESTINATION "${ngen_sdk_cmake_dir}")
+endif()
+
 if(TARGET ngen_render)
   ngen_sdk_headers(ngen_render_contract engine/render/capabilities.hpp)
   ngen_sdk_headers(ngen_render engine/render/context.hpp engine/render/environment.hpp

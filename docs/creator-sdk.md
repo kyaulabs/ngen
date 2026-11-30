@@ -63,10 +63,62 @@ when the SDK is built with `NGEN_BUILD_ASSETS=ON`. Only a consumer requesting it
 resolves zlib. See the [standalone starter](creator-project.md) for a project
 that cooks and loads its own scene without linking a renderer.
 
+## Native flight and crossings
+
+The optional `Flight` component is headless. It exposes one contact vessel at
+60 ticks per second, direct piloting, tactical approach and berth-to-berth
+travel via `navigation/session.hpp`. Build and verify it on the locked Linux
+flight graph:
+
+```sh
+sh tools/prepare.sh flight-release
+cmake --preset flight-release -DNGEN_INSTALL_SDK=ON
+cmake --build --preset flight-release --target ngen_simulation ngen_flight_sdk
+python3 tests/sdk_consumer.py build/flight-release release --flight
+cmake --install build/flight-release --prefix "$PWD/build/sdk-flight-release"
+```
+
+Configure your own project against that prefix and the matching
+`build/flight-release/conan_toolchain.cmake`. Request `Flight` explicitly:
+
+```cmake
+find_package(NGEN CONFIG REQUIRED COMPONENTS Flight)
+target_link_libraries(my_game PRIVATE NGEN::flight)
+```
+
+`ngen::navigation::Session` starts at the initial route's source berth. Its
+owner stages intents for the **next** tick and calls `step()` at 60 Hz. The
+latest pilot input persists until replaced; a `Destination` switches to
+Tactical and zero local metres targets the berth. Copied snapshots give the
+local pose, orientation, velocity and frame for presentation. Call all session
+methods on one thread; snapshots can be copied to other threads.
+
+- The application supplies a route, its collision revision and policy. To arm
+  it, call `begin_from_berth` at the **current** tick with a settled Tactical
+  vessel at the berth and no unapplied intent. Cancel before commitment to
+  keep the source body. Otherwise the next `step()` commits the trip. There
+  is no local body in transit or while waiting at exit.
+- At exit, call `arrive` at the current tick with the active trip and the
+  destination's collision profile. Omit the site while data is not ready; an
+  explicit empty site is valid. The profile must match the destination origin
+  and revision, fit at most 127 static boxes and leave the berth clear. The
+  call borrows the data only during admission. Success publishes a fresh
+  native contact body at the same tick; rejected arrivals do not advance the
+  tick or consume the command sequence. Resume local piloting or supply a
+  return route. Publish game-side effects only after successful arrival.
+
+See the [standalone consumer](../tests/sdk_consumer/flight.cpp) for concrete
+commands and a two-way route, and its [verification results](evidence/C1/native-flight-sdk.md).
+No asset streaming or I/O happens in `Session`.
+Quest rules, markets, saves, vessel identity beyond the session, UI and assets
+belong to the game. Only requesting `Flight` resolves the matching Jolt 5.6
+package; `NGEN::detail_*` targets are link details, not supported entry points.
+
 The install copies static NGEN archives, explicitly listed headers, package
 metadata, the project license, and the VMA notice when the renderer is built.
-It does not install external dependency packages, internal renderer headers,
-flagship code, demo assets, private fonts, tools, or network/MCP services.
+It does not install external dependency packages, native implementation
+headers, flagship gameplay, demo assets, private fonts, tools, or network/MCP
+services.
 Use matching locked dependencies and preserve their notices and the NGEN
 [AGPL license](../LICENSE). Keep the corresponding source and its build inputs
 when redistributing binaries as required by the applicable terms. Building a game
