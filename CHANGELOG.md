@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.26.0](https://github.com/kyaulabs/ngen/releases/tag/v0.26.0)
+
+#### 🚀 Features
+
+- **net:** Admit authenticated loopback sessions ([aa75a48](https://github.com/kyaulabs/ngen/commit/aa75a4817a5d916237ca08a94b741c41a1960572))
+
+- **net:** Admit authenticated loopback sessions (#200) ([600efc7](https://github.com/kyaulabs/ngen/commit/600efc70668c3b8a36a505ce5a91a826c21ddd87))
+
 ### [0.25.0](https://github.com/kyaulabs/ngen/releases/tag/v0.25.0)
 
 #### 📝 Documentation
