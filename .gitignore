@@ -8,6 +8,8 @@
 # Native build outputs (planning policy unchanged)
 /build/
 /CMakeUserPresets.json
+/recipes/gamenetworkingsockets/test_package/build/
+/recipes/gamenetworkingsockets/test_package/CMakeUserPresets.json
 /tools/__pycache__/
 
 # Logs

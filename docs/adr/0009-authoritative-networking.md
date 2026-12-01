@@ -25,6 +25,20 @@ Encryption does not identify a game account by itself. The project owns replicat
 
 B5 32-client adverse-network trace, malformed packet corpus, reconnect/replay tests and bandwidth measurements. Increase CCU only after bounded memory/queues and latency tails pass. Add lag-compensated weapons only with an explicit abuse/tolerance policy.
 
+## M6-B scope: short-lived certificates
+
+For the isolated M6-B fixture, the owner selected GNS certificates for both
+transport identity and game admission instead of separate signed tickets.
+Use one explicit project root and provision short-lived native leaves out of
+band. A client pins its expected server identity; a listener checks its own
+allowlist after GNS verifies the certificate. A fresh challenge on that
+connection completes admission; it grants no game command authority.
+
+This choice does not select a production issuer, account service, public
+listener, revocation service or hosting. The fixture is Linux loopback only.
+Keep this ADR Proposed for the broader M6 design. See the
+[M6-B verification](../evidence/M6/authenticated-loopback.md).
+
 ## Evidence
 
 See the [detailed specification and primary sources](../planning/simulation-network-persistence.md). This record contains a proposed NGEN decision, not a claim that its tests passed. Record accepted/rejected status, approver, revision and test evidence only after the stated gate.

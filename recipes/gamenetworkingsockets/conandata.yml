@@ -1,0 +1,10 @@
+sources:
+  "1.6.1":
+    url: "https://codeload.github.com/ValveSoftware/GameNetworkingSockets/tar.gz/d534c19aa760df3fb75fd20db13ba1932b8a5463"
+    sha256: "099d4b0ff1837f0f27c83d4ce05869ec1d32136866f69a3336cc137e951189ab"
+patches:
+  "1.6.1":
+    - patch_file: "patches/explicit-issuer.patch"
+      patch_description: "Explicit project root, strict leaf lifetime and pre-provisioned authenticated IP"
+    - patch_file: "patches/protobuf-cxx20.patch"
+      patch_description: "Match the locked Protobuf and Abseil C++20 build"

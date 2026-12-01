@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.28)
+project(NgenGnsConsumer LANGUAGES CXX)
+find_package(GameNetworkingSockets 1.6.1 EXACT CONFIG REQUIRED)
+add_executable(gns_smoke smoke.cpp)
+target_link_libraries(gns_smoke PRIVATE GameNetworkingSockets::static)
+enable_testing()
+add_test(NAME gns_smoke COMMAND gns_smoke)
+set_tests_properties(gns_smoke PROPERTIES TIMEOUT 10)

@@ -176,6 +176,21 @@ jobs:
               exit 1
             fi
           done
+      - name: Verify pinned GNS and authenticated loopback sessions
+        if: matrix.preset == 'release'
+        run: |
+          conan export recipes/gamenetworkingsockets --user=ngen --channel=headless
+          conan install . -pr:h profiles/ci-linux-clang -pr:b profiles/ci-linux-clang \
+            -s:h build_type=Release -s:b build_type=Release -o '&:transport=True' \
+            --lockfile conan-transport.lock --build=missing -c tools.build:jobs=2 -of build/transport-release
+          conan test recipes/gamenetworkingsockets/test_package gamenetworkingsockets/1.6.1@ngen/headless \
+            -pr:h profiles/ci-linux-clang -pr:b profiles/ci-linux-clang \
+            -s:h build_type=Release -s:b build_type=Release --lockfile conan-transport.lock --no-remote
+          cmake --preset transport-release \
+            -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=TRUE -DCMAKE_DISABLE_FIND_PACKAGE_Vulkan=TRUE
+          cmake --build --preset transport-release --target net_sessions_tests
+          sudo unshare --net -- sh -eu -c 'ip link set lo up; exec runuser -u "$1" -- "$2" --preset transport-release -R "^net_sessions$"' sh "$(id -un)" "$(command -v ctest)"
+          clang-tidy-18 '-header-filter=.*/engine/net/.*' -p build/transport-release engine/net/transport/session.cpp tests/net_sessions.cpp
       - name: Build renderer and playable flight contracts with offline shaders
         if: matrix.preset == 'debug' || matrix.preset == 'asan'
         env:
@@ -234,7 +249,7 @@ jobs:
           PRESET: ${{ matrix.preset }}
         run: |
           clang-format-18 --dry-run --Werror engine/world/coordinates/*pp tools/project_template/*.cpp engine/core/*pp engine/jobs/*pp engine/simulation/*pp engine/script/*pp engine/physics/*pp engine/audio/*pp engine/render/*pp engine/assets/*pp engine/tools/*pp tests/*.cpp tests/*.hpp apps/sim_harness/*.cpp apps/quest_survey/*.cpp apps/render_probe/*.cpp apps/resource_probe/*.cpp apps/probe/*pp apps/asset_probe/*.cpp apps/scene_probe/*.cpp apps/scene_workload/*pp apps/inspector_probe/*.cpp apps/flight_demo/*pp game/flight/*pp game/economy/*pp game/mining/*pp game/combat/*pp game/lifecycle/*pp game/docking/*pp game/quests/*pp recipes/joltphysics/test_package/*.cpp tools/assetc/*pp tools/gpu_memory/*pp
-          clang-format-18 --dry-run --Werror samples/docking/main.cpp sdk/navigation/*pp tests/sdk_consumer/flight.cpp apps/quest_survey/console.hpp apps/server/main.cpp
+          clang-format-18 --dry-run --Werror samples/docking/main.cpp sdk/navigation/*pp tests/sdk_consumer/flight.cpp apps/quest_survey/console.hpp apps/server/main.cpp engine/net/transport/*pp recipes/gamenetworkingsockets/test_package/*.cpp
           clang-tidy-18 -p "build/$PRESET" engine/core/values.cpp engine/core/entities.cpp engine/jobs/jobs.cpp engine/simulation/simulation.cpp engine/world/coordinates/position.cpp engine/effects/particles.cpp game/economy/local_market.cpp game/mining/site.cpp game/combat/arena.cpp game/lifecycle/session.cpp game/docking/berth.cpp tests/core.cpp tests/jobs.cpp tests/simulation.cpp tests/coordinates.cpp tests/particles.cpp tests/economy.cpp tests/mining.cpp tests/combat.cpp tests/lifecycle.cpp tests/docking.cpp apps/sim_harness/main.cpp
           # Ubuntu restricts unprivileged user namespaces. Create only the
           # network namespace with sudo, then drop back to the runner identity.
