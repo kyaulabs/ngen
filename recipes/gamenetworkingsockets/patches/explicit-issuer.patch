@@ -1,0 +1,227 @@
+diff --git a/include/steam/steamnetworkingsockets.h b/include/steam/steamnetworkingsockets.h
+index 62ec17e..9cd7ecf 100644
+--- a/include/steam/steamnetworkingsockets.h
++++ b/include/steam/steamnetworkingsockets.h
+@@ -23,6 +23,14 @@ STEAMNETWORKINGSOCKETS_INTERFACE bool GameNetworkingSockets_Init( const SteamNet
+ // Close all connections and listen sockets and free all resources
+ STEAMNETWORKINGSOCKETS_INTERFACE void GameNetworkingSockets_Kill();
+ 
++#ifdef STEAMNETWORKINGSOCKETS_NGEN_PKI
++// Set once, before opening any endpoint. Public key points to exactly 32 Ed25519 bytes.
++STEAMNETWORKINGSOCKETS_INTERFACE bool GameNetworkingSockets_NgenSetTrustRoot( const void *pPublicKey, AppId_t appId );
++// Native verified leaf expiry in Unix seconds. Zero if not authenticated.
++STEAMNETWORKINGSOCKETS_INTERFACE uint32 GameNetworkingSockets_NgenPeerExpiry( HSteamNetConnection hConn );
++STEAMNETWORKINGSOCKETS_INTERFACE bool GameNetworkingSockets_NgenLocalCertCurrent();
++#endif
++
+ /// Custom memory allocation methods.  If you call this, you MUST call it exactly once,
+ /// before calling any other API function.  *Most* allocations will pass through these,
+ /// especially all allocations that are per-connection.  A few allocations
+diff --git a/src/steamnetworkingsockets/clientlib/csteamnetworkingsockets.cpp b/src/steamnetworkingsockets/clientlib/csteamnetworkingsockets.cpp
+index 9437078..f53caa6 100644
+--- a/src/steamnetworkingsockets/clientlib/csteamnetworkingsockets.cpp
++++ b/src/steamnetworkingsockets/clientlib/csteamnetworkingsockets.cpp
+@@ -716,6 +716,15 @@ bool CSteamNetworkingSockets::InternalSetCertificate( const void *pCertificate,
+ 		return false;
+ 	}
+ 
++#ifdef STEAMNETWORKINGSOCKETS_NGEN_PKI
++	// This profile provisions keys in-process through GetCertificateRequest.
++	if ( msgCertSigned.has_private_key_data() )
++	{
++		V_strcpy_safe( errMsg, "Bundled private keys are not accepted" );
++		return false;
++	}
++#endif
++
+ 	// Crack the cert, and check the signature.  If *we* aren't even willing
+ 	// to trust it, assume that our peers won't either
+ 	CMsgSteamDatagramCertificate msgCert;
+@@ -723,7 +732,11 @@ bool CSteamNetworkingSockets::InternalSetCertificate( const void *pCertificate,
+ 	const CertAuthScope *pAuthScope = CertStore_CheckCert( msgCertSigned, msgCert, authTime, errMsg );
+ 	if ( !pAuthScope )
+ 	{
++#ifdef STEAMNETWORKINGSOCKETS_NGEN_PKI
++		return false;
++#else
+ 		SpewWarning( "SetCertificate: We are not currently able to verify our own cert!  %s.  Continuing anyway!", errMsg );
++#endif
+ 	}
+ 
+ 	// Extract the identity from the cert
+@@ -2522,6 +2535,31 @@ STEAMNETWORKINGSOCKETS_INTERFACE bool GameNetworkingSockets_Init( const SteamNet
+ 	return true;
+ }
+ 
++#ifdef STEAMNETWORKINGSOCKETS_NGEN_PKI
++STEAMNETWORKINGSOCKETS_INTERFACE bool GameNetworkingSockets_NgenSetTrustRoot( const void *pPublicKey, AppId_t appId )
++{
++	SteamNetworkingGlobalLock lock( "NgenSetTrustRoot" );
++	auto *utils = static_cast<CSteamNetworkingUtils *>( SteamNetworkingUtils() );
++	if ( !s_pSteamNetworkingSockets || appId == 0 || utils->GetAppID() != 0 || !CertStore_SetNgenTrustRoot( pPublicKey ) )
++		return false;
++	utils->SetAppID( appId );
++	return true;
++}
++
++STEAMNETWORKINGSOCKETS_INTERFACE uint32 GameNetworkingSockets_NgenPeerExpiry( HSteamNetConnection hConn )
++{
++	ConnectionScopeLock lock;
++	auto *connection = GetConnectionByHandleForAPI( hConn, lock, "NgenPeerExpiry" );
++	return connection ? connection->GetNgenPeerExpiry() : 0;
++}
++
++STEAMNETWORKINGSOCKETS_INTERFACE bool GameNetworkingSockets_NgenLocalCertCurrent()
++{
++	SteamNetworkingGlobalLock lock( "NgenLocalCertCurrent" );
++	return s_pSteamNetworkingSockets && s_pSteamNetworkingSockets->GetSecondsUntilCertExpiry() > 0;
++}
++#endif
++
+ STEAMNETWORKINGSOCKETS_INTERFACE void GameNetworkingSockets_Kill()
+ {
+ 	SteamNetworkingGlobalLock lock( "GameNetworkingSockets_Kill" );
+@@ -2529,6 +2567,10 @@ STEAMNETWORKINGSOCKETS_INTERFACE void GameNetworkingSockets_Kill()
+ 	{
+ 		s_pSteamNetworkingSockets->Destroy();
+ 		s_pSteamNetworkingSockets = nullptr;
++#ifdef STEAMNETWORKINGSOCKETS_NGEN_PKI
++		CertStore_Reset();
++		static_cast<CSteamNetworkingUtils *>( SteamNetworkingUtils() )->TEST_ResetSelf();
++#endif
+ 	}
+ }
+ 
+diff --git a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_connections.h b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_connections.h
+index eb976b5..99ebe8e 100644
+--- a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_connections.h
++++ b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_connections.h
+@@ -587,6 +587,12 @@ public:
+ 	/// Called when the async process to request a cert has failed.
+ 	void CertRequestFailed( ESteamNetConnectionEnd nConnectionEndReason, const char *pszMsg );
+ 	bool BHasLocalCert() const { return m_msgSignedCertLocal.has_cert(); }
++#ifdef STEAMNETWORKINGSOCKETS_NGEN_PKI
++	uint32 GetNgenPeerExpiry() const
++	{
++		return m_bRemoteCertHasTrustedCASignature ? m_msgCertRemote.time_expiry() : 0;
++	}
++#endif
+ 	void SetLocalCert( const CMsgSteamDatagramCertificateSigned &msgSignedCert, const CECSigningPrivateKey &keyPrivate, bool bCertHasIdentity );
+ 	void InterfaceGotCert();
+ 
+diff --git a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_udp.cpp b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_udp.cpp
+index 4bfcef3..2bb29dd 100644
+--- a/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_udp.cpp
++++ b/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_udp.cpp
+@@ -135,9 +135,13 @@ bool CSteamNetworkListenSocketDirectUDP::BInit( const SteamNetworkingIPAddr &loc
+ 
+ 		// If we know for sure that this can't ever work, then go ahead and fail now.
+ 		#ifndef STEAMNETWORKINGSOCKETS_CAN_REQUEST_CERT
+-			if ( IP_AllowWithoutAuth == 0 )
++			if ( IP_AllowWithoutAuth == 0
++#ifdef STEAMNETWORKINGSOCKETS_NGEN_PKI
++				 && m_pSteamNetworkingSocketsInterface->GetSecondsUntilCertExpiry() <= 0
++#endif
++			   )
+ 			{
+-				V_strcpy_safe( errMsg, "No cert authority, must set IP_AllowWithoutAuth" );
++				V_strcpy_safe( errMsg, "No usable local certificate for authenticated listen" );
+ 				return false;
+ 			}
+ 		#endif
+diff --git a/src/steamnetworkingsockets/steamnetworkingsockets_certstore.cpp b/src/steamnetworkingsockets/steamnetworkingsockets_certstore.cpp
+index b4d8afd..ebb7120 100644
+--- a/src/steamnetworkingsockets/steamnetworkingsockets_certstore.cpp
++++ b/src/steamnetworkingsockets/steamnetworkingsockets_certstore.cpp
+@@ -39,10 +39,14 @@ int s_csecsCertExpiryGrace = 24*3600;
+ // will want to print it, and this is the easiest way to deal with printf specifiers
+ inline long long CertStore_SecondsExpired( time_t timeNow, time_t timeExpiry )
+ {
++#ifdef STEAMNETWORKINGSOCKETS_NGEN_PKI
++	return timeNow >= timeExpiry ? 1 : 0;
++#else
+ 	long long csecsExpired = (long long)timeNow - (long long)timeExpiry;
+ 	if ( csecsExpired <= s_csecsCertExpiryGrace )
+ 		return 0;
+ 	return csecsExpired;
++#endif
+ }
+ 
+ template <typename T, T kInvalidItem >
+@@ -325,6 +329,25 @@ void CertStore_Reset()
+ 	s_bTrustValid = false;
+ }
+ 
++#ifdef STEAMNETWORKINGSOCKETS_NGEN_PKI
++bool CertStore_SetNgenTrustRoot( const void *pPublicKey )
++{
++	if ( !pPublicKey || s_mapPublicKeys.Count() != 0 )
++		return false;
++	auto key = std::make_unique<PublicKey>();
++	if ( !key->m_keyPublic.SetRawDataWithoutWipingInput( pPublicKey, 32 ) )
++		return false;
++	uint64 id = key->CalculateKeyID();
++	if ( id == 0 )
++		return false;
++	key->m_eTrust = k_ETrust_Hardcoded;
++	key->m_effectiveAuthScope.SetAll();
++	s_mapPublicKeys.Insert( id, std::move( key ) );
++	s_bTrustValid = false;
++	return true;
++}
++#endif
++
+ void CertStore_AddKeyRevocation( uint64 key_id )
+ {
+ 	PublicKey *pKey = FindPublicKey( key_id );
+@@ -476,8 +499,8 @@ static void RecursiveEvaluateKeyTrust( PublicKey *pKey )
+ 		// Self-signed (root cert)?
+ 		if ( pSignerKey == pKey )
+ 		{
+-			#ifdef STEAMNETWORKINGSOCKETS_HARDCODED_ROOT_CA_KEY
+-				// If hardcoded root cert is in use, only trust the
++			#if defined( STEAMNETWORKINGSOCKETS_HARDCODED_ROOT_CA_KEY ) || defined( STEAMNETWORKINGSOCKETS_NGEN_PKI )
++				// If a pinned root is in use, only trust the
+ 				// one hardcoded root key.  (We've already tagged it
+ 				// as trusted by hardcoded, so we don't get this far
+ 				// for those keys).
+@@ -681,6 +704,16 @@ const CertAuthScope *CertStore_CheckCert( const CMsgSteamDatagramCertificateSign
+ 		return nullptr;
+ 	}
+ 
++#ifdef STEAMNETWORKINGSOCKETS_NGEN_PKI
++	// This profile admits only short-lived leaves; never accept clock-skew grace.
++	if ( !outMsgCert.has_time_created() || !outMsgCert.has_time_expiry() ||
++		outMsgCert.time_created() > timeNow || outMsgCert.time_created() >= outMsgCert.time_expiry() ||
++		outMsgCert.time_expiry() - outMsgCert.time_created() > 300 )
++	{
++		V_strcpy_safe( errMsg, "Certificate lifetime is invalid" );
++		return nullptr;
++	}
++#endif
+ 	// Check expiry
+ 	long long csecsExpired = CertStore_SecondsExpired( timeNow, outMsgCert.time_expiry() );
+ 	if ( csecsExpired > 0 )
+diff --git a/src/steamnetworkingsockets/steamnetworkingsockets_certstore.h b/src/steamnetworkingsockets/steamnetworkingsockets_certstore.h
+index 8da76bd..b9959b8 100644
+--- a/src/steamnetworkingsockets/steamnetworkingsockets_certstore.h
++++ b/src/steamnetworkingsockets/steamnetworkingsockets_certstore.h
+@@ -14,7 +14,7 @@
+ // Use a hardcoded root CA key?  It's just a key, not the cert here, because there are no additional relevant
+ // details that the cert might specify.  We assume any such cert would be self-signed and not have any
+ // restrictions, and we also act as if it doesn't expire.
+-#if !defined( STEAMNETWORKINGSOCKETS_HARDCODED_ROOT_CA_KEY ) && !defined( STEAMNETWORKINGSOCKETS_ALLOW_DYNAMIC_SELFSIGNED_CERTS )
++#if !defined( STEAMNETWORKINGSOCKETS_HARDCODED_ROOT_CA_KEY ) && !defined( STEAMNETWORKINGSOCKETS_ALLOW_DYNAMIC_SELFSIGNED_CERTS ) && !defined( STEAMNETWORKINGSOCKETS_NGEN_PKI )
+ 
+ 	// Master Valve Key
+ 	#define STEAMNETWORKINGSOCKETS_HARDCODED_ROOT_CA_KEY "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJrsoE4XUc5iaNVpACyh4fobLbwm02tOo6AIOtNygpuE ID18220590129359924542"
+@@ -106,6 +106,9 @@ struct CertAuthScope
+ 
+ /// Nuke all certs and start over from scratch
+ extern void CertStore_Reset();
++#ifdef STEAMNETWORKINGSOCKETS_NGEN_PKI
++extern bool CertStore_SetNgenTrustRoot( const void *pPublicKey );
++#endif
+ 
+ /// Add a cert to the store from a base-64 blob (the body of the PEM-like blob).  Returns false
+ /// only if there was a parse error.  DOES NOT check for expiry or validate any signatures, etc.

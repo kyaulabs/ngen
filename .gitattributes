@@ -4,6 +4,7 @@ brand/guide/ngen-brand-guide.pdf binary
 # Blank unified-diff context lines (including final hunk lines) are patch syntax.
 recipes/sdl/patches/*.patch whitespace=-blank-at-eol,-blank-at-eof
 recipes/pulseaudio/patches/*.patch whitespace=-blank-at-eol,-blank-at-eof
+recipes/gamenetworkingsockets/patches/*.patch whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab
 
 # Preserve these original tool legal notices byte-for-byte.
 docs/evidence/M2/cooked-scene/licenses/ktx/Apache-2.0.txt whitespace=-blank-at-eol
