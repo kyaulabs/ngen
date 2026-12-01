@@ -1,4 +1,22 @@
 ## 📜 Changelog
+### [0.25.0](https://github.com/kyaulabs/ngen/releases/tag/v0.25.0)
+
+#### 📝 Documentation
+
+- **roadmap:** Record Nullfield playable verification ([7882e06](https://github.com/kyaulabs/ngen/commit/7882e0696861dea4e71c8d029ac1f7c4b3adf595))
+
+- **roadmap:** Record Nullfield playable verification (#195) ([85af232](https://github.com/kyaulabs/ngen/commit/85af23296296cc81acb1e080fa4ae10470ddf746))
+
+- **roadmap:** Close the Nullfield offline handoff ([bca6f8a](https://github.com/kyaulabs/ngen/commit/bca6f8ab30b837d45777fb1285441a275c38a010))
+
+- **roadmap:** Close the Nullfield offline handoff (#196) ([91468fa](https://github.com/kyaulabs/ngen/commit/91468fa4a0904156dfcefa330ea976e3e69df3cd))
+
+#### 🚀 Features
+
+- **server:** Run Surveyors in one headless session ([bf03d01](https://github.com/kyaulabs/ngen/commit/bf03d01cae3d23123b5bd609c7d6e17aece1793a))
+
+- **server:** Run Surveyors in one headless session (#197) ([882c70e](https://github.com/kyaulabs/ngen/commit/882c70e4c3798f69c7facf8881c7157292c3a9c9))
+
 ### [0.24.0](https://github.com/kyaulabs/ngen/releases/tag/v0.24.0)
 
 #### 📝 Documentation
