@@ -1,0 +1,14 @@
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 17df550..a25a8d3 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -362,7 +362,8 @@ macro(set_clientlib_target_properties GNS_TARGET)
+ 			)
+ 	endif()
+ 
+-	target_compile_features(${GNS_TARGET} PUBLIC c_std_99 cxx_std_17)
++	# Match the C++ mode used by the pinned Protobuf and Abseil packages.
++	target_compile_features(${GNS_TARGET} PUBLIC c_std_99 cxx_std_20)
+ 
+ 	if(CMAKE_CXX_COMPILER_ID MATCHES "GNU"
+ 			OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
