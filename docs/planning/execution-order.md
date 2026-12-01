@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last completed step | **22a — [M6 handoff #131](https://github.com/kyaulabs/ngen/issues/131)**; the verified Nullfield offline slice reached `main` in [Nullfield PR #4](https://github.com/kyaulabs/nullfield/pull/4). GitHub closed #131 as completed. |
-| Next numbered step | **23 — [M6-A #22](https://github.com/kyaulabs/ngen/issues/22)**; assemble the offline simulation as a headless executable after separate task authorization. |
+| Last verified step | **23 — [M6-A #22](https://github.com/kyaulabs/ngen/issues/22)**; [headless Surveyors reference server](../evidence/M6/headless-server.md). |
+| Next numbered step | **24 — [M6-B #23](https://github.com/kyaulabs/ngen/issues/23)**; verify and pin the transport dependency, then implement authenticated session admission under separate task authorization. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -143,7 +143,7 @@ the offline game and generic engine path.
 
 | Step | Done | Issue | Outcome |
 |---|---|---|---|
-| 23 | [ ] | [M6-A #22](https://github.com/kyaulabs/ngen/issues/22) | Assemble the M5 simulation as a headless server executable. |
+| 23 | [x] | [M6-A #22](https://github.com/kyaulabs/ngen/issues/22) | Run the M5 simulation in one [headless server process](../evidence/M6/headless-server.md); match the offline receipts and saved state. |
 | 24 | [ ] | [M6-B #23](https://github.com/kyaulabs/ngen/issues/23) | Authenticate a session over the pinned GameNetworkingSockets adapter. |
 | 25 | [ ] | [M6-C #24](https://github.com/kyaulabs/ngen/issues/24) | Accept bounded versioned inputs and return authoritative snapshots/receipts. |
 | 26 | [ ] | [M6-D #25](https://github.com/kyaulabs/ngen/issues/25) | Predict and reconcile the locally controlled ship. |
@@ -324,5 +324,6 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 21 — C2-D | [PR #184](https://github.com/kyaulabs/ngen/pull/184); [owned playtest evidence](../evidence/C2/owned-playtest.md) | Separate board-only grant exercised start, inspect, reload and stop over stdio. Stale/foreign sessions were denied and teardown left the other client running. [Integration CPU](https://github.com/kyaulabs/ngen/actions/runs/46051254950) passed 4/4. No live control at this checkpoint. |
 | 22 — C2-E | [PR #187](https://github.com/kyaulabs/ngen/pull/187); [integrated stdio evidence](../evidence/C2/creator-workflow.md) | A scripted client created, edited, tested, played and packaged a fresh board under separate grants. Stale identities, a bounded request burst and cancellation passed. [Integration CPU](https://github.com/kyaulabs/ngen/actions/runs/46112542176) passed 4/4. No AI-host usability or M5 acceptance is claimed. |
 | 22a — Nullfield playable verification | [Acceptance evidence](https://github.com/kyaulabs/ngen/issues/131#issuecomment-7285818194); [Nullfield PR #3](https://github.com/kyaulabs/nullfield/pull/3); [Nullfield promotion #4](https://github.com/kyaulabs/nullfield/pull/4) | A clean Nullfield checkout at `dadd25e8f22b295dae5c479eb3280b9c2657e9ff` used the installed [NGEN v0.24.0](https://github.com/kyaulabs/ngen/releases/tag/v0.24.0) Flight and Assets SDK. Release and instrumented CTests each passed 3/3. Automated keyboard input drove the actual offline SDL window through victory, loss/recovery/salvage, and save/reopen with unchanged receipts and save bytes on replay. This was not a human review. Signed `main` merge `686c6607d6f544f3082e69c667bb32a8e607c20b` preserved the exact tested tree. Verified #131 auto-closure as completed and its Roadmap status as Done. |
+| 23 — M6-A | [Headless server evidence](../evidence/M6/headless-server.md) | One process ran the full Surveyors charter offline, with eight native arrivals. Its receipts and save matched the reopen-per-command offline CLI. No graphics dependencies, listener or multiplayer acceptance. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3

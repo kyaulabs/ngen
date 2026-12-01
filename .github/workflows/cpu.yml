@@ -133,7 +133,7 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE="$PWD/build/release/conan_toolchain.cmake" -DNGEN_BUILD_QUEST_SCRIPT=ON
           cmake --build build/quest-release --target quest_script_tests survey_quest_tests survey_save_tests quest_survey -j2
           ctest --test-dir build/quest-release -R '^(quest_script|survey_quest|survey_save|survey_cli)$' --output-on-failure --no-tests=error
-          clang-tidy-18 '-header-filter=.*/(engine/script|game/quests)/.*' -p build/quest-release engine/script/lua_rule.cpp game/quests/survey.cpp game/quests/save.cpp apps/quest_survey/main.cpp tests/quest_script.cpp tests/survey_quest.cpp tests/survey_save.cpp
+          clang-tidy-18 '-header-filter=.*/(engine/script|game/quests)/.*' -p build/quest-release engine/script/lua_rule.cpp game/quests/survey.cpp game/quests/save.cpp apps/quest_survey/main.cpp apps/quest_survey/console.cpp tests/quest_script.cpp tests/survey_quest.cpp tests/survey_save.cpp
       - name: Build and test headless local flight physics
         if: matrix.preset != 'tsan'
         env:
@@ -164,11 +164,9 @@ jobs:
           clang-tidy-18 '--header-filter=.*/sdk/navigation/.*' -p "build/flight-$PRESET" sdk/navigation/session.cpp
           clang-tidy-18 -p "build/flight-$PRESET" engine/physics/world.cpp tests/physics.cpp game/flight/flight.cpp tests/flight.cpp game/flight/camera.cpp tests/flight_camera.cpp game/flight/input.cpp tests/flight_input.cpp game/travel/trajectory.cpp game/travel/journey.cpp tests/travel.cpp
           binaries=(physics_tests flight_tests flight_camera_tests flight_input_tests travel_tests)
-          if [ "$PRESET" = release ]; then
-            clang-tidy-18 '-header-filter=.*/game/quests/.*' -p build/flight-release game/quests/voyage.cpp tests/survey_voyage.cpp apps/quest_survey/main.cpp
-          fi
           if [ "$PRESET" != debug ]; then
-            binaries+=(quest_voyage survey_voyage_tests)
+            clang-tidy-18 '-header-filter=.*/(game/quests|apps/quest_survey)/.*' -p "build/flight-$PRESET" game/quests/voyage.cpp tests/survey_voyage.cpp apps/quest_survey/console.cpp apps/server/main.cpp
+            binaries+=(quest_voyage survey_voyage_tests ngen_server)
           fi
           for binary in "${binaries[@]}"; do
             dynamic="build/flight-$PRESET/$binary-dynamic.txt"
@@ -236,7 +234,7 @@ jobs:
           PRESET: ${{ matrix.preset }}
         run: |
           clang-format-18 --dry-run --Werror engine/world/coordinates/*pp tools/project_template/*.cpp engine/core/*pp engine/jobs/*pp engine/simulation/*pp engine/script/*pp engine/physics/*pp engine/audio/*pp engine/render/*pp engine/assets/*pp engine/tools/*pp tests/*.cpp tests/*.hpp apps/sim_harness/*.cpp apps/quest_survey/*.cpp apps/render_probe/*.cpp apps/resource_probe/*.cpp apps/probe/*pp apps/asset_probe/*.cpp apps/scene_probe/*.cpp apps/scene_workload/*pp apps/inspector_probe/*.cpp apps/flight_demo/*pp game/flight/*pp game/economy/*pp game/mining/*pp game/combat/*pp game/lifecycle/*pp game/docking/*pp game/quests/*pp recipes/joltphysics/test_package/*.cpp tools/assetc/*pp tools/gpu_memory/*pp
-          clang-format-18 --dry-run --Werror samples/docking/main.cpp sdk/navigation/*pp tests/sdk_consumer/flight.cpp
+          clang-format-18 --dry-run --Werror samples/docking/main.cpp sdk/navigation/*pp tests/sdk_consumer/flight.cpp apps/quest_survey/console.hpp apps/server/main.cpp
           clang-tidy-18 -p "build/$PRESET" engine/core/values.cpp engine/core/entities.cpp engine/jobs/jobs.cpp engine/simulation/simulation.cpp engine/world/coordinates/position.cpp engine/effects/particles.cpp game/economy/local_market.cpp game/mining/site.cpp game/combat/arena.cpp game/lifecycle/session.cpp game/docking/berth.cpp tests/core.cpp tests/jobs.cpp tests/simulation.cpp tests/coordinates.cpp tests/particles.cpp tests/economy.cpp tests/mining.cpp tests/combat.cpp tests/lifecycle.cpp tests/docking.cpp apps/sim_harness/main.cpp
           # Ubuntu restricts unprivileged user namespaces. Create only the
           # network namespace with sudo, then drop back to the runner identity.
