@@ -88,30 +88,47 @@ class Runtime {
                                              static_cast<int>(payload_capacity)) ||
             !utils.SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_TimeoutInitial, 2000))
             return Error::closed;
-        std::array<unsigned char, 512> request{};
-        int size = static_cast<int>(request.size());
+        int size = static_cast<int>(request_.size());
         if (!GameNetworkingSockets_NgenSetTrustRoot(credentials.root_public_key.data(),
                                                     application_id) ||
-            !sockets_->GetCertificateRequest(&size, request.data(), error) || size <= 0 ||
-            std::cmp_greater(size, request.size()))
+            !sockets_->GetCertificateRequest(&size, request_.data(), error) || size <= 0 ||
+            std::cmp_greater(size, request_.size()))
             return Error::closed;
-        std::array<unsigned char, 4096> leaf{};
-        std::size_t issued{};
-        try {
-            issued = credentials.issue_leaf(
-                std::span{request}.first(static_cast<std::size_t>(size)), leaf);
-        } catch (...) {
-            return Error::closed;
-        }
+        request_size_ = static_cast<std::size_t>(size);
+        const auto provisioned = install(credentials.issue_leaf);
+        if (const auto *failure = std::get_if<Error>(&provisioned))
+            return *failure;
         SteamNetworkingIdentity local{};
-        if (issued == 0 || issued > leaf.size() ||
-            !sockets_->SetCertificate(leaf.data(), static_cast<int>(issued), error) ||
-            !GameNetworkingSockets_NgenLocalCertCurrent() || !sockets_->GetIdentity(&local))
+        if (!sockets_->GetIdentity(&local))
             return Error::invalid;
         int width{};
         const auto *id = local.GetGenericBytes(width);
         if (!id || width != 9 || id[0] != static_cast<unsigned char>(role) ||
             local == identity(role, 0))
+            return Error::invalid;
+        return std::monostate{};
+    }
+
+    [[nodiscard]] Result<std::monostate> install(const Credentials::IssueLeaf &issuer,
+                                                 bool renewal = false) {
+        if (!issuer)
+            return Error::invalid;
+        std::array<unsigned char, 4096> leaf{};
+        std::size_t issued{};
+        try {
+            issued = issuer(std::span{request_}.first(request_size_), leaf);
+        } catch (...) {
+            return Error::closed;
+        }
+        // The caller may take long enough for the original leaf to expire.
+        if (renewal && !GameNetworkingSockets_NgenLocalCertCurrent())
+            return Error::closed;
+        SteamNetworkingErrMsg error{};
+        // The pinned verifier checks the original trust root and key, and
+        // refuses a different identity after the initial leaf is installed.
+        if (!issued || issued > leaf.size() ||
+            !sockets_->SetCertificate(leaf.data(), static_cast<int>(issued), error) ||
+            !GameNetworkingSockets_NgenLocalCertCurrent())
             return Error::invalid;
         return std::monostate{};
     }
@@ -130,6 +147,9 @@ class Runtime {
   private:
     static inline std::atomic_flag owned_;
     ISteamNetworkingSockets *sockets_{};
+    // Only the public request is retained; GNS owns the private key.
+    std::array<unsigned char, 512> request_{};
+    std::size_t request_size_{};
     bool reserved_{};
 };
 
@@ -375,6 +395,12 @@ Result<std::unique_ptr<Listener>> Listener::open(const Credentials &credentials,
     return std::unique_ptr<Listener>(new Listener(std::move(impl)));
 } catch (const std::bad_alloc &) {
     return Error::capacity;
+}
+Result<std::monostate> Listener::renew(const Credentials::IssueLeaf &issuer) {
+    if (impl_->listener == k_HSteamListenSocket_Invalid ||
+        !GameNetworkingSockets_NgenLocalCertCurrent())
+        return Error::closed;
+    return impl_->runtime.install(issuer, true);
 }
 ListenerStatus Listener::poll() { return impl_->poll(); }
 Result<std::monostate> Listener::send(Peer peer, std::span<const unsigned char> frame) {

@@ -59,6 +59,10 @@ class Listener {
          std::span<const std::uint64_t> approved_clients, std::size_t capacity,
          ListenerEvents *events = nullptr);
     ~Listener();
+    // Refresh a still-current listener using its original root, key and identity.
+    // Existing peers keep their negotiated expiry; reconnect to use a new leaf.
+    // The trusted callback runs synchronously and must not re-enter the endpoint.
+    [[nodiscard]] Result<std::monostate> renew(const Credentials::IssueLeaf &issuer);
     [[nodiscard]] ListenerStatus poll();
     // Success queues one reliable ordered frame; it does not confirm delivery.
     [[nodiscard]] Result<std::monostate> send(Peer peer, std::span<const unsigned char> frame);

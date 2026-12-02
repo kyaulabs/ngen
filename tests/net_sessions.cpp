@@ -490,6 +490,61 @@ template <class T, class Decode> T receive_payload(Client &client, Decode decode
     throw std::runtime_error("authoritative reply timed out");
 }
 
+void renew_listener_leaf() {
+    const Fixture fixture, foreign;
+    const auto port = free_port();
+    Child server([&](int fd) {
+        constexpr std::array<std::uint64_t, 1> approved{5};
+        auto listener = std::get<std::unique_ptr<Listener>>(
+            Listener::open(fixture.credential(true, 4, 5), port, approved, 1));
+        check(send_value(fd, 'r'), "renewal listener readiness failed");
+        for (;;) {
+            const auto state = listener->poll();
+            if (control_ready(fd)) {
+                const auto command = receive_value<char>(fd);
+                if (command == 'q')
+                    break;
+                if (command == 's') {
+                    check(send_value(fd, state), "renewal listener status failed");
+                } else if (command == 'n') {
+                    const auto renewal = listener->renew(fixture.credential(true, 4).issue_leaf);
+                    check(send_value(fd, std::holds_alternative<std::monostate>(renewal)),
+                          "renewal reply failed");
+                } else {
+                    const auto issuer = command == 'i' ? fixture.credential(true, 6).issue_leaf
+                                                       : foreign.credential(true, 4).issue_leaf;
+                    const auto failed = listener->renew(issuer);
+                    check(send_value(fd,
+                                     failed == ngen::Result<std::monostate>{ngen::Error::invalid}),
+                          "invalid renewal reply failed");
+                }
+            }
+            std::this_thread::sleep_for(2ms);
+        }
+    });
+    check(receive_value<char>(server.channel) == 'r', "renewal server was not ready");
+    auto client = connect_admitted(fixture.credential(false, 5), port);
+    for (const char command : {'i', 'f', 'n'}) {
+        check(send_value(server.channel, command) && receive_value<bool>(server.channel),
+              "listener renewal did not enforce the original identity and root");
+    }
+    check(client->poll() == ClientStatus::admitted, "renewal revoked the active client early");
+    const auto expiry = std::chrono::steady_clock::now() + 7s;
+    while (client->poll() == ClientStatus::admitted && std::chrono::steady_clock::now() < expiry)
+        std::this_thread::sleep_for(10ms);
+    check(client->poll() == ClientStatus::closed,
+          "renewal silently extended the negotiated peer leaf");
+    client.reset();
+    const auto leave = std::chrono::steady_clock::now() + 2s;
+    while (inspect(server).active && std::chrono::steady_clock::now() < leave)
+        std::this_thread::sleep_for(5ms);
+    check(inspect(server).active == 0, "the old admission did not retire");
+    client = connect_admitted(fixture.credential(false, 5), port);
+    check(inspect(server).admitted == 2, "fresh reconnect could not use the renewed listener leaf");
+    client.reset();
+    server.finish();
+}
+
 void replication_over_udp() {
     namespace rep = ngen::net::replication;
     static_assert(rep::max_payload <= ngen::net::payload_capacity);
@@ -680,7 +735,8 @@ int main() try {
     pilot_over_udp();
 #endif
     replication_over_udp();
-    std::puts("Authenticated loopback admission, reconnect and replication passed");
+    renew_listener_leaf();
+    std::puts("Authenticated loopback admission, reconnect, renewal and replication passed");
     return 0;
 } catch (const std::exception &error) {
     std::fprintf(stderr, "Session fixture: %s\n", error.what());
