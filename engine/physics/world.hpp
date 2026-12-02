@@ -17,6 +17,11 @@ struct Box {
     double mass_kg{1000};
     bool dynamic{true};
 };
+struct InitialMotion {
+    std::array<float, 4> rotation_xyzw{0, 0, 0, 1};
+    std::array<float, 3> velocity_mps{}, angular_velocity_rps{};
+    bool operator==(const InitialMotion &) const = default;
+};
 struct BodyState {
     BodyId id;
     Tick tick;
@@ -37,7 +42,8 @@ class World {
     ~World();
     World(const World &) = delete;
     World &operator=(const World &) = delete;
-    [[nodiscard]] Result<BodyId> add_box(const Box &description);
+    // Initial motion affects only the newly created body, never an existing one.
+    [[nodiscard]] Result<BodyId> add_box(const Box &description, const InitialMotion &motion = {});
     // Two identical touching box sections along X, one rigid body. The box
     // position and mass identify the whole hull; a section is at most 500 m long.
     [[nodiscard]] Result<BodyId> add_two_section_hull(const Box &section);
@@ -65,7 +71,8 @@ class World {
   private:
     struct Impl;
     explicit World(std::unique_ptr<Impl> impl);
-    [[nodiscard]] Result<BodyId> add_shape(const Box &description, bool two_sections);
+    [[nodiscard]] Result<BodyId> add_shape(const Box &description, bool two_sections,
+                                           const InitialMotion &motion);
     std::unique_ptr<Impl> impl_;
 };
 } // namespace ngen::physics

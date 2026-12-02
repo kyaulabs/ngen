@@ -82,6 +82,11 @@ class Flight {
     [[nodiscard]] static Result<std::unique_ptr<Flight>>
     create(const ShipDefinition &definition, std::span<const physics::Box> static_obstacles = {},
            coordinates::Position authored_origin = {}, Tick initial_tick = {});
+    // Create a separate direct-flight domain from known initial motion. The
+    // hull and static obstacles must already be in the same local basis.
+    [[nodiscard]] static Result<std::unique_ptr<Flight>>
+    create_direct(const ShipDefinition &definition, const physics::InitialMotion &motion,
+                  std::span<const physics::Box> static_obstacles, Tick initial_tick);
     ~Flight();
     Flight(const Flight &) = delete;
     Flight &operator=(const Flight &) = delete;
@@ -100,6 +105,10 @@ class Flight {
     [[nodiscard]] Snapshot snapshot() const;
 
   private:
+    [[nodiscard]] static Result<std::unique_ptr<Flight>>
+    create_impl(const ShipDefinition &definition, std::span<const physics::Box> static_obstacles,
+                coordinates::Position authored_origin, Tick initial_tick,
+                const physics::InitialMotion *initial);
     struct Impl;
     explicit Flight(std::unique_ptr<Impl> impl);
     const std::thread::id owner_{std::this_thread::get_id()};

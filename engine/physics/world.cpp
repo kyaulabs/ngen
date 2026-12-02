@@ -141,7 +141,9 @@ Result<std::unique_ptr<World>> World::create(coordinates::Position origin, Tick 
         return Error::capacity;
     }
 }
-Result<BodyId> World::add_two_section_hull(const Box &section) { return add_shape(section, true); }
+Result<BodyId> World::add_two_section_hull(const Box &section) {
+    return add_shape(section, true, {});
+}
 Result<std::monostate> World::constrain_distance(BodyId a, BodyId b, float metres) {
     if (!impl_->owns_thread())
         return Error::order;
@@ -181,8 +183,11 @@ Result<bool> World::in_contact(BodyId a, BodyId b) const {
     return impl_->physics.WereBodiesInContact(impl_->slots[a.slot].native,
                                               impl_->slots[b.slot].native);
 }
-Result<BodyId> World::add_box(const Box &description) { return add_shape(description, false); }
-Result<BodyId> World::add_shape(const Box &description, bool two_sections) {
+Result<BodyId> World::add_box(const Box &description, const InitialMotion &motion) {
+    return add_shape(description, false, motion);
+}
+Result<BodyId> World::add_shape(const Box &description, bool two_sections,
+                                const InitialMotion &motion) {
     if (!impl_->owns_thread())
         return Error::order;
     if (impl_->failed)
@@ -201,6 +206,17 @@ Result<BodyId> World::add_shape(const Box &description, bool two_sections) {
     const auto half = vector(description.half_extent_metres);
     JPH::BodyCreationSettings settings;
     settings.mPosition = {p[0], p[1], p[2]};
+    const auto &q = motion.rotation_xyzw;
+    settings.mRotation = {q[0], q[1], q[2], q[3]};
+    settings.mLinearVelocity = vector(motion.velocity_mps);
+    settings.mAngularVelocity = vector(motion.angular_velocity_rps);
+    const auto speed = settings.mLinearVelocity.LengthSq();
+    const auto spin = settings.mAngularVelocity.LengthSq();
+    if ((!description.dynamic && motion != InitialMotion{}) || !settings.mRotation.IsNormalized() ||
+        !std::isfinite(speed) || !std::isfinite(spin) ||
+        speed > settings.mMaxLinearVelocity * settings.mMaxLinearVelocity ||
+        spin > settings.mMaxAngularVelocity * settings.mMaxAngularVelocity)
+        return Error::invalid;
     settings.mMotionType =
         description.dynamic ? JPH::EMotionType::Dynamic : JPH::EMotionType::Static;
     settings.mObjectLayer = description.dynamic ? 1 : 0;
