@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.27.0](https://github.com/kyaulabs/ngen/releases/tag/v0.27.0)
+
+#### 🚀 Features
+
+- **net:** Apply leased pilot inputs on authoritative ticks ([7357403](https://github.com/kyaulabs/ngen/commit/73574035c9976bb322856497dfa42bfb32eab818))
+
+- **net:** Apply leased pilot inputs on authoritative ticks (#203) ([613419a](https://github.com/kyaulabs/ngen/commit/613419ac72aaac9d90d5a23cb38633d032308a5d))
+
 ### [0.26.0](https://github.com/kyaulabs/ngen/releases/tag/v0.26.0)
 
 #### 🚀 Features
@@ -19,6 +27,7 @@
 
 - **roadmap:** Close the Nullfield offline handoff (#196) ([91468fa](https://github.com/kyaulabs/ngen/commit/91468fa4a0904156dfcefa330ea976e3e69df3cd))
 
+
 #### 🚀 Features
 
 - **server:** Run Surveyors in one headless session ([bf03d01](https://github.com/kyaulabs/ngen/commit/bf03d01cae3d23123b5bd609c7d6e17aece1793a))
@@ -32,6 +41,7 @@
 - **roadmap:** Record M5 offline gameplay acceptance ([b197189](https://github.com/kyaulabs/ngen/commit/b1971893feee90e9f13c479c5bfd9677e9d10ddc))
 
 - **roadmap:** Record M5 offline gameplay acceptance (#190) ([f467aa7](https://github.com/kyaulabs/ngen/commit/f467aa7a4ecd406a8cf89ae49e229e4ce752180a))
+
 
 #### 🚀 Features
 
@@ -93,11 +103,13 @@
 
 - **roadmap:** Record the one-hour B4 technical result ([4ad3b76](https://github.com/kyaulabs/ngen/commit/4ad3b76ca5acc3e88767242dd56cdce4d84056a6))
 
+
 #### 🚀 Features
 
 - **tools:** Record the interactive Surveyors playthrough ([ce76cd1](https://github.com/kyaulabs/ngen/commit/ce76cd1b63ec6c8f28008e99e1b8c51175b28eec))
 
 - **tools:** Record the interactive Surveyors playthrough (#169) ([39b689b](https://github.com/kyaulabs/ngen/commit/39b689bbbdb9d83d98f6f6d05225a6deb273d26d))
+
 
 #### 🧪 Tests
 
@@ -130,6 +142,7 @@
 #### 🎨 Style
 
 - **quests:** Align save initializers with hosted formatting ([2c11503](https://github.com/kyaulabs/ngen/commit/2c115038ebaa2ecb0784b578c6ddef2c460e232e))
+
 
 #### 🚀 Features
 
