@@ -7,7 +7,7 @@
     {"name":"gcc","inherits":"base","cacheVariables":{"CMAKE_BUILD_TYPE":"Debug"}},
     {"name":"asan","inherits":"debug","cacheVariables":{"NGEN_SANITIZER":"address,undefined"}},
     {"name":"tsan","inherits":"debug","cacheVariables":{"NGEN_SANITIZER":"thread"}},
-    {"name":"transport-release","inherits":"release","cacheVariables":{"NGEN_BUILD_TRANSPORT":"ON"}},
+    {"name":"transport-release","inherits":"release","cacheVariables":{"NGEN_BUILD_TRANSPORT":"ON","NGEN_BUILD_PHYSICS":"ON"}},
     {"name":"flight-debug","inherits":"debug","cacheVariables":{"NGEN_BUILD_PHYSICS":"ON"}},
     {"name":"flight-release","inherits":"release","cacheVariables":{"NGEN_BUILD_PHYSICS":"ON"}},
     {"name":"flight-asan","inherits":"asan","cacheVariables":{"NGEN_BUILD_PHYSICS":"ON"}},
