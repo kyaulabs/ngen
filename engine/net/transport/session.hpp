@@ -23,6 +23,25 @@ struct Credentials {
 inline constexpr std::uint32_t application_id =
     0x4e47454e; // Private fixture scope, not a Steam AppID.
 inline constexpr std::size_t connection_capacity = 32;
+inline constexpr std::size_t payload_capacity = 128;
+
+// Server-side identity from the verified leaf and an admission serial scoped to
+// one listener. A reconnect is not the previous connection.
+struct Peer {
+    std::uint64_t identity{}, admission{};
+    auto operator<=>(const Peer &) const = default;
+};
+
+// Called on the listener's owner thread. A received span is borrowed only for
+// the callback. Handlers may send or disconnect, but must not re-enter poll.
+// Destruction closes the connections without calling the event sink.
+class ListenerEvents {
+  public:
+    virtual ~ListenerEvents() = default;
+    virtual void joined(Peer peer) noexcept = 0;
+    virtual void left(Peer peer) noexcept = 0;
+    virtual void received(Peer peer, std::span<const unsigned char> bytes) noexcept = 0;
+};
 
 struct ListenerStatus {
     std::size_t pending{}, active{};
@@ -31,14 +50,19 @@ struct ListenerStatus {
 enum class ClientStatus : std::uint8_t { pending, admitted, closed };
 
 // Development transport: IPv4 loopback only, single owner thread and one
-// endpoint per process. Poll drives admission and expiry; there's no game I/O.
+// endpoint per process. The optional events sink must outlive the listener.
+// Poll drives admission, expiry and at most one frame per peer per call.
 class Listener {
   public:
     [[nodiscard]] static Result<std::unique_ptr<Listener>>
     open(const Credentials &credentials, std::uint16_t port,
-         std::span<const std::uint64_t> approved_clients, std::size_t capacity);
+         std::span<const std::uint64_t> approved_clients, std::size_t capacity,
+         ListenerEvents *events = nullptr);
     ~Listener();
     [[nodiscard]] ListenerStatus poll();
+    // Success queues one reliable ordered frame; it does not confirm delivery.
+    [[nodiscard]] Result<std::monostate> send(Peer peer, std::span<const unsigned char> frame);
+    void disconnect(Peer peer);
 
   private:
     struct Impl;
@@ -52,6 +76,10 @@ class Client {
     connect(const Credentials &credentials, std::uint16_t port, std::uint64_t expected_server);
     ~Client();
     [[nodiscard]] ClientStatus poll();
+    // Like Listener::send, this only queues a frame on an admitted connection.
+    [[nodiscard]] Result<std::monostate> send(std::span<const unsigned char> frame);
+    // Zero means no pending frame. Supply at least payload_capacity bytes.
+    [[nodiscard]] Result<std::size_t> receive(std::span<unsigned char> output);
 
   private:
     struct Impl;
