@@ -1,0 +1,7 @@
+# M6-F prerequisite: bounded pilot input lookahead
+
+The existing `PilotServer` and v1 wire contract still admit only the next tick. A trusted host can opt a `PilotAuthority` into a window of up to 16 native ticks for the adverse-network fixture. The client cannot change the window through a message. The authority owns one slot per target tick, rejects replay or a competing input, and permits reordered arrivals only when the sequence order matches tick order. It coasts through gaps. An applied receipt still follows a successful native step, never queue admission. Revocation clears every pending slot before the next admission can control the vessel.
+
+The bounded case first failed because a valid future input was refused. The final authority tests applied reordered inputs only at their specified ticks, rejected distant ticks and contradictory sequences, and verified that all 16 queued inputs disappear on revocation. Linux x86-64 with Clang 23.1.5 passed all 19 transport Release CTests and the authority, prediction and session tests under ASan/UBSan/LSan with locked Release dependency archives.
+
+This verifies a prerequisite, not the 32-client scenario. The test host can apply Linux `netem` in an isolated loopback namespace. The 30-minute run still needs a real pacing and traffic harness, a reviewed policy for crossing the existing five-minute certificate lifetime, and measured evidence. No certificate lifetime, listener authentication, or default peer behavior changed here.

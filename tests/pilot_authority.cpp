@@ -138,3 +138,69 @@ TEST_CASE("an old server instance cannot supply input even if tick and lease num
           pilot::Receipt{current.tick, input.sequence, pilot::Verdict::denied});
     CHECK(restarted->snapshot() == current);
 }
+
+TEST_CASE("opt-in lookahead accepts reordered intent only for its own bounded tick") {
+    constexpr Peer peer{29, 1};
+    auto authority = std::get<std::unique_ptr<PilotAuthority>>(
+        PilotAuthority::create({29, 5}, {3}, {}, server::InputWindow{3}));
+    const auto ready = std::get<pilot::Snapshot>(authority->grant(peer));
+    auto early = command(ready);
+    auto late = early;
+    late.tick.value += 2;
+    late.sequence += 2;
+    const auto send = [&](const pilot::Input &input) {
+        return authority->submit(peer, std::get<pilot::InputWire>(pilot::encode(input)));
+    };
+    auto distant = late;
+    ++distant.tick.value;
+    ++distant.sequence;
+    CHECK(send(distant) ==
+          pilot::Receipt{ready.tick, distant.sequence, pilot::Verdict::wrong_tick});
+    REQUIRE_FALSE(send(late));
+    CHECK(send(late) == pilot::Receipt{ready.tick, late.sequence, pilot::Verdict::replay});
+    CHECK_FALSE(send(early));
+    auto collision = early;
+    ++collision.sequence;
+    CHECK(send(collision) == pilot::Receipt{ready.tick, collision.sequence, pilot::Verdict::busy});
+    collision.tick.value++;
+    collision.sequence += 2;
+    CHECK(send(collision) ==
+          pilot::Receipt{ready.tick, collision.sequence, pilot::Verdict::replay});
+    CHECK(authority->snapshot() == ready);
+    const auto applied_first = std::get<server::PilotTick>(authority->step());
+    CHECK(applied_first.receipt ==
+          pilot::Receipt{early.tick, early.sequence, pilot::Verdict::applied});
+    const auto gap = std::get<server::PilotTick>(authority->step());
+    CHECK_FALSE(gap.receipt);
+    CHECK(published(gap).applied_sequence == early.sequence);
+    const auto applied_last = std::get<server::PilotTick>(authority->step());
+    CHECK(applied_last.receipt ==
+          pilot::Receipt{late.tick, late.sequence, pilot::Verdict::applied});
+    CHECK(published(applied_last).applied_sequence == late.sequence);
+}
+
+TEST_CASE("revocation clears the entire lookahead window before a new admission") {
+    constexpr Peer old{29, 1}, replacement{29, 2};
+    CHECK(std::get<Error>(PilotAuthority::create({29, 5}, {3}, {}, {0})) == Error::invalid);
+    CHECK(std::get<Error>(PilotAuthority::create({29, 5}, {3}, {}, {17})) == Error::invalid);
+    auto authority = std::get<std::unique_ptr<PilotAuthority>>(
+        PilotAuthority::create({29, 5}, {3}, {}, {server::InputWindow::capacity}));
+    const auto initial = std::get<pilot::Snapshot>(authority->grant(old));
+    auto input = command(initial);
+    for (std::size_t i = 0; i < server::InputWindow::capacity; ++i) {
+        REQUIRE_FALSE(authority->submit(old, std::get<pilot::InputWire>(pilot::encode(input))));
+        ++input.sequence;
+        ++input.tick.value;
+    }
+    authority->revoke(old);
+    const auto current = std::get<pilot::Snapshot>(authority->grant(replacement));
+    CHECK(current.lease != initial.lease);
+    input = command(initial);
+    CHECK(authority->submit(replacement, std::get<pilot::InputWire>(pilot::encode(input))) ==
+          pilot::Receipt{current.tick, input.sequence, pilot::Verdict::denied});
+    for (std::size_t i = 0; i < server::InputWindow::capacity; ++i) {
+        const auto advanced = std::get<server::PilotTick>(authority->step());
+        CHECK_FALSE(advanced.receipt);
+        CHECK(published(advanced).position_metres == initial.position_metres);
+    }
+}
