@@ -1,3 +1,4 @@
+#include "net/replication/channel.hpp"
 #include "net/transport/session.hpp"
 #if defined(NGEN_NET_PILOT_TEST)
 #include "server/pilot_server.hpp"
@@ -464,6 +465,127 @@ void run() {
     online.finish();
 }
 
+std::unique_ptr<Client> connect_admitted(const Credentials &credentials, std::uint16_t port) {
+    auto client = std::get<std::unique_ptr<Client>>(Client::connect(credentials, port, 4));
+    const auto end = std::chrono::steady_clock::now() + 3s;
+    while (std::chrono::steady_clock::now() < end) {
+        const auto status = client->poll();
+        if (status == ClientStatus::admitted)
+            return client;
+        check(status == ClientStatus::pending, "fixture client admission was rejected");
+        std::this_thread::sleep_for(2ms);
+    }
+    throw std::runtime_error("fixture client admission timed out");
+}
+
+template <class T, class Decode> T receive_payload(Client &client, Decode decode) {
+    std::array<unsigned char, ngen::net::payload_capacity> buffer{};
+    const auto end = std::chrono::steady_clock::now() + 3s;
+    while (std::chrono::steady_clock::now() < end) {
+        const auto count = std::get<std::size_t>(client.receive(buffer));
+        if (count)
+            return std::get<T>(decode(std::span{buffer}.first(count)));
+        std::this_thread::sleep_for(2ms);
+    }
+    throw std::runtime_error("authoritative reply timed out");
+}
+
+void replication_over_udp() {
+    namespace rep = ngen::net::replication;
+    static_assert(rep::max_payload <= ngen::net::payload_capacity);
+    const Fixture fixture;
+    const auto port = free_port();
+    Child server([&](int fd) {
+        struct Events final : ngen::net::ListenerEvents {
+            static rep::Sender fresh() { return rep::Sender({12, 100, 92}); }
+            rep::Sender sender = fresh();
+            ngen::net::Peer peer{};
+            unsigned accepted{};
+            void joined(ngen::net::Peer joined) noexcept override {
+                sender = fresh();
+                peer = joined;
+            }
+            void left(ngen::net::Peer departed) noexcept override {
+                if (departed == peer)
+                    peer = {};
+            }
+            void received(ngen::net::Peer from,
+                          std::span<const unsigned char> bytes) noexcept override {
+                if (from == peer && std::holds_alternative<std::monostate>(sender.feedback(bytes)))
+                    ++accepted;
+            }
+        } events;
+        constexpr std::array<std::uint64_t, 1> approved{5};
+        auto listener = std::get<std::unique_ptr<Listener>>(
+            Listener::open(fixture.credential(true, 4), port, approved, 1, &events));
+        check(send_value(fd, 'r'), "replication listener readiness failed");
+        std::uint64_t tick = 0;
+        for (;;) {
+            static_cast<void>(listener->poll());
+            if (control_ready(fd)) {
+                const auto command = receive_value<char>(fd);
+                if (command == 'q')
+                    break;
+                if (command == 't') {
+                    ++tick;
+                    std::array<rep::Candidate, rep::candidate_capacity> crowded{};
+                    crowded[0] = {12, {}};
+                    crowded[1] = {7, {200, 0, 0}, true};
+                    for (std::size_t index = 2; index < crowded.size(); ++index)
+                        crowded[index] = {18 + index, {static_cast<std::int32_t>(index), 0, 0}};
+                    if (tick > 1)
+                        crowded[2].position_mm[0] = 101;
+                    const auto frame = std::get<rep::Frame>(events.sender.publish({tick}, crowded));
+                    check(std::holds_alternative<std::monostate>(
+                              listener->send(events.peer, frame.bytes())),
+                          "replication send failed");
+                } else {
+                    check(command == 'f' && send_value(fd, events.accepted),
+                          "feedback count failed");
+                }
+            }
+            std::this_thread::sleep_for(2ms);
+        }
+    });
+    check(receive_value<char>(server.channel) == 'r', "replication server was not ready");
+    auto client = connect_admitted(fixture.credential(false, 5), port);
+    rep::Receiver receiver(12);
+    const auto next = [&]() {
+        check(send_value(server.channel, 't'), "replication tick command failed");
+        return receive_payload<rep::Feedback>(*client,
+                                              [&](auto bytes) { return receiver.apply(bytes); });
+    };
+    const auto acknowledge = [&](rep::Feedback feedback, unsigned expected) {
+        check(std::holds_alternative<std::monostate>(client->send(rep::encode(feedback))),
+              "replication feedback send failed");
+        const auto end = std::chrono::steady_clock::now() + 3s;
+        while (std::chrono::steady_clock::now() < end) {
+            check(send_value(server.channel, 'f'), "feedback query failed");
+            if (receive_value<unsigned>(server.channel) == expected)
+                return;
+            std::this_thread::sleep_for(2ms);
+        }
+        throw std::runtime_error("replication feedback timed out");
+    };
+    const auto initial = next();
+    check(initial == rep::Feedback{{1}, rep::Response::applied} &&
+              receiver.view().items[2].id == 20,
+          "initial interest view did not fit the budget");
+    acknowledge(initial, 1);
+    receiver = rep::Receiver(12); // Lose the acknowledged baseline on the same connection.
+    const auto missing = next();
+    check(missing == rep::Feedback{{2}, rep::Response::refresh} && receiver.view().count == 0,
+          "delta without a known baseline changed the view");
+    acknowledge(missing, 2);
+    check(next() == rep::Feedback{{3}, rep::Response::applied}, "full refresh failed");
+    const auto recovered = receiver.view();
+    check(recovered.count == 3 && recovered.items[0].id == 7 && recovered.items[1].id == 12 &&
+              recovered.items[2].id == 21,
+          "refresh omitted critical state or kept a leaver");
+    client.reset();
+    server.finish();
+}
+
 #if defined(NGEN_NET_PILOT_TEST)
 void pilot_over_udp() {
     namespace pilot = ngen::net::pilot;
@@ -493,30 +615,10 @@ void pilot_over_udp() {
         }
     });
     check(receive_value<char>(listener.channel) == 'r', "pilot server was not ready");
-    const auto connect = [&]() {
-        auto opened = Client::connect(fixture.credential(false, 5), port, 4);
-        auto client = std::get<std::unique_ptr<Client>>(std::move(opened));
-        const auto end = std::chrono::steady_clock::now() + 3s;
-        while (std::chrono::steady_clock::now() < end) {
-            const auto status = client->poll();
-            if (status == ClientStatus::admitted)
-                return client;
-            check(status == ClientStatus::pending, "pilot client admission was rejected");
-            std::this_thread::sleep_for(2ms);
-        }
-        throw std::runtime_error("pilot client admission timed out");
-    };
+    const auto connect = [&]() { return connect_admitted(fixture.credential(false, 5), port); };
     const auto receive = []<class T>(Client &client,
                                      ngen::Result<T> (*decode)(std::span<const unsigned char>)) {
-        std::array<unsigned char, ngen::net::payload_capacity> buffer{};
-        const auto end = std::chrono::steady_clock::now() + 3s;
-        while (std::chrono::steady_clock::now() < end) {
-            const auto count = std::get<std::size_t>(client.receive(buffer));
-            if (count)
-                return std::get<T>(decode(std::span{buffer}.first(count)));
-            std::this_thread::sleep_for(2ms);
-        }
-        throw std::runtime_error("authoritative reply timed out");
+        return receive_payload<T>(client, decode);
     };
     const auto send = [](Client &client, std::span<const unsigned char> frame) {
         check(std::holds_alternative<std::monostate>(client.send(frame)), "pilot send failed");
@@ -577,7 +679,8 @@ int main() try {
 #if defined(NGEN_NET_PILOT_TEST)
     pilot_over_udp();
 #endif
-    std::puts("Authenticated loopback admission, capacity and reconnect passed");
+    replication_over_udp();
+    std::puts("Authenticated loopback admission, reconnect and replication passed");
     return 0;
 } catch (const std::exception &error) {
     std::fprintf(stderr, "Session fixture: %s\n", error.what());
