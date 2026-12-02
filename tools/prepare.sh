@@ -65,7 +65,8 @@ if [ "$demo" = true ]; then
   conan install . -pr:h "profiles/$profile" -pr:b profiles/linux-clang -s:h "build_type=$type" -s:b build_type=Release -o '&:physics=True' -o '&:renderer=True' -o '&:shaders=True' -o '&:assets=True' -o '&:inspector=True' -o '&:audio=True' --lockfile conan-demo.lock --build=missing -c tools.build:jobs=2 -c:h 'libsndfile/*:tools.cmake:configure_args=["-DENABLE_MPEG=OFF"]' -c:h 'pulseaudio/*:tools.meson.mesontoolchain:extra_variables={"project_options":{"systemd":"disabled","asyncns":"disabled"}}' -of "build/$preset" "$@"
 elif [ "$transport" = true ]; then
   conan export recipes/gamenetworkingsockets --user=ngen --channel=headless
-  conan install . -pr:h "profiles/$profile" -pr:b profiles/linux-clang -s:h "build_type=$type" -s:b build_type=Release -o '&:transport=True' --lockfile conan-transport.lock --build=missing -c tools.build:jobs=2 -of "build/$preset" "$@"
+  conan export recipes/joltphysics --version=5.6.0 --user=ngen --channel=headless-double
+  conan install . -pr:h "profiles/$profile" -pr:b profiles/linux-clang -s:h "build_type=$type" -s:b build_type=Release -o '&:transport=True' -o '&:physics=True' --lockfile conan-transport.lock --build=missing -c tools.build:jobs=2 -of "build/$preset" "$@"
 elif [ "$physics" = true ]; then
   conan export recipes/joltphysics --version=5.6.0 --user=ngen --channel=headless-double
   conan install . -pr:h "profiles/$profile" -pr:b profiles/linux-clang -s:h "build_type=$type" -s:b build_type=Release -o '&:physics=True' --lockfile conan-physics.lock --build=missing -c tools.build:jobs=2 -of "build/$preset" "$@"

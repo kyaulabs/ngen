@@ -1,4 +1,7 @@
 #include "net/transport/session.hpp"
+#if defined(NGEN_NET_PILOT_TEST)
+#include "server/pilot_server.hpp"
+#endif
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -460,10 +463,120 @@ void run() {
     check(closed, "listener shutdown did not notify active client");
     online.finish();
 }
+
+#if defined(NGEN_NET_PILOT_TEST)
+void pilot_over_udp() {
+    namespace pilot = ngen::net::pilot;
+    const Fixture fixture;
+    const auto port = free_port();
+    Child listener([&](int fd) {
+        using ngen::server::PilotServer;
+        auto opened = PilotServer::open(fixture.credential(true, 4), port, {5, 12});
+        auto *value = std::get_if<std::unique_ptr<PilotServer>>(&opened);
+        check(value != nullptr, "pilot server could not start");
+        check(send_value(fd, 'r'), "pilot server could not report readiness");
+        for (;;) {
+            const auto state = (*value)->poll();
+            if (control_ready(fd)) {
+                const auto cmd = receive_value<char>(fd);
+                if (cmd == 'q')
+                    break;
+                if (cmd == 't') {
+                    check(std::holds_alternative<std::monostate>((*value)->step()),
+                          "pilot server tick failed");
+                    check(send_value(fd, 't'), "pilot server did not report its step");
+                } else {
+                    check(cmd == 's' && send_value(fd, state), "pilot server status failed");
+                }
+            }
+            std::this_thread::sleep_for(2ms);
+        }
+    });
+    check(receive_value<char>(listener.channel) == 'r', "pilot server was not ready");
+    const auto connect = [&]() {
+        auto opened = Client::connect(fixture.credential(false, 5), port, 4);
+        auto client = std::get<std::unique_ptr<Client>>(std::move(opened));
+        const auto end = std::chrono::steady_clock::now() + 3s;
+        while (std::chrono::steady_clock::now() < end) {
+            const auto status = client->poll();
+            if (status == ClientStatus::admitted)
+                return client;
+            check(status == ClientStatus::pending, "pilot client admission was rejected");
+            std::this_thread::sleep_for(2ms);
+        }
+        throw std::runtime_error("pilot client admission timed out");
+    };
+    const auto receive = []<class T>(Client &client,
+                                     ngen::Result<T> (*decode)(std::span<const unsigned char>)) {
+        std::array<unsigned char, ngen::net::payload_capacity> buffer{};
+        const auto end = std::chrono::steady_clock::now() + 3s;
+        while (std::chrono::steady_clock::now() < end) {
+            const auto count = std::get<std::size_t>(client.receive(buffer));
+            if (count)
+                return std::get<T>(decode(std::span{buffer}.first(count)));
+            std::this_thread::sleep_for(2ms);
+        }
+        throw std::runtime_error("authoritative reply timed out");
+    };
+    const auto send = [](Client &client, std::span<const unsigned char> frame) {
+        check(std::holds_alternative<std::monostate>(client.send(frame)), "pilot send failed");
+    };
+    auto client = connect();
+    std::array<unsigned char, ngen::net::payload_capacity - 1> short_buffer{};
+    check(client->receive(short_buffer) == ngen::Result<std::size_t>{ngen::Error::capacity},
+          "undersized receive buffer accepted");
+    const auto initial = receive(*client, pilot::decode_snapshot);
+    constexpr std::array<unsigned char, ngen::net::payload_capacity + 1> oversized{};
+    check(client->send(oversized) == ngen::Result<std::monostate>{ngen::Error::invalid},
+          "oversized frame entered the transport queue");
+    check(initial.lease.vessel == 12 && initial.applied_sequence == 0,
+          "joining snapshot did not identify the server-controlled vessel");
+    const pilot::Input input{initial.lease, ngen::Tick{initial.tick.value + 1}, 1, {1, 0, 0}, {},
+                             false};
+    const auto wire = std::get<pilot::InputWire>(pilot::encode(input));
+    // A well-formed server snapshot is still not an input packet.
+    send(*client, std::get<pilot::SnapshotWire>(pilot::encode(initial)));
+    check(receive(*client, pilot::decode_receipt).verdict == pilot::Verdict::malformed,
+          "client snapshot passed command ingress");
+    send(*client, wire);
+    send(*client, wire);
+    check(receive(*client, pilot::decode_receipt) ==
+              pilot::Receipt{initial.tick, input.sequence, pilot::Verdict::replay},
+          "duplicate staged input was not rejected");
+    check(send_value(listener.channel, 't') && receive_value<char>(listener.channel) == 't',
+          "could not advance the owner tick");
+    check(receive(*client, pilot::decode_receipt) ==
+              pilot::Receipt{input.tick, input.sequence, pilot::Verdict::applied},
+          "applied receipt did not follow the owner tick");
+    const auto moved = receive(*client, pilot::decode_snapshot);
+    check(moved.position_metres[0] > initial.position_metres[0] && moved.tick == input.tick &&
+              moved.applied_sequence == input.sequence,
+          "server did not publish native motion and its input acknowledgment");
+
+    client.reset();
+    const auto leave_deadline = std::chrono::steady_clock::now() + 2s;
+    while (inspect(listener).active != 0 && std::chrono::steady_clock::now() < leave_deadline)
+        std::this_thread::sleep_for(2ms);
+    check(inspect(listener).active == 0, "old pilot connection was not retired");
+    client = connect();
+    const auto resumed = receive(*client, pilot::decode_snapshot);
+    check(resumed.lease.version > initial.lease.version && resumed.tick == moved.tick &&
+              resumed.position_metres == moved.position_metres && resumed.applied_sequence == 0,
+          "reconnect reset native state or reused the previous lease");
+    send(*client, wire);
+    check(receive(*client, pilot::decode_receipt).verdict == pilot::Verdict::denied,
+          "previous connection lease was accepted after reconnect");
+    client.reset();
+    listener.finish();
+}
+#endif
 } // namespace
 
 int main() try {
     run();
+#if defined(NGEN_NET_PILOT_TEST)
+    pilot_over_udp();
+#endif
     std::puts("Authenticated loopback admission, capacity and reconnect passed");
     return 0;
 } catch (const std::exception &error) {

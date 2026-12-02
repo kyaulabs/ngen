@@ -42,6 +42,17 @@ SteamNetworkingIdentity identity(Role role, std::uint64_t id) {
     return result;
 }
 
+std::uint64_t client_id(const SteamNetworkingIdentity &remote) {
+    int size{};
+    const auto *bytes = remote.GetGenericBytes(size);
+    if (!bytes || size != 9 || bytes[0] != static_cast<unsigned char>(Role::client))
+        return 0;
+    std::uint64_t id{};
+    for (std::size_t i = 0; i < 8; ++i)
+        id |= static_cast<std::uint64_t>(bytes[i + 1]) << (8U * i);
+    return id;
+}
+
 bool current(HSteamNetConnection connection) {
     const auto now = std::time(nullptr);
     const auto expiry = GameNetworkingSockets_NgenPeerExpiry(connection);
@@ -73,7 +84,8 @@ class Runtime {
             !utils.SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_SendBufferSize, 4096) ||
             !utils.SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_RecvBufferSize, 4096) ||
             !utils.SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_RecvBufferMessages, 8) ||
-            !utils.SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_RecvMaxMessageSize, 64) ||
+            !utils.SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_RecvMaxMessageSize,
+                                             static_cast<int>(payload_capacity)) ||
             !utils.SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_TimeoutInitial, 2000))
             return Error::closed;
         std::array<unsigned char, 512> request{};
@@ -121,8 +133,8 @@ class Runtime {
     bool reserved_{};
 };
 
-bool send(ISteamNetworkingSockets &api, HSteamNetConnection connection,
-          std::span<const unsigned char> message) {
+bool send_frame(ISteamNetworkingSockets &api, HSteamNetConnection connection,
+                std::span<const unsigned char> message) {
     return api.SendMessageToConnection(
                connection, message.data(), static_cast<std::uint32_t>(message.size()),
                k_nSteamNetworkingSend_ReliableNoNagle, nullptr) == k_EResultOK;
@@ -131,12 +143,16 @@ struct ReleaseMessage {
     void operator()(SteamNetworkingMessage_t *message) const { message->Release(); }
 };
 using Message = std::unique_ptr<SteamNetworkingMessage_t, ReleaseMessage>;
-Result<Message> receive(ISteamNetworkingSockets &api, HSteamNetConnection connection) {
+Result<Message> read_frame(ISteamNetworkingSockets &api, HSteamNetConnection connection) {
     SteamNetworkingMessage_t *message{};
     if (api.ReceiveMessagesOnConnection(connection, &message, 1) < 0)
         return Error::closed;
     return Message(message);
 }
+bool valid_payload(const SteamNetworkingMessage_t &message) {
+    return message.m_cbSize > 0 && !std::cmp_greater(message.m_cbSize, payload_capacity);
+}
+
 bool equals(const SteamNetworkingMessage_t &message, std::span<const unsigned char> expected) {
     return std::cmp_equal(message.m_cbSize, expected.size()) &&
            std::memcmp(message.m_pData, expected.data(), expected.size()) == 0;
@@ -144,21 +160,23 @@ bool equals(const SteamNetworkingMessage_t &message, std::span<const unsigned ch
 } // namespace
 
 struct Listener::Impl {
-    struct Peer {
+    struct Slot {
         enum class Stage : std::uint8_t { connecting, challenge_sent, admitted };
         HSteamNetConnection connection{};
         SteamNetworkingIdentity identity{};
         Clock::time_point deadline;
         AdmissionFrame expected{};
         Stage stage{Stage::connecting};
+        net::Peer peer{};
     };
 
     Runtime runtime;
     HSteamListenSocket listener{};
-    std::array<Peer, connection_capacity> peers{};
+    std::array<Slot, connection_capacity> peers{};
     std::array<SteamNetworkingIdentity, connection_capacity> approved{};
     std::size_t approved_count{}, limit{};
     ListenerStatus status;
+    ListenerEvents *events{};
     // GNS delivers status callbacks synchronously from the owner calling RunCallbacks.
     static inline Impl *owner{};
 
@@ -166,6 +184,7 @@ struct Listener::Impl {
         if (owner != this)
             return;
         owner = nullptr;
+        events = nullptr;
         for (auto &peer : peers)
             close(peer);
         stop_listening();
@@ -176,11 +195,21 @@ struct Listener::Impl {
         if (listener != k_HSteamListenSocket_Invalid)
             api().CloseListenSocket(std::exchange(listener, k_HSteamListenSocket_Invalid));
     }
-    void close(Peer &peer) {
-        if (peer.connection != k_HSteamNetConnection_Invalid) {
-            api().CloseConnection(peer.connection, close_reason, nullptr, false);
-            peer = {};
-        }
+    void close(Slot &slot) {
+        if (slot.connection == k_HSteamNetConnection_Invalid)
+            return;
+        const auto peer = slot.peer;
+        api().CloseConnection(slot.connection, close_reason, nullptr, false);
+        slot = {};
+        if (events && peer.admission)
+            events->left(peer);
+    }
+    Slot *find(net::Peer peer) {
+        if (!peer.admission)
+            return nullptr;
+        const auto live = std::span{peers}.first(limit);
+        const auto slot = std::ranges::find(live, peer, &Slot::peer);
+        return slot == live.end() ? nullptr : &*slot;
     }
     static void changed(SteamNetConnectionStatusChangedCallback_t *event) {
         if (owner && owner->listener != k_HSteamListenSocket_Invalid &&
@@ -197,21 +226,19 @@ struct Listener::Impl {
         const auto allowed = std::span{approved}.first(approved_count);
         const auto slots = std::span{peers}.first(limit);
         const auto unused =
-            std::ranges::find(slots, k_HSteamNetConnection_Invalid, &Peer::connection);
+            std::ranges::find(slots, k_HSteamNetConnection_Invalid, &Slot::connection);
         const bool eligible = !(static_cast<unsigned>(info.m_nFlags) & unauthenticated) &&
                               current(connection) &&
                               std::ranges::find(allowed, incoming) != allowed.end() &&
-                              std::ranges::none_of(slots, [&](const Peer &peer) {
+                              std::ranges::none_of(slots, [&](const Slot &peer) {
                                   return peer.connection != k_HSteamNetConnection_Invalid &&
                                          peer.identity == incoming;
                               });
         if (eligible && unused != slots.end() &&
             api().AcceptConnection(connection) == k_EResultOK) {
-            *unused = {connection,
-                       incoming,
-                       Clock::now() + admission_timeout,
-                       {},
-                       Peer::Stage::connecting};
+            *unused = {
+                connection, incoming, Clock::now() + admission_timeout, {}, Slot::Stage::connecting,
+                {}};
             return;
         }
         if (eligible && unused == slots.end())
@@ -221,13 +248,13 @@ struct Listener::Impl {
         api().CloseConnection(connection, close_reason, nullptr, false);
     }
 
-    void poll_peer(Peer &peer) {
+    void poll_peer(Slot &peer) {
         SteamNetConnectionInfo_t info{};
         if (!api().GetConnectionInfo(peer.connection, &info)) {
             close(peer);
             return;
         }
-        const bool pending = peer.stage != Peer::Stage::admitted;
+        const bool pending = peer.stage != Slot::Stage::admitted;
         if (!current(peer.connection)) {
             ++status.expired;
             close(peer);
@@ -245,19 +272,19 @@ struct Listener::Impl {
             close(peer);
             return;
         }
-        if (peer.stage == Peer::Stage::connecting) {
+        if (peer.stage == Slot::Stage::connecting) {
             auto &challenge = peer.expected;
             challenge[0] = challenge_tag;
             if (RAND_bytes(challenge.data() + 1, static_cast<int>(challenge.size() - 1)) != 1 ||
-                !send(api(), peer.connection, challenge)) {
+                !send_frame(api(), peer.connection, challenge)) {
                 ++status.refused;
                 close(peer);
                 return;
             }
             challenge[0] = response_tag;
-            peer.stage = Peer::Stage::challenge_sent;
+            peer.stage = Slot::Stage::challenge_sent;
         }
-        const auto packet = receive(api(), peer.connection);
+        const auto packet = read_frame(api(), peer.connection);
         const auto *message = std::get_if<Message>(&packet);
         if (!message) {
             close(peer);
@@ -265,15 +292,28 @@ struct Listener::Impl {
         }
         if (!*message)
             return;
-        if (peer.stage != Peer::Stage::challenge_sent || !equals(**message, peer.expected) ||
-            !send(api(), peer.connection, admitted)) {
+        if (!pending) {
+            if (events && valid_payload(**message)) {
+                const auto *bytes = static_cast<const unsigned char *>((*message)->m_pData);
+                events->received(peer.peer,
+                                 {bytes, static_cast<std::size_t>((*message)->m_cbSize)});
+            } else {
+                ++status.refused;
+                close(peer);
+            }
+            return;
+        }
+        if (!equals(**message, peer.expected) || status.admitted == UINT64_MAX ||
+            !send_frame(api(), peer.connection, admitted)) {
             ++status.refused;
             close(peer);
             return;
         }
         peer.expected = {};
-        peer.stage = Peer::Stage::admitted;
-        ++status.admitted;
+        peer.stage = Slot::Stage::admitted;
+        peer.peer = {client_id(peer.identity), ++status.admitted};
+        if (events)
+            events->joined(peer.peer);
     }
 
     ListenerStatus poll() {
@@ -286,13 +326,16 @@ struct Listener::Impl {
             stop_listening();
         }
         api().RunCallbacks();
-        status.active = status.pending = 0;
-        for (auto &peer : std::span{peers}.first(limit)) {
+        const auto slots = std::span{peers}.first(limit);
+        for (auto &peer : slots) {
             if (peer.connection != k_HSteamNetConnection_Invalid)
                 poll_peer(peer);
+        }
+        status.active = status.pending = 0;
+        for (const auto &peer : slots) {
             if (peer.connection == k_HSteamNetConnection_Invalid)
                 continue;
-            if (peer.stage == Peer::Stage::admitted)
+            if (peer.stage == Slot::Stage::admitted)
                 ++status.active;
             else
                 ++status.pending;
@@ -305,12 +348,13 @@ Listener::Listener(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 Listener::~Listener() = default;
 Result<std::unique_ptr<Listener>> Listener::open(const Credentials &credentials, std::uint16_t port,
                                                  std::span<const std::uint64_t> approved_clients,
-                                                 std::size_t capacity) try {
+                                                 std::size_t capacity, ListenerEvents *events) try {
     if (!port || !capacity || capacity > connection_capacity || approved_clients.empty() ||
         approved_clients.size() > connection_capacity)
         return Error::invalid;
     auto impl = std::make_unique<Impl>();
     impl->limit = capacity;
+    impl->events = events;
     for (const auto client : approved_clients) {
         const auto allowed = std::span{impl->approved}.first(impl->approved_count);
         const auto value = identity(Role::client, client);
@@ -333,6 +377,20 @@ Result<std::unique_ptr<Listener>> Listener::open(const Credentials &credentials,
     return Error::capacity;
 }
 ListenerStatus Listener::poll() { return impl_->poll(); }
+Result<std::monostate> Listener::send(Peer peer, std::span<const unsigned char> frame) {
+    if (frame.empty() || frame.size() > payload_capacity)
+        return Error::invalid;
+    const auto *slot = impl_->find(peer);
+    if (!slot || !GameNetworkingSockets_NgenLocalCertCurrent() || !current(slot->connection))
+        return Error::closed;
+    if (!send_frame(impl_->api(), slot->connection, frame))
+        return Error::busy;
+    return std::monostate{};
+}
+void Listener::disconnect(Peer peer) {
+    if (auto *slot = impl_->find(peer))
+        impl_->close(*slot);
+}
 
 struct Client::Impl {
     Runtime runtime;
@@ -365,7 +423,9 @@ struct Client::Impl {
             (static_cast<unsigned>(info.m_nFlags) & mode_flags) ||
             info.m_identityRemote != expected || !current(connection))
             return close();
-        const auto packet = receive(api, connection);
+        if (state == ClientStatus::admitted)
+            return state;
+        const auto packet = read_frame(api, connection);
         const auto *message = std::get_if<Message>(&packet);
         if (!message)
             return close();
@@ -383,7 +443,7 @@ struct Client::Impl {
         if (response[0] != challenge_tag)
             return close();
         response[0] = response_tag;
-        if (!send(api, connection, response))
+        if (!send_frame(api, connection, response))
             return close();
         responded = true;
         return state;
@@ -409,4 +469,30 @@ Result<std::unique_ptr<Client>> Client::connect(const Credentials &credentials, 
     return Error::capacity;
 }
 ClientStatus Client::poll() { return impl_->poll(); }
+Result<std::monostate> Client::send(std::span<const unsigned char> frame) {
+    if (frame.empty() || frame.size() > payload_capacity)
+        return Error::invalid;
+    if (poll() != ClientStatus::admitted)
+        return Error::closed;
+    if (!send_frame(*impl_->runtime.sockets(), impl_->connection, frame))
+        return Error::busy;
+    return std::monostate{};
+}
+Result<std::size_t> Client::receive(std::span<unsigned char> output) {
+    if (output.size() < payload_capacity)
+        return Error::capacity;
+    if (poll() != ClientStatus::admitted)
+        return Error::closed;
+    const auto packet = read_frame(*impl_->runtime.sockets(), impl_->connection);
+    const auto *message = std::get_if<Message>(&packet);
+    if (!message || (*message && !valid_payload(**message))) {
+        impl_->close();
+        return Error::closed;
+    }
+    if (!*message)
+        return std::size_t{};
+    const auto count = static_cast<std::size_t>((*message)->m_cbSize);
+    std::memcpy(output.data(), (*message)->m_pData, count);
+    return count;
+}
 } // namespace ngen::net
