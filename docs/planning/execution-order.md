@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **24 — [M6-B #23](https://github.com/kyaulabs/ngen/issues/23)**; [authenticated GNS loopback](../evidence/M6/authenticated-loopback.md). |
-| Next numbered step | **25 — [M6-C #24](https://github.com/kyaulabs/ngen/issues/24)**; decide the bounded command and snapshot contract before implementation. |
+| Last verified step | **25 — [M6-C #24](https://github.com/kyaulabs/ngen/issues/24)**; [authoritative pilot input on loopback](../evidence/M6/pilot-authority.md). |
+| Next numbered step | **26 — [M6-D #25](https://github.com/kyaulabs/ngen/issues/25)**; decide the bounded prediction and reconciliation fixture before implementation. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -145,7 +145,7 @@ the offline game and generic engine path.
 |---|---|---|---|
 | 23 | [x] | [M6-A #22](https://github.com/kyaulabs/ngen/issues/22) | Run the M5 simulation in one [headless server process](../evidence/M6/headless-server.md); match the offline receipts and saved state. |
 | 24 | [x] | [M6-B #23](https://github.com/kyaulabs/ngen/issues/23) | Authenticate bounded loopback sessions with short-lived certificates over pinned GNS 1.6.1. |
-| 25 | [ ] | [M6-C #24](https://github.com/kyaulabs/ngen/issues/24) | Accept bounded versioned inputs and return authoritative snapshots/receipts. |
+| 25 | [x] | [M6-C #24](https://github.com/kyaulabs/ngen/issues/24) | Apply one bounded pilot input per native tick and publish authoritative snapshots and receipts on loopback. |
 | 26 | [ ] | [M6-D #25](https://github.com/kyaulabs/ngen/issues/25) | Predict and reconcile the locally controlled ship. |
 | 27 | [ ] | [M6-E #26](https://github.com/kyaulabs/ngen/issues/26) | Replicate interest-filtered state within explicit per-client budgets. |
 | 28 | [ ] | [M6-F #27](https://github.com/kyaulabs/ngen/issues/27) | Execute the 32-client adverse-network scenario and retain a reproducible harness. |
@@ -326,5 +326,6 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 22a — Nullfield playable verification | [Acceptance evidence](https://github.com/kyaulabs/ngen/issues/131#issuecomment-7285818194); [Nullfield PR #3](https://github.com/kyaulabs/nullfield/pull/3); [Nullfield promotion #4](https://github.com/kyaulabs/nullfield/pull/4) | A clean Nullfield checkout at `dadd25e8f22b295dae5c479eb3280b9c2657e9ff` used the installed [NGEN v0.24.0](https://github.com/kyaulabs/ngen/releases/tag/v0.24.0) Flight and Assets SDK. Release and instrumented CTests each passed 3/3. Automated keyboard input drove the actual offline SDL window through victory, loss/recovery/salvage, and save/reopen with unchanged receipts and save bytes on replay. This was not a human review. Signed `main` merge `686c6607d6f544f3082e69c667bb32a8e607c20b` preserved the exact tested tree. Verified #131 auto-closure as completed and its Roadmap status as Done. |
 | 23 — M6-A | [Headless server evidence](../evidence/M6/headless-server.md) | One process ran the full Surveyors charter offline, with eight native arrivals. Its receipts and save matched the reopen-per-command offline CLI. No graphics dependencies, listener or multiplayer acceptance. |
 | 24 — M6-B | [Authenticated loopback evidence](../evidence/M6/authenticated-loopback.md) | Isolated real UDP accepted the pinned server and approved client, rejected invalid or expired identity, stale responses and excess peers, and verified reconnect and shutdown. No public endpoint or game protocol. |
+| 25 — M6-C | [PR #203](https://github.com/kyaulabs/ngen/pull/203); [pilot authority evidence](../evidence/M6/pilot-authority.md) | Native flight applied only valid leased intent, rejected forged state and replay, and preserved flight state on reconnect under a new lease. [Integration CPU](https://github.com/kyaulabs/ngen/actions/runs/46795696479) passed 4/4. No prediction or wider multiplayer acceptance. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
