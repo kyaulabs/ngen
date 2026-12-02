@@ -362,6 +362,19 @@ Result<std::unique_ptr<Flight>> Flight::create(const ShipDefinition &definition,
                                                std::span<const physics::Box> static_obstacles,
                                                coordinates::Position authored_origin,
                                                Tick initial_tick) {
+    return create_impl(definition, static_obstacles, authored_origin, initial_tick, nullptr);
+}
+Result<std::unique_ptr<Flight>> Flight::create_direct(const ShipDefinition &definition,
+                                                      const physics::InitialMotion &motion,
+                                                      std::span<const physics::Box> obstacles,
+                                                      Tick initial_tick) {
+    return create_impl(definition, obstacles, {}, initial_tick, &motion);
+}
+Result<std::unique_ptr<Flight>> Flight::create_impl(const ShipDefinition &definition,
+                                                    std::span<const physics::Box> static_obstacles,
+                                                    coordinates::Position authored_origin,
+                                                    Tick initial_tick,
+                                                    const physics::InitialMotion *initial) {
     if (static_obstacles.size() >= physics::World::body_capacity)
         return Error::capacity;
     if (!valid(definition) || std::any_of(static_obstacles.begin(), static_obstacles.end(),
@@ -371,7 +384,8 @@ Result<std::unique_ptr<Flight>> Flight::create(const ShipDefinition &definition,
     if (const auto *error = std::get_if<Error>(&created))
         return *error;
     auto world = std::get<std::unique_ptr<physics::World>>(std::move(created));
-    const auto admitted = world->add_box(definition.hull);
+    const auto admitted =
+        world->add_box(definition.hull, initial ? *initial : physics::InitialMotion{});
     if (const auto *error = std::get_if<Error>(&admitted))
         return *error;
     for (const auto &description : static_obstacles) {
@@ -387,6 +401,8 @@ Result<std::unique_ptr<Flight>> Flight::create(const ShipDefinition &definition,
     impl->body = std::get<physics::BodyId>(admitted);
     impl->published.entity = {0, 1};
     impl->published.tick = initial_tick;
+    if (initial)
+        impl->published.mode = Mode::direct;
     impl->published.body = std::get<physics::BodyState>(impl->world->state(impl->body));
     impl->published.frame = std::get<coordinates::Frame>(impl->world->frame());
     impl->authored_frame = impl->published.frame;
