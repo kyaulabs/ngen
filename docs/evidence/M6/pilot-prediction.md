@@ -10,7 +10,7 @@ A local control advances one predicted tick and yields one normal v1 input. At m
 
 ## Verification
 
-On Linux x86-64 with Clang 23.1.5, all 18 transport Release CTests passed. A non-PIE ASan/UBSan/LSan build passed the six prediction, physics, flight, protocol, authority and loopback tests using locked Release third-party archives. The prediction contract first failed to link without the implementation; it then verified local response, replay of still-future inputs, rejection of invalid corrections without state loss, clean recovery after reaching the 64-input bound, and restoration of full motion when the server got ahead of prediction.
+On Linux x86-64 with Clang 23.1.5, all 18 transport Release CTests passed. A non-PIE ASan/UBSan/LSan build passed the six prediction, physics, flight, protocol, authority and loopback tests using locked Release third-party archives. The prediction contract first failed to link without the implementation; it then verified local response, replay of still-future inputs, rejection of invalid corrections without state loss, clean recovery after reaching the 64-input bound, and restoration of full motion when the server got ahead of prediction. Pinned Clang 23.1.4, CMake 4.4.5, Ninja 1.13.2 and Conan 2.34.0 reproduced the distributions from a fresh feature-source extraction. The [signed integration's CPU matrix](https://github.com/kyaulabs/ngen/actions/runs/46826550435) passed 4/4.
 
 ```sh
 sh tools/prepare.sh transport-release

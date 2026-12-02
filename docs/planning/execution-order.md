@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **25 — [M6-C #24](https://github.com/kyaulabs/ngen/issues/24)**; [authoritative pilot input on loopback](../evidence/M6/pilot-authority.md). |
-| Next numbered step | **26 — [M6-D #25](https://github.com/kyaulabs/ngen/issues/25)**; decide the bounded prediction and reconciliation fixture before implementation. |
+| Last verified step | **26 — [M6-D #25](https://github.com/kyaulabs/ngen/issues/25)**; [native prediction and reconciliation](../evidence/M6/pilot-prediction.md). |
+| Next numbered step | **27 — [M6-E #26](https://github.com/kyaulabs/ngen/issues/26)**; define interest, baselines and explicit per-client priority budgets. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -146,7 +146,7 @@ the offline game and generic engine path.
 | 23 | [x] | [M6-A #22](https://github.com/kyaulabs/ngen/issues/22) | Run the M5 simulation in one [headless server process](../evidence/M6/headless-server.md); match the offline receipts and saved state. |
 | 24 | [x] | [M6-B #23](https://github.com/kyaulabs/ngen/issues/23) | Authenticate bounded loopback sessions with short-lived certificates over pinned GNS 1.6.1. |
 | 25 | [x] | [M6-C #24](https://github.com/kyaulabs/ngen/issues/24) | Apply one bounded pilot input per native tick and publish authoritative snapshots and receipts on loopback. |
-| 26 | [ ] | [M6-D #25](https://github.com/kyaulabs/ngen/issues/25) | Predict and reconcile the locally controlled ship. |
+| 26 | [x] | [M6-D #25](https://github.com/kyaulabs/ngen/issues/25) | Predict one locally controlled ship and replay only still-future inputs after an authoritative correction. |
 | 27 | [ ] | [M6-E #26](https://github.com/kyaulabs/ngen/issues/26) | Replicate interest-filtered state within explicit per-client budgets. |
 | 28 | [ ] | [M6-F #27](https://github.com/kyaulabs/ngen/issues/27) | Execute the 32-client adverse-network scenario and retain a reproducible harness. |
 | 28a | [ ] | [M6 handoff #132](https://github.com/kyaulabs/ngen/issues/132) | Verify the Space MMO client and headless server adopt M6 on the same NGEN version. |
@@ -327,5 +327,6 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 23 — M6-A | [Headless server evidence](../evidence/M6/headless-server.md) | One process ran the full Surveyors charter offline, with eight native arrivals. Its receipts and save matched the reopen-per-command offline CLI. No graphics dependencies, listener or multiplayer acceptance. |
 | 24 — M6-B | [Authenticated loopback evidence](../evidence/M6/authenticated-loopback.md) | Isolated real UDP accepted the pinned server and approved client, rejected invalid or expired identity, stale responses and excess peers, and verified reconnect and shutdown. No public endpoint or game protocol. |
 | 25 — M6-C | [PR #203](https://github.com/kyaulabs/ngen/pull/203); [pilot authority evidence](../evidence/M6/pilot-authority.md) | Native flight applied only valid leased intent, rejected forged state and replay, and preserved flight state on reconnect under a new lease. [Integration CPU](https://github.com/kyaulabs/ngen/actions/runs/46795696479) passed 4/4. No prediction or wider multiplayer acceptance. |
+| 26 — M6-D | [PR #206](https://github.com/kyaulabs/ngen/pull/206); [pilot prediction evidence](../evidence/M6/pilot-prediction.md) | Free-flight and wall traces converged with deterministic loss and reordering, without duplicate server actions or changes to v1 input admission. [Integration CPU](https://github.com/kyaulabs/ngen/actions/runs/46826550435) passed 4/4. No live network timing or multiplayer capacity claim. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
