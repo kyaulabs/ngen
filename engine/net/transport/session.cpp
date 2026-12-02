@@ -159,6 +159,16 @@ bool send_frame(ISteamNetworkingSockets &api, HSteamNetConnection connection,
                connection, message.data(), static_cast<std::uint32_t>(message.size()),
                k_nSteamNetworkingSend_ReliableNoNagle, nullptr) == k_EResultOK;
 }
+Result<QueueSample> sample_queue(ISteamNetworkingSockets &api, HSteamNetConnection connection) {
+    SteamNetConnectionRealTimeStatus_t native{};
+    if (api.GetConnectionRealTimeStatus(connection, &native, 0, nullptr) != k_EResultOK ||
+        native.m_eState != k_ESteamNetworkingConnectionState_Connected || native.m_nPing < 0)
+        return Error::closed;
+    return QueueSample{static_cast<std::size_t>(std::max(0, native.m_cbPendingReliable)) +
+                           static_cast<std::size_t>(std::max(0, native.m_cbPendingUnreliable)),
+                       static_cast<std::size_t>(std::max(0, native.m_cbSentUnackedReliable)),
+                       static_cast<unsigned>(native.m_nPing)};
+}
 struct ReleaseMessage {
     void operator()(SteamNetworkingMessage_t *message) const { message->Release(); }
 };
@@ -413,6 +423,12 @@ Result<std::monostate> Listener::send(Peer peer, std::span<const unsigned char> 
         return Error::busy;
     return std::monostate{};
 }
+Result<QueueSample> Listener::sample(Peer peer) {
+    const auto *slot = impl_->find(peer);
+    if (!slot || !GameNetworkingSockets_NgenLocalCertCurrent() || !current(slot->connection))
+        return Error::closed;
+    return sample_queue(impl_->api(), slot->connection);
+}
 void Listener::disconnect(Peer peer) {
     if (auto *slot = impl_->find(peer))
         impl_->close(*slot);
@@ -520,5 +536,10 @@ Result<std::size_t> Client::receive(std::span<unsigned char> output) {
     const auto count = static_cast<std::size_t>((*message)->m_cbSize);
     std::memcpy(output.data(), (*message)->m_pData, count);
     return count;
+}
+Result<QueueSample> Client::sample() {
+    if (poll() != ClientStatus::admitted)
+        return Error::closed;
+    return sample_queue(*impl_->runtime.sockets(), impl_->connection);
 }
 } // namespace ngen::net
