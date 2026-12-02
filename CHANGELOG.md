@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.28.0](https://github.com/kyaulabs/ngen/releases/tag/v0.28.0)
+
+#### 🚀 Features
+
+- **net:** Reconcile local pilot prediction to server snapshots ([6905efb](https://github.com/kyaulabs/ngen/commit/6905efb1ec2eeed7cc2599f3c864e75993f81455))
+
+- **net:** Reconcile local pilot prediction to server snapshots (#206) ([a4c1db1](https://github.com/kyaulabs/ngen/commit/a4c1db1cf621b7f576084da54713e738316408c5))
+
 ### [0.27.0](https://github.com/kyaulabs/ngen/releases/tag/v0.27.0)
 
 #### 🚀 Features
