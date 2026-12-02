@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.29.0](https://github.com/kyaulabs/ngen/releases/tag/v0.29.0)
+
+#### 🚀 Features
+
+- **net:** Replicate interest views within per-client budgets ([240dfa2](https://github.com/kyaulabs/ngen/commit/240dfa23c9136fd2bc39f62d952e9888ef39be19))
+
+- **net:** Replicate interest views within per-client budgets (#209) ([e3fecfa](https://github.com/kyaulabs/ngen/commit/e3fecfa4a89e2d9f248045445a32a9b816c7c732))
+
 ### [0.28.0](https://github.com/kyaulabs/ngen/releases/tag/v0.28.0)
 
 #### 🚀 Features
