@@ -1,4 +1,21 @@
 ## 📜 Changelog
+### [0.30.0](https://github.com/kyaulabs/ngen/releases/tag/v0.30.0)
+
+#### 🚀 Features
+
+- **net:** Bound opt-in pilot input lookahead ([3cda80e](https://github.com/kyaulabs/ngen/commit/3cda80e6bced207f9e37c51b7768f49bd263dce7))
+
+- **net:** Renew the active loopback listener leaf ([238fa71](https://github.com/kyaulabs/ngen/commit/238fa71d70ef74b9a380a409f058f3c3adb38360))
+
+- **net:** Exercise 32 clients under adverse networking (#212) ([6fe8e09](https://github.com/kyaulabs/ngen/commit/6fe8e09951292792591af5915193c965a78a2fda))
+
+
+#### 🧪 Tests
+
+- **net:** Run a bounded adverse-network flight fixture ([19c8502](https://github.com/kyaulabs/ngen/commit/19c850232ddf0cd224737a5930b12f2b1c4f11c9))
+
+- **net:** Retain the measured 32-client adverse run ([2028369](https://github.com/kyaulabs/ngen/commit/2028369105e72151c71a5eea6028be28226a39b9))
+
 ### [0.29.0](https://github.com/kyaulabs/ngen/releases/tag/v0.29.0)
 
 #### 🚀 Features
