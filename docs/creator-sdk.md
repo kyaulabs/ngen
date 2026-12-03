@@ -111,11 +111,59 @@ See the [standalone consumer](../tests/sdk_consumer/flight.cpp) for concrete
 commands and a two-way route, and its [verification results](evidence/C1/native-flight-sdk.md).
 No asset streaming or I/O happens in `Session`.
 Quest rules, markets, saves, vessel identity beyond the session, UI and assets
-belong to the game. Only requesting `Flight` resolves the matching Jolt 5.6
-package; `NGEN::detail_*` targets are link details, not supported entry points.
+belong to the game. Requesting `Flight` resolves the matching Jolt 5.6
+package without loading networking. `NGEN::detail_*` targets are link details,
+not supported entry points.
+
+## Authenticated multiplayer
+
+On Linux, build an optional headless `Multiplayer` SDK against the locked transport graph:
+
+```sh
+sh tools/prepare.sh transport-release
+cmake --preset transport-release -DNGEN_INSTALL_SDK=ON
+cmake --build --preset transport-release --target ngen_simulation ngen_multiplayer_sdk
+cmake --install build/transport-release --prefix "$PWD/build/sdk-multiplayer-release"
+```
+
+Use the matching `build/transport-release/conan_toolchain.cmake` and the installed
+prefix. Set `NGEN_PIN` to the installed version and use the same exact pin for
+both executables:
+
+```cmake
+find_package(NGEN ${NGEN_PIN} EXACT CONFIG REQUIRED COMPONENTS Multiplayer)
+target_link_libraries(my_client PRIVATE NGEN::multiplayer)
+target_link_libraries(my_server PRIVATE NGEN::multiplayer)
+```
+
+The component loads the matching `Flight` runtime, GNS 1.6.1 and OpenSSL 3.5.9.
+It does not load graphics. An optional component request stays unavailable if
+its dependencies are disabled. The base SDK and `Flight` alone do not load GNS
+or OpenSSL.
+
+- `net/transport/session.hpp`: the game owns the listener or client on one
+  thread per endpoint. An explicitly trusted issuer signs public certificate
+  requests for IPv4 loopback. The SDK starts no issuer or account service.
+- `net/pilot_session.hpp` and `net/protocol/pilot.hpp`: the host routes input
+  using a `Peer` delivered by its own authenticated listener, grants or revokes
+  a seat, steps native flight, and sends the resulting snapshots and receipts.
+  The client predicts locally and reconciles only to the current server's
+  state. Reopen prediction after a lease or frame change. The host may supply
+  matching static boxes for the one-vessel direct-flight domain; it does not
+  expose a network setter for pose, collision geometry, damage or game state.
+- `net/replication/channel.hpp`: the host filters and budgets its authoritative
+  candidate set per recipient. Route feedback to that recipient's channel and
+  replace it on reconnect. Asset transfers stay off the gameplay connection.
+
+The game owns tick pacing, the rules clock, identities and permissions, content,
+persistence, and the client/server composition. This SDK does not add shared
+ship-to-ship contacts, online travel or public networking. See the
+[relocated loopback consumer](../tests/sdk_consumer/multiplayer.cpp) and its
+[verification evidence](evidence/M6/multiplayer-sdk.md).
 
 The install copies static NGEN archives, explicitly listed headers, package
-metadata, the project license, and the VMA notice when the renderer is built.
+metadata, the project license, and the VMA or GNS notice when the corresponding
+component is built.
 It does not install external dependency packages, native implementation
 headers, flagship gameplay, demo assets, private fonts, tools, or network/MCP
 services.
