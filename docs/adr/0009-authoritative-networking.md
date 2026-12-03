@@ -39,6 +39,14 @@ listener, revocation service or hosting. The fixture is Linux loopback only.
 Keep this ADR Proposed for the broader M6 design. See the
 [M6-B verification](../evidence/M6/authenticated-loopback.md).
 
+## M6 integration defaults
+
+Keep the measured loopback trust boundary: short-lived leaves, the configured root, the expected server identity and an explicit client allowlist. Renew the listener under the same root and identity; a peer must reconnect to use a fresh leaf. Revocation drops queued input and a replacement lease never accepts old input. Do not delay these checks to the [1 Hz rules clock](0006-commands-and-time.md#m6-integration-candidate).
+
+Reuse the tested bounds for the first integrated run: 64 pending client prediction inputs; one bounded interest view per recipient with 44–116 application payload bytes, no more than four records, and space for controlled and immediate-threat records before nearby records. If critical records cannot fit, refuse the publication instead of silently trimming them. An absent baseline requests a full view; never install a partial delta. Keep bulk assets off the gameplay connection. These bounds are fixture defaults, not an authority policy for what clients may see or proof of bandwidth isolation.
+
+Review the composed setup under revocation and reconnect, saturation and backpressure, and missing or reordered baselines. Reuse [M6-E](../evidence/M6/interest-replication.md) and [M6-F](../evidence/M6/adverse-network.md) as baseline evidence, not a substitute for review of the integrated paths. Do not change transport reliability, expose public listeners or introduce production accounts as part of this baseline.
+
 ## Evidence
 
 See the [detailed specification and primary sources](../planning/simulation-network-persistence.md). This record contains a proposed NGEN decision, not a claim that its tests passed. Record accepted/rejected status, approver, revision and test evidence only after the stated gate.
