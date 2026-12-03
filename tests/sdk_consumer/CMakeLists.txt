@@ -15,12 +15,7 @@ if(WITH_MULTIPLAYER)
     message(FATAL_ERROR "Multiplayer SDK discovery imported a graphics dependency")
   endif()
   add_executable(consumer multiplayer.cpp)
-  # Only the test launcher uses the raw issuer libraries. The consumer runtime
-  # uses the installed NGEN headers and NGEN::multiplayer.
   target_link_libraries(consumer PRIVATE NGEN::multiplayer)
-  target_include_directories(consumer SYSTEM PRIVATE
-    "$<TARGET_PROPERTY:OpenSSL::Crypto,INTERFACE_INCLUDE_DIRECTORIES>"
-    "$<TARGET_PROPERTY:GameNetworkingSockets::static,INTERFACE_INCLUDE_DIRECTORIES>")
 elseif(WITH_FLIGHT)
   set(CMAKE_DISABLE_FIND_PACKAGE_GameNetworkingSockets TRUE)
   set(CMAKE_DISABLE_FIND_PACKAGE_OpenSSL TRUE)

@@ -10,8 +10,9 @@
 namespace ngen::net {
 
 // A trusted launcher supplies the root and signs the endpoint's public GNS
-// certificate request out of band. The callback is used only during startup;
-// return the signed leaf size or zero on failure. GNS retains its private key.
+// certificate request out of band. The callback runs at startup or explicit
+// renewal; return the signed leaf size or zero on failure. The buffers are
+// borrowed only during the call. GNS retains the endpoint's private key.
 // The trusted launcher must authorize the identity it signs; requests only
 // supply public key material. No account service is provided by this adapter.
 struct Credentials {
@@ -24,6 +25,7 @@ inline constexpr std::uint32_t application_id =
     0x4e47454e; // Private fixture scope, not a Steam AppID.
 inline constexpr std::size_t connection_capacity = 32;
 inline constexpr std::size_t payload_capacity = 128;
+enum class EndpointRole : unsigned char { invalid, server, client };
 
 // Server-side identity from the verified leaf and an admission serial scoped to
 // one listener. A reconnect is not the previous connection.
