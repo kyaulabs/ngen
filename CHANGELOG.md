@@ -1,4 +1,19 @@
 ## 📜 Changelog
+### [0.31.0](https://github.com/kyaulabs/ngen/releases/tag/v0.31.0)
+
+#### 📝 Documentation
+
+- **roadmap:** Record the M6 integration cadence ([cab019e](https://github.com/kyaulabs/ngen/commit/cab019e707edbc76f4b669025032a09257fa5866))
+
+- **roadmap:** Record the M6 integration cadence (#215) ([4f9cfba](https://github.com/kyaulabs/ngen/commit/4f9cfbaac5da6f767f61233d87f2df8a604226d1))
+
+
+#### 🚀 Features
+
+- **sdk:** Expose an optional multiplayer component ([2fb6a57](https://github.com/kyaulabs/ngen/commit/2fb6a570de618b7d42465c608992e4f5c5ef957f))
+
+- **sdk:** Expose an optional multiplayer component (#216) ([3d4772e](https://github.com/kyaulabs/ngen/commit/3d4772e4549bdd290a6efcdadf8ef9cb6ffff730))
+
 ### [0.30.0](https://github.com/kyaulabs/ngen/releases/tag/v0.30.0)
 
 #### 🚀 Features
