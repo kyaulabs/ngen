@@ -1,10 +1,12 @@
 #include "net/replication/channel.hpp"
 #include "net/transport/session.hpp"
 #if defined(NGEN_NET_PILOT_TEST)
+#include "client/prediction/pilot.hpp"
 #include "server/pilot_server.hpp"
 #endif
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -12,12 +14,14 @@
 #include <memory>
 #include <netinet/in.h>
 #include <openssl/evp.h>
+#include <openssl/rand.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdexcept>
 #include <steam/isteamnetworkingutils.h>
 #include <steam/steamnetworkingsockets.h>
 #include <string_view>
+#include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <thread>
@@ -190,8 +194,11 @@ struct Child {
         std::array<int, 2> pair{};
         check(socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, pair.data()) == 0,
               "fixture control channel failed");
+        const auto parent = getpid();
         process = fork();
         if (process == 0) {
+            if (prctl(PR_SET_PDEATHSIG, SIGKILL, 0UL, 0UL, 0UL) != 0 || getppid() != parent)
+                _exit(1);
             close(pair[0]);
             int status = 0;
             try {
@@ -490,6 +497,61 @@ template <class T, class Decode> T receive_payload(Client &client, Decode decode
     throw std::runtime_error("authoritative reply timed out");
 }
 
+void renew_listener_leaf() {
+    const Fixture fixture, foreign;
+    const auto port = free_port();
+    Child server([&](int fd) {
+        constexpr std::array<std::uint64_t, 1> approved{5};
+        auto listener = std::get<std::unique_ptr<Listener>>(
+            Listener::open(fixture.credential(true, 4, 5), port, approved, 1));
+        check(send_value(fd, 'r'), "renewal listener readiness failed");
+        for (;;) {
+            const auto state = listener->poll();
+            if (control_ready(fd)) {
+                const auto command = receive_value<char>(fd);
+                if (command == 'q')
+                    break;
+                if (command == 's') {
+                    check(send_value(fd, state), "renewal listener status failed");
+                } else if (command == 'n') {
+                    const auto renewal = listener->renew(fixture.credential(true, 4).issue_leaf);
+                    check(send_value(fd, std::holds_alternative<std::monostate>(renewal)),
+                          "renewal reply failed");
+                } else {
+                    const auto issuer = command == 'i' ? fixture.credential(true, 6).issue_leaf
+                                                       : foreign.credential(true, 4).issue_leaf;
+                    const auto failed = listener->renew(issuer);
+                    check(send_value(fd,
+                                     failed == ngen::Result<std::monostate>{ngen::Error::invalid}),
+                          "invalid renewal reply failed");
+                }
+            }
+            std::this_thread::sleep_for(2ms);
+        }
+    });
+    check(receive_value<char>(server.channel) == 'r', "renewal server was not ready");
+    auto client = connect_admitted(fixture.credential(false, 5), port);
+    for (const char command : {'i', 'f', 'n'}) {
+        check(send_value(server.channel, command) && receive_value<bool>(server.channel),
+              "listener renewal did not enforce the original identity and root");
+    }
+    check(client->poll() == ClientStatus::admitted, "renewal revoked the active client early");
+    const auto expiry = std::chrono::steady_clock::now() + 7s;
+    while (client->poll() == ClientStatus::admitted && std::chrono::steady_clock::now() < expiry)
+        std::this_thread::sleep_for(10ms);
+    check(client->poll() == ClientStatus::closed,
+          "renewal silently extended the negotiated peer leaf");
+    client.reset();
+    const auto leave = std::chrono::steady_clock::now() + 2s;
+    while (inspect(server).active && std::chrono::steady_clock::now() < leave)
+        std::this_thread::sleep_for(5ms);
+    check(inspect(server).active == 0, "the old admission did not retire");
+    client = connect_admitted(fixture.credential(false, 5), port);
+    check(inspect(server).admitted == 2, "fresh reconnect could not use the renewed listener leaf");
+    client.reset();
+    server.finish();
+}
+
 void replication_over_udp() {
     namespace rep = ngen::net::replication;
     static_assert(rep::max_payload <= ngen::net::payload_capacity);
@@ -671,16 +733,460 @@ void pilot_over_udp() {
     client.reset();
     listener.finish();
 }
+
+using BenchClock = std::chrono::steady_clock;
+namespace bench_pilot = ngen::net::pilot;
+namespace bench_rep = ngen::net::replication;
+constexpr std::uint64_t bench_hz = 60, bench_lead = 8, bench_first_id = 100;
+constexpr auto bench_interval = std::chrono::nanoseconds(1'000'000'000 / bench_hz);
+constexpr std::array bench_wall{ngen::physics::Box{{1, 12, 12}, {6, 0, 0}, 1000, false}};
+
+std::span<const ngen::physics::Box> bench_obstacles(std::size_t slot) {
+    return slot % 8 == 0 ? std::span<const ngen::physics::Box>{bench_wall}
+                         : std::span<const ngen::physics::Box>{};
+}
+
+ngen::flight::Pilot bench_intent(std::size_t slot, ngen::Tick tick) {
+    if (!bench_obstacles(slot).empty())
+        return {{1, 0, 0}, {}, false};
+    const auto phase = (tick.value / bench_hz) % 6;
+    constexpr std::array forces{1.F, -1.F, 0.F, -1.F, 1.F, 0.F};
+    return {{forces.at(phase), 0, 0}, {}, phase % 3 == 2};
+}
+
+struct BenchSeat {
+    std::unique_ptr<ngen::server::PilotAuthority> authority;
+    std::optional<bench_rep::Sender> replication;
+    ngen::net::Peer peer{};
+    std::uint64_t applied{}, rejected{}, stale{}, sent_bytes{}, received_bytes{}, last{};
+    std::size_t max_pending{}, max_unacknowledged{};
+    std::optional<bench_pilot::Snapshot> final;
+};
+
+struct BenchEvents final : ngen::net::ListenerEvents {
+    std::array<BenchSeat, ngen::net::connection_capacity> seats{};
+    Listener *listener{};
+    bool failed{};
+
+    BenchSeat *find(ngen::net::Peer peer) noexcept {
+        if (peer.identity < bench_first_id || peer.identity - bench_first_id >= seats.size())
+            return nullptr;
+        return &seats[peer.identity - bench_first_id];
+    }
+    void send(BenchSeat &seat, std::span<const unsigned char> bytes) noexcept {
+        const auto queued = listener->send(seat.peer, bytes);
+        if (std::holds_alternative<ngen::Error>(queued))
+            failed = true;
+        else
+            seat.sent_bytes += bytes.size();
+    }
+    void snapshot(BenchSeat &seat, const bench_pilot::Snapshot &state) noexcept {
+        const auto encoded = bench_pilot::encode(state);
+        if (const auto *frame = std::get_if<bench_pilot::SnapshotWire>(&encoded))
+            send(seat, *frame);
+        else
+            failed = true;
+    }
+    void joined(ngen::net::Peer peer) noexcept override {
+        auto *seat = find(peer);
+        if (!seat || !seat->authority) {
+            failed = true;
+            return;
+        }
+        const auto grant = seat->authority->grant(peer);
+        const auto *state = std::get_if<bench_pilot::Snapshot>(&grant);
+        if (!state) {
+            failed = true;
+            return;
+        }
+        seat->peer = peer;
+        seat->last = 0;
+        seat->replication.emplace(bench_rep::Interest{state->lease.vessel, 1000, 92});
+        snapshot(*seat, *state);
+    }
+    void left(ngen::net::Peer peer) noexcept override {
+        if (auto *seat = find(peer); seat && seat->authority && seat->peer == peer) {
+            seat->authority->revoke(peer);
+            seat->peer = {};
+            seat->replication.reset();
+        }
+    }
+    void received(ngen::net::Peer peer, std::span<const unsigned char> bytes) noexcept override {
+        auto *seat = find(peer);
+        if (!seat || !seat->authority || seat->peer != peer) {
+            failed = true;
+            return;
+        }
+        seat->received_bytes += bytes.size();
+        if (bytes.size() == bench_rep::FeedbackWire{}.size() && seat->replication) {
+            static_cast<void>(seat->replication->feedback(bytes));
+            return;
+        }
+        if (const auto receipt = seat->authority->submit(peer, bytes)) {
+            ++seat->rejected;
+            if (receipt->verdict == bench_pilot::Verdict::denied)
+                ++seat->stale;
+        }
+    }
+};
+
+struct BenchReport {
+    bench_pilot::Snapshot state;
+    std::size_t samples{}, corrections{}, replication{}, refreshes{}, admissions{}, peak_pending{};
+    double correction_p95{}, correction_p99{}, correction_max{};
+    std::uint64_t issued{}, sent_bytes{}, received_bytes{};
+    unsigned rtt_p50{}, rtt_p95{}, rtt_p99{}, reconnect_ms{};
+    std::size_t max_pending{}, max_unacknowledged{};
+};
+
+void bench_client(int fd, const Fixture &fixture, std::uint16_t port, BenchClock::time_point start,
+                  std::size_t slot, std::chrono::seconds duration) {
+    using ngen::client::PilotPrediction;
+    const auto seconds = static_cast<std::uint64_t>(duration.count());
+    const auto stop = start + duration;
+    const auto safety_deadline = stop + 10s;
+    const auto final_tick = 1 + seconds * bench_hz + ngen::server::InputWindow::capacity;
+    const auto vessel = bench_first_id + slot;
+    std::unique_ptr<Client> endpoint;
+    std::unique_ptr<PilotPrediction> predictor;
+    std::optional<bench_rep::Receiver> replica;
+    std::optional<bench_pilot::Input> last;
+    auto attempt = BenchClock::now();
+    auto lost = attempt;
+    BenchReport report{};
+    std::vector<double> distances;
+    std::vector<unsigned> round_trips;
+    const auto sample_capacity = static_cast<std::size_t>(seconds) * 12U + 32U;
+    distances.reserve(sample_capacity);
+    round_trips.reserve(sample_capacity);
+    for (bool reported = false; !reported;) {
+        const auto now = BenchClock::now();
+        check(now < safety_deadline, "benchmark client did not converge before its deadline");
+        if (!endpoint && now >= attempt) {
+            auto opened = Client::connect(fixture.credential(false, vessel, 285), port, 4);
+            if (auto *next = std::get_if<std::unique_ptr<Client>>(&opened))
+                endpoint = std::move(*next);
+            attempt = now + 100ms;
+        }
+        if (!endpoint) {
+            std::this_thread::sleep_for(1ms);
+            continue;
+        }
+        const auto status = endpoint->poll();
+        if (status == ClientStatus::closed) {
+            if (predictor)
+                lost = now;
+            endpoint.reset();
+            predictor.reset();
+            replica.reset();
+            continue;
+        }
+        if (status == ClientStatus::pending) {
+            std::this_thread::sleep_for(1ms);
+            continue;
+        }
+        const auto send = [&](std::span<const unsigned char> bytes) {
+            const auto accepted = endpoint->send(bytes);
+            if (std::holds_alternative<std::monostate>(accepted)) {
+                report.sent_bytes += bytes.size();
+                return true;
+            }
+            return false;
+        };
+        for (unsigned budget = 0; budget < 16; ++budget) {
+            std::array<unsigned char, ngen::net::payload_capacity> buffer{};
+            const auto available = endpoint->receive(buffer);
+            const auto *count = std::get_if<std::size_t>(&available);
+            if (!count || !*count)
+                break;
+            report.received_bytes += *count;
+            const auto frame = std::span{buffer}.first(*count);
+            const auto decoded = bench_pilot::decode_snapshot(frame);
+            if (const auto *state = std::get_if<bench_pilot::Snapshot>(&decoded)) {
+                if (!predictor) {
+                    if (last) {
+                        const auto stale =
+                            std::get<bench_pilot::InputWire>(bench_pilot::encode(*last));
+                        static_cast<void>(send(stale));
+                    }
+                    predictor = std::get<std::unique_ptr<PilotPrediction>>(
+                        PilotPrediction::open(*state, bench_obstacles(slot)));
+                    replica.emplace(vessel);
+                    report.state = *state;
+                    ++report.admissions;
+                    if (report.admissions > 1)
+                        report.reconnect_ms = std::max(
+                            report.reconnect_ms,
+                            static_cast<unsigned>(
+                                std::chrono::duration_cast<std::chrono::milliseconds>(now - lost)
+                                    .count()));
+                } else {
+                    const auto correction = predictor->reconcile(*state);
+                    if (const auto *accepted = std::get_if<ngen::client::Correction>(&correction)) {
+                        report.state = *state;
+                        ++report.corrections;
+                        if (accepted->metres && now >= start + 1s) {
+                            check(distances.size() < sample_capacity,
+                                  "correction sample capacity exceeded");
+                            distances.push_back(accepted->metres.value_or(0));
+                        }
+                        const auto sample = endpoint->sample();
+                        if (const auto *queue = std::get_if<ngen::net::QueueSample>(&sample)) {
+                            check(round_trips.size() < sample_capacity,
+                                  "RTT sample capacity exceeded");
+                            round_trips.push_back(queue->round_trip_ms);
+                            report.max_pending = std::max(report.max_pending, queue->pending_bytes);
+                            report.max_unacknowledged =
+                                std::max(report.max_unacknowledged, queue->unacknowledged_bytes);
+                        }
+                    } else {
+                        check(std::get<ngen::Error>(correction) == ngen::Error::stale,
+                              "benchmark client rejected an authoritative snapshot");
+                    }
+                }
+                if (state->tick.value == final_tick) {
+                    check(predictor->predicted() == *state, "benchmark had permanent divergence");
+                    reported = true;
+                    break;
+                }
+            } else if (replica) {
+                const auto feedback = replica->apply(frame);
+                if (const auto *value = std::get_if<bench_rep::Feedback>(&feedback)) {
+                    report.replication += value->response == bench_rep::Response::applied;
+                    report.refreshes += value->response == bench_rep::Response::refresh;
+                    static_cast<void>(send(bench_rep::encode(*value)));
+                }
+            }
+        }
+        if (predictor && now >= start && now < stop) {
+            const auto target =
+                2 + static_cast<std::uint64_t>((now - start) / bench_interval) + bench_lead;
+            auto predicted = predictor->predicted();
+            for (unsigned budget = 0; predicted.tick.value < target && budget < 16; ++budget) {
+                const bool newest = predicted.tick.value + 1 == target;
+                const auto advanced = predictor->predict(
+                    newest ? bench_intent(slot, ngen::Tick{target}) : ngen::flight::Pilot{});
+                const auto *input = std::get_if<bench_pilot::Input>(&advanced);
+                if (!input)
+                    break;
+                predicted = predictor->predicted();
+                report.peak_pending = std::max(
+                    report.peak_pending,
+                    static_cast<std::size_t>(predicted.tick.value - report.state.tick.value));
+                if (newest && send(std::get<bench_pilot::InputWire>(bench_pilot::encode(*input)))) {
+                    last = *input;
+                    ++report.issued;
+                }
+            }
+        }
+        std::this_thread::sleep_for(1ms);
+    }
+    report.samples = distances.size();
+    if (!distances.empty()) {
+        std::ranges::sort(distances);
+        report.correction_p95 = distances.at((distances.size() * 95 + 99) / 100 - 1);
+        report.correction_p99 = distances.at((distances.size() * 99 + 99) / 100 - 1);
+        report.correction_max = distances.back();
+    }
+    if (!round_trips.empty()) {
+        std::ranges::sort(round_trips);
+        report.rtt_p50 = round_trips.at((round_trips.size() * 50 + 99) / 100 - 1);
+        report.rtt_p95 = round_trips.at((round_trips.size() * 95 + 99) / 100 - 1);
+        report.rtt_p99 = round_trips.at((round_trips.size() * 99 + 99) / 100 - 1);
+    }
+    check(send_value(fd, report), "benchmark client report failed");
+    check(receive_value<char>(fd) == 'q', "benchmark client stop command failed");
+}
+
+int adverse(unsigned seconds, unsigned clients, unsigned rotate) {
+    check(seconds >= 3 && seconds <= 1800 && clients > 1 && rotate >= 3 && rotate <= 240 &&
+              clients <= ngen::net::connection_capacity,
+          "benchmark bounds: 3–1800 seconds, 2–32 clients");
+    const Fixture fixture;
+    const auto port = free_port();
+    const auto start = BenchClock::now() + 4s;
+    std::array<std::uint64_t, ngen::net::connection_capacity> approved{};
+    const auto identities = std::span{approved}.first(clients);
+    std::vector<std::unique_ptr<Child>> children;
+    children.reserve(clients);
+    for (std::size_t index = 0; index < identities.size(); ++index) {
+        identities[index] = bench_first_id + index;
+        children.push_back(std::make_unique<Child>([&, index](int fd) {
+            bench_client(fd, fixture, port, start, index, std::chrono::seconds(seconds));
+        }));
+    }
+    BenchEvents events;
+    std::uint64_t instance{};
+    check(RAND_bytes(reinterpret_cast<unsigned char *>(&instance), sizeof(instance)) == 1 &&
+              instance,
+          "benchmark cannot identify the authority instance");
+    for (std::size_t index = 0; index < identities.size(); ++index) {
+        const auto id = identities[index];
+        events.seats[index].authority = std::get<std::unique_ptr<ngen::server::PilotAuthority>>(
+            ngen::server::PilotAuthority::create({id, id}, {instance}, bench_obstacles(index),
+                                                 {ngen::server::InputWindow::capacity}));
+    }
+    auto listener = std::get<std::unique_ptr<Listener>>(
+        Listener::open(fixture.credential(true, 4, 285), port, identities, clients, &events));
+    events.listener = listener.get();
+    auto state = listener->poll();
+    while (BenchClock::now() < start) {
+        state = listener->poll();
+        std::this_thread::sleep_for(1ms);
+    }
+    check(state.active == clients && !events.failed, "benchmark did not admit all clients");
+    auto due = start;
+    std::uint64_t peak_tick_us{}, peak_late_us{};
+    unsigned net_rotations{};
+    const std::uint64_t end = seconds * bench_hz + ngen::server::InputWindow::capacity;
+    std::vector<std::uint64_t> tick_work;
+    tick_work.reserve(end);
+    for (std::uint64_t step = 1; step <= end; ++step, due += bench_interval) {
+        while (BenchClock::now() < due) {
+            static_cast<void>(listener->poll());
+            std::this_thread::sleep_for(1ms);
+        }
+        const auto tick_start = BenchClock::now();
+        peak_late_us = std::max(
+            peak_late_us,
+            static_cast<std::uint64_t>(
+                std::chrono::duration_cast<std::chrono::microseconds>(tick_start - due).count()));
+        // Renew before expiry. Each client reconnects in a separate tick.
+        const std::uint64_t rotation_period = rotate * bench_hz;
+        const auto phase = step % rotation_period;
+        if (step >= rotation_period &&
+            step - phase + static_cast<std::uint64_t>(clients) * 6 + 2 * bench_hz < end) {
+            if (!phase) {
+                ++net_rotations;
+                check(std::holds_alternative<std::monostate>(
+                          listener->renew(fixture.credential(true, 4, 285).issue_leaf)),
+                      "listener renewal failed");
+            }
+            if (phase >= 6 && phase % 6 == 0 && phase / 6 <= clients) {
+                auto &seat = events.seats.at(phase / 6 - 1);
+                if (seat.peer.admission)
+                    listener->disconnect(seat.peer);
+            }
+        }
+        static_cast<void>(listener->poll());
+        for (std::size_t index = 0; index < identities.size(); ++index) {
+            auto &seat = events.seats[index];
+            const auto advanced = std::get<ngen::server::PilotTick>(seat.authority->step());
+            if (advanced.receipt) {
+                check(advanced.receipt->sequence > seat.last,
+                      "benchmark applied a duplicate sequence");
+                seat.last = advanced.receipt->sequence;
+                ++seat.applied;
+            }
+            if (advanced.snapshot && (step % 6 == 0 || step == end)) {
+                events.snapshot(seat, *advanced.snapshot);
+                const auto sample = listener->sample(seat.peer);
+                if (const auto *queue = std::get_if<ngen::net::QueueSample>(&sample)) {
+                    seat.max_pending = std::max(seat.max_pending, queue->pending_bytes);
+                    seat.max_unacknowledged =
+                        std::max(seat.max_unacknowledged, queue->unacknowledged_bytes);
+                }
+            }
+            if (advanced.snapshot && step % 15 == 0 && seat.replication) {
+                const auto own = advanced.snapshot->lease.vessel;
+                const auto marker = static_cast<std::int32_t>(step % 100 < 50 ? 300 : 3000);
+                const std::array world{bench_rep::Candidate{own, {}},
+                                       bench_rep::Candidate{1000, {2000, 0, 0}, true},
+                                       bench_rep::Candidate{1001, {marker, 0, 0}}};
+                const auto published = std::get<bench_rep::Frame>(
+                    seat.replication->publish(advanced.snapshot->tick, world));
+                events.send(seat, published.bytes());
+            }
+            if (step == end)
+                seat.final = advanced.snapshot;
+        }
+        const auto work_us = static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(BenchClock::now() - tick_start)
+                .count());
+        peak_tick_us = std::max(peak_tick_us, work_us);
+        tick_work.push_back(work_us);
+        check(!events.failed, "benchmark output could not be queued");
+    }
+    const auto measured_us =
+        std::chrono::duration_cast<std::chrono::microseconds>(BenchClock::now() - start).count();
+    const auto drain = BenchClock::now() + 500ms;
+    while (BenchClock::now() < drain) {
+        static_cast<void>(listener->poll());
+        std::this_thread::sleep_for(1ms);
+    }
+    for (std::size_t index = 0; index < identities.size(); ++index) {
+        auto &seat = events.seats[index];
+        const auto client = receive_value<BenchReport>(children[index]->channel);
+        check(seat.final == client.state, "benchmark final client/server states differ");
+        check(client.issued >= seconds * bench_hz * 3 / 4 &&
+                  seat.applied > seconds * bench_hz / 2 &&
+                  client.replication >= static_cast<std::size_t>(seconds) * 2 &&
+                  client.samples >= static_cast<std::size_t>(seconds) * 5,
+              "benchmark did not exercise enough applied flight and replication");
+        check(client.admissions >= net_rotations + 1 && seat.stale >= net_rotations,
+              "benchmark did not complete renewed admissions and reject old leases");
+        if (bench_obstacles(index).empty())
+            check(client.correction_p95 < .5, "free-flight p95 correction exceeds 0.5 metres");
+        std::printf("peer=%zu fixture=%s issued=%llu applied=%llu rejected=%llu stale=%llu "
+                    "admissions=%zu samples=%zu corrections=%zu p95_m=%.8g p99_m=%.8g max_m=%.8g "
+                    "replication=%zu refreshes=%zu peak_pending_ticks=%zu "
+                    "server_rx=%llu server_tx=%llu client_rx=%llu client_tx=%llu "
+                    "server_pending_bytes=%zu server_unacknowledged_bytes=%zu "
+                    "client_pending_bytes=%zu client_unacknowledged_bytes=%zu "
+                    "rtt_p50_ms=%u rtt_p95_ms=%u rtt_p99_ms=%u max_reconnect_ms=%u\n",
+                    index, bench_obstacles(index).empty() ? "free" : "wall",
+                    static_cast<unsigned long long>(client.issued),
+                    static_cast<unsigned long long>(seat.applied),
+                    static_cast<unsigned long long>(seat.rejected),
+                    static_cast<unsigned long long>(seat.stale), client.admissions, client.samples,
+                    client.corrections, client.correction_p95, client.correction_p99,
+                    client.correction_max, client.replication, client.refreshes,
+                    client.peak_pending, static_cast<unsigned long long>(seat.received_bytes),
+                    static_cast<unsigned long long>(seat.sent_bytes),
+                    static_cast<unsigned long long>(client.received_bytes),
+                    static_cast<unsigned long long>(client.sent_bytes), seat.max_pending,
+                    seat.max_unacknowledged, client.max_pending, client.max_unacknowledged,
+                    client.rtt_p50, client.rtt_p95, client.rtt_p99, client.reconnect_ms);
+        children[index]->finish();
+    }
+    std::ranges::sort(tick_work);
+    const auto tick_p99 = tick_work.at((tick_work.size() * 99 + 99) / 100 - 1);
+    check(tick_p99 <= 25'000, "benchmark missed the tick work p99 budget");
+    std::printf("benchmark clients=%u requested_seconds=%u elapsed_us=%lld rotations=%u "
+                "p99_tick_us=%llu peak_tick_us=%llu peak_late_us=%llu\n",
+                clients, seconds, static_cast<long long>(measured_us), net_rotations,
+                static_cast<unsigned long long>(tick_p99),
+                static_cast<unsigned long long>(peak_tick_us),
+                static_cast<unsigned long long>(peak_late_us));
+    return 0;
+}
+
+unsigned parse_number(std::string_view text) {
+    unsigned value{};
+    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
+    check(parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size(),
+          "invalid benchmark number");
+    return value;
+}
 #endif
 } // namespace
 
-int main() try {
+int main(int argc, char **argv) try {
+#if defined(NGEN_NET_PILOT_TEST)
+    if ((argc == 4 || argc == 5) && std::string_view(argv[1]) == "--adverse")
+        return adverse(parse_number(argv[2]), parse_number(argv[3]),
+                       argc == 5 ? parse_number(argv[4]) : 240);
+#else
+    static_cast<void>(argv);
+#endif
+    check(argc == 1, "unexpected session fixture argument");
     run();
 #if defined(NGEN_NET_PILOT_TEST)
     pilot_over_udp();
 #endif
     replication_over_udp();
-    std::puts("Authenticated loopback admission, reconnect and replication passed");
+    renew_listener_leaf();
+    std::puts("Authenticated loopback admission, reconnect, renewal and replication passed");
     return 0;
 } catch (const std::exception &error) {
     std::fprintf(stderr, "Session fixture: %s\n", error.what());

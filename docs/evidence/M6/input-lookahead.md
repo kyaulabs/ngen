@@ -1,0 +1,9 @@
+# M6-F prerequisite: bounded pilot input lookahead
+
+The existing `PilotServer` and v1 wire contract still admit only the next tick. A trusted host can opt a `PilotAuthority` into a window of up to 16 native ticks for the adverse-network fixture. The client cannot change the window through a message. The authority owns one slot per target tick, rejects replay or a competing input, and permits reordered arrivals only when the sequence order matches tick order. It coasts through gaps. An applied receipt still follows a successful native step, never queue admission. Revocation clears every pending slot before the next admission can control the vessel.
+
+The bounded case first failed because a valid future input was refused. The final authority tests applied reordered inputs only at their specified ticks, rejected distant ticks and contradictory sequences, and verified that all 16 queued inputs disappear on revocation. Linux x86-64 with Clang 23.1.5 passed all 19 transport Release CTests and the authority, prediction and session tests under ASan/UBSan/LSan with locked Release dependency archives.
+
+The owner selected listener leaf renewal without increasing the five-minute lifetime. The owner thread supplies a fresh leaf using the startup public request. GNS keeps the private key and applies the same root, identity and signature checks. An expired listener cannot renew. Existing peers still honor the leaf they negotiated; they reconnect to use the new leaf. In the real UDP test, foreign-root and wrong-identity renewal failed, the existing client closed at its original expiry, and its fresh admission succeeded against the renewed listener.
+
+These are prerequisites, not the 32-client scenario. The host can apply Linux `netem` in an isolated loopback namespace. The continuous run still needs the pacing and traffic harness, planned reconnects and measured evidence. No endpoint is exposed outside loopback.
