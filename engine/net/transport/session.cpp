@@ -1,4 +1,5 @@
 #include "net/transport/session.hpp"
+#include "net/transport/native_identity.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -19,7 +20,8 @@ constexpr auto unauthenticated =
     static_cast<unsigned>(k_nSteamNetworkConnectionInfoFlags_Unauthenticated);
 constexpr auto mode_flags =
     unauthenticated | static_cast<unsigned>(k_nSteamNetworkConnectionInfoFlags_Unencrypted);
-enum class Role : unsigned char { server = 1, client = 2 };
+using Role = EndpointRole;
+using detail::identity;
 constexpr unsigned char challenge_tag = 1;
 constexpr unsigned char response_tag = 2;
 constexpr unsigned char admitted_tag = 3;
@@ -32,20 +34,11 @@ SteamNetworkingIPAddr loopback(std::uint16_t port) {
     return endpoint;
 }
 
-SteamNetworkingIdentity identity(Role role, std::uint64_t id) {
-    std::array<unsigned char, 9> binary{};
-    binary[0] = static_cast<unsigned char>(role);
-    for (std::size_t i = 0; i < 8; ++i)
-        binary[i + 1] = static_cast<unsigned char>(id >> (8 * i));
-    SteamNetworkingIdentity result{};
-    result.SetGenericBytes(binary.data(), binary.size());
-    return result;
-}
-
 std::uint64_t client_id(const SteamNetworkingIdentity &remote) {
     int size{};
     const auto *bytes = remote.GetGenericBytes(size);
-    if (!bytes || size != 9 || bytes[0] != static_cast<unsigned char>(Role::client))
+    if (!bytes || !std::cmp_equal(size, detail::identity_size) ||
+        bytes[0] != static_cast<unsigned char>(Role::client))
         return 0;
     std::uint64_t id{};
     for (std::size_t i = 0; i < 8; ++i)
@@ -103,8 +96,8 @@ class Runtime {
             return Error::invalid;
         int width{};
         const auto *id = local.GetGenericBytes(width);
-        if (!id || width != 9 || id[0] != static_cast<unsigned char>(role) ||
-            local == identity(role, 0))
+        if (!id || !std::cmp_equal(width, detail::identity_size) ||
+            id[0] != static_cast<unsigned char>(role) || local == identity(role, 0))
             return Error::invalid;
         return std::monostate{};
     }

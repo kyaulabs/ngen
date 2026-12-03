@@ -190,13 +190,13 @@ jobs:
           cmake --preset transport-release -DNGEN_INSTALL_SDK=ON \
             -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=TRUE -DCMAKE_DISABLE_FIND_PACKAGE_Vulkan=TRUE
           cmake --build --preset transport-release --target ngen_simulation ngen_multiplayer_sdk \
-            net_sessions_tests flight_protocol_tests pilot_authority_tests pilot_prediction_tests replication_tests
+            net_sessions_tests dev_issuer_tests flight_protocol_tests pilot_authority_tests pilot_prediction_tests replication_tests
           sudo unshare --net -- sh -eu -c '
             ip link set lo up
-            runuser -u "$1" -- "$2" --preset transport-release -R "^(net_sessions|net_adverse_smoke|flight_protocol|pilot_authority|pilot_prediction|replication)$" --output-on-failure --no-tests=error
+            runuser -u "$1" -- "$2" --preset transport-release -R "^(net_sessions|net_adverse_smoke|dev_issuer|flight_protocol|pilot_authority|pilot_prediction|replication)$" --output-on-failure --no-tests=error
             exec runuser -u "$1" -- env "PATH=$3" python3 tests/sdk_consumer.py build/transport-release release --flight --multiplayer
           ' sh "$(id -un)" "$(command -v ctest)" "$PATH"
-          clang-tidy-18 '-header-filter=.*/(engine/net|apps/server|game/client|sdk/net)/.*' -p build/transport-release engine/net/transport/session.cpp engine/net/protocol/pilot.cpp engine/net/replication/interest.cpp engine/net/replication/channel.cpp apps/server/pilot_authority.cpp apps/server/pilot_server.cpp game/client/prediction/pilot.cpp sdk/net/pilot_session.cpp tests/net_sessions.cpp tests/flight_protocol.cpp tests/pilot_authority.cpp tests/pilot_prediction.cpp tests/replication.cpp
+          clang-tidy-18 '-header-filter=.*/(engine/net|apps/server|game/client|sdk/net)/.*' -p build/transport-release engine/net/transport/session.cpp engine/net/dev/issuer.cpp engine/net/protocol/pilot.cpp engine/net/replication/interest.cpp engine/net/replication/channel.cpp apps/server/pilot_authority.cpp apps/server/pilot_server.cpp game/client/prediction/pilot.cpp sdk/net/pilot_session.cpp tests/net_sessions.cpp tests/dev_issuer.cpp tests/flight_protocol.cpp tests/pilot_authority.cpp tests/pilot_prediction.cpp tests/replication.cpp
       - name: Build renderer and playable flight contracts with offline shaders
         if: matrix.preset == 'debug' || matrix.preset == 'asan'
         env:
@@ -255,7 +255,7 @@ jobs:
           PRESET: ${{ matrix.preset }}
         run: |
           clang-format-18 --dry-run --Werror engine/world/coordinates/*pp tools/project_template/*.cpp engine/core/*pp engine/jobs/*pp engine/simulation/*pp engine/script/*pp engine/physics/*pp engine/audio/*pp engine/render/*pp engine/assets/*pp engine/tools/*pp tests/*.cpp tests/*.hpp apps/sim_harness/*.cpp apps/quest_survey/*.cpp apps/render_probe/*.cpp apps/resource_probe/*.cpp apps/probe/*pp apps/asset_probe/*.cpp apps/scene_probe/*.cpp apps/scene_workload/*pp apps/inspector_probe/*.cpp apps/flight_demo/*pp game/flight/*pp game/economy/*pp game/mining/*pp game/combat/*pp game/lifecycle/*pp game/docking/*pp game/quests/*pp recipes/joltphysics/test_package/*.cpp tools/assetc/*pp tools/gpu_memory/*pp
-          clang-format-18 --dry-run --Werror samples/docking/main.cpp sdk/navigation/*pp sdk/net/*pp tests/sdk_consumer/{flight,multiplayer}.cpp tests/sdk_consumer/loopback_fixture.hpp apps/quest_survey/console.hpp apps/server/*pp engine/net/transport/*pp engine/net/protocol/*pp engine/net/replication/*pp game/client/prediction/*pp recipes/gamenetworkingsockets/test_package/*.cpp
+          clang-format-18 --dry-run --Werror samples/docking/main.cpp sdk/navigation/*pp sdk/net/*pp tests/sdk_consumer/{flight,multiplayer}.cpp tests/sdk_consumer/*hpp apps/quest_survey/console.hpp apps/server/*pp engine/net/transport/*pp engine/net/dev/*pp engine/net/protocol/*pp engine/net/replication/*pp game/client/prediction/*pp recipes/gamenetworkingsockets/test_package/*.cpp
           clang-tidy-18 -p "build/$PRESET" engine/core/values.cpp engine/core/entities.cpp engine/jobs/jobs.cpp engine/simulation/simulation.cpp engine/world/coordinates/position.cpp engine/effects/particles.cpp game/economy/local_market.cpp game/mining/site.cpp game/combat/arena.cpp game/lifecycle/session.cpp game/docking/berth.cpp tests/core.cpp tests/jobs.cpp tests/simulation.cpp tests/coordinates.cpp tests/particles.cpp tests/economy.cpp tests/mining.cpp tests/combat.cpp tests/lifecycle.cpp tests/docking.cpp apps/sim_harness/main.cpp
           # Ubuntu restricts unprivileged user namespaces. Create only the
           # network namespace with sudo, then drop back to the runner identity.

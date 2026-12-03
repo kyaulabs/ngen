@@ -50,7 +50,7 @@ if(TARGET ngen_flight_sdk)
 endif()
 
 if(TARGET ngen_multiplayer_sdk)
-  ngen_sdk_headers(ngen_transport engine/net/transport/session.hpp)
+  ngen_sdk_headers(ngen_transport engine/net/transport/session.hpp engine/net/dev/issuer.hpp)
   ngen_sdk_headers(ngen_flight_protocol engine/net/protocol/pilot.hpp)
   ngen_sdk_headers(ngen_replication engine/net/replication/channel.hpp engine/net/replication/interest.hpp)
   set_target_properties(ngen_multiplayer_sdk PROPERTIES EXPORT_NAME multiplayer EXPORT_NO_SYSTEM ON)
