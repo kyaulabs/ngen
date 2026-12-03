@@ -49,6 +49,23 @@ if(TARGET ngen_flight_sdk)
   install(EXPORT NGENFlightTargets NAMESPACE NGEN:: DESTINATION "${ngen_sdk_cmake_dir}")
 endif()
 
+if(TARGET ngen_multiplayer_sdk)
+  ngen_sdk_headers(ngen_transport engine/net/transport/session.hpp)
+  ngen_sdk_headers(ngen_flight_protocol engine/net/protocol/pilot.hpp)
+  ngen_sdk_headers(ngen_replication engine/net/replication/channel.hpp engine/net/replication/interest.hpp)
+  set_target_properties(ngen_multiplayer_sdk PROPERTIES EXPORT_NAME multiplayer EXPORT_NO_SYSTEM ON)
+  foreach(target IN ITEMS transport flight_protocol replication pilot_authority pilot_prediction)
+    set_target_properties(ngen_${target} PROPERTIES EXPORT_NAME detail_${target})
+  endforeach()
+  install(TARGETS ngen_multiplayer_sdk ngen_transport ngen_flight_protocol ngen_replication
+    ngen_pilot_authority ngen_pilot_prediction EXPORT NGENMultiplayerTargets
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    FILE_SET HEADERS DESTINATION "${ngen_sdk_include_dir}")
+  install(EXPORT NGENMultiplayerTargets NAMESPACE NGEN:: DESTINATION "${ngen_sdk_cmake_dir}")
+  install(FILES licenses/gamenetworkingsockets/LICENSE DESTINATION "${ngen_sdk_doc_dir}/licenses"
+    RENAME gamenetworkingsockets.txt)
+endif()
+
 if(TARGET ngen_render)
   ngen_sdk_headers(ngen_render_contract engine/render/capabilities.hpp)
   ngen_sdk_headers(ngen_render engine/render/context.hpp engine/render/environment.hpp
