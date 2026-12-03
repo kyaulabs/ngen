@@ -152,9 +152,8 @@ the offline game and generic engine path.
 | 28a | [ ] | [M6 handoff #132](https://github.com/kyaulabs/ngen/issues/132) | Verify the Space MMO client and headless server adopt M6 on the same NGEN version. |
 
 **After 28:** accept the integrated headless authority, session, reconciliation
-and adverse-network scenario at the selected rates and budgets. NGEN v0.30.0
-builds these network components in its source tree; its installed SDK does not
-export them. Establish a supported NGEN consumer boundary before composing
+and adverse-network scenario at the selected rates and budgets. NGEN v0.31.0
+supplies the [installed Multiplayer SDK](../evidence/M6/multiplayer-sdk.md) for
 Nullfield's client and headless server; do not copy the protocol into Nullfield.
 Finish **28a before 29**. No larger-player or cross-platform determinism claim.
 
