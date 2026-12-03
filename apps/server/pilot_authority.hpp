@@ -12,6 +12,11 @@ struct Seat {
 struct AuthorityInstance {
     std::uint64_t value{};
 };
+// Trusted host opt-in; never selected by a client or a wire field.
+struct InputWindow {
+    static constexpr std::size_t capacity = 16;
+    std::size_t ticks{1};
+};
 struct PilotTick {
     std::optional<pilot::Snapshot> snapshot;
     std::optional<pilot::Receipt> receipt;
@@ -22,24 +27,28 @@ struct PilotTick {
 class PilotAuthority {
   public:
     [[nodiscard]] static Result<std::unique_ptr<PilotAuthority>>
-    create(Seat seat, AuthorityInstance instance, std::span<const physics::Box> obstacles = {});
+    create(Seat seat, AuthorityInstance instance, std::span<const physics::Box> obstacles = {},
+           InputWindow window = {});
     [[nodiscard]] Result<pilot::Snapshot> grant(net::Peer peer);
     void revoke(net::Peer peer);
-    // One input for the next native tick. Success is reported only by step().
+    // One input per tick within the host window (next tick only by default).
+    // Success is reported only when step() applies the input.
     [[nodiscard]] std::optional<pilot::Receipt> submit(net::Peer peer,
                                                        std::span<const unsigned char> frame);
     [[nodiscard]] Result<PilotTick> step();
     [[nodiscard]] std::optional<pilot::Snapshot> snapshot() const;
 
   private:
-    PilotAuthority(Seat seat, AuthorityInstance instance, std::unique_ptr<flight::Flight> flight);
+    PilotAuthority(Seat seat, AuthorityInstance instance, std::unique_ptr<flight::Flight> flight,
+                   InputWindow window);
     [[nodiscard]] pilot::Snapshot publish() const;
     const Seat seat_;
     const AuthorityInstance instance_;
     std::unique_ptr<flight::Flight> flight_;
     net::Peer peer_{};
     std::uint64_t lease_version_{}, applied_{};
-    std::optional<pilot::Input> pending_;
+    InputWindow window_;
+    std::array<std::optional<pilot::Input>, InputWindow::capacity> pending_{};
     bool closed_{};
 };
 } // namespace ngen::server

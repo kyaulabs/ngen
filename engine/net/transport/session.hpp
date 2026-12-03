@@ -48,6 +48,10 @@ struct ListenerStatus {
     std::uint64_t admitted{}, refused{}, full{}, expired{};
 };
 enum class ClientStatus : std::uint8_t { pending, admitted, closed };
+struct QueueSample {
+    std::size_t pending_bytes{}, unacknowledged_bytes{};
+    unsigned round_trip_ms{};
+};
 
 // Development transport: IPv4 loopback only, single owner thread and one
 // endpoint per process. The optional events sink must outlive the listener.
@@ -59,9 +63,14 @@ class Listener {
          std::span<const std::uint64_t> approved_clients, std::size_t capacity,
          ListenerEvents *events = nullptr);
     ~Listener();
+    // Refresh a still-current listener using its original root, key and identity.
+    // Existing peers keep their negotiated expiry; reconnect to use a new leaf.
+    // The trusted callback runs synchronously and must not re-enter the endpoint.
+    [[nodiscard]] Result<std::monostate> renew(const Credentials::IssueLeaf &issuer);
     [[nodiscard]] ListenerStatus poll();
     // Success queues one reliable ordered frame; it does not confirm delivery.
     [[nodiscard]] Result<std::monostate> send(Peer peer, std::span<const unsigned char> frame);
+    [[nodiscard]] Result<QueueSample> sample(Peer peer);
     void disconnect(Peer peer);
 
   private:
@@ -80,6 +89,7 @@ class Client {
     [[nodiscard]] Result<std::monostate> send(std::span<const unsigned char> frame);
     // Zero means no pending frame. Supply at least payload_capacity bytes.
     [[nodiscard]] Result<std::size_t> receive(std::span<unsigned char> output);
+    [[nodiscard]] Result<QueueSample> sample();
 
   private:
     struct Impl;

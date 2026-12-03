@@ -190,7 +190,7 @@ jobs:
           cmake --preset transport-release \
             -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=TRUE -DCMAKE_DISABLE_FIND_PACKAGE_Vulkan=TRUE
           cmake --build --preset transport-release --target net_sessions_tests flight_protocol_tests pilot_authority_tests pilot_prediction_tests replication_tests
-          sudo unshare --net -- sh -eu -c 'ip link set lo up; exec runuser -u "$1" -- "$2" --preset transport-release -R "^(net_sessions|flight_protocol|pilot_authority|pilot_prediction|replication)$" --output-on-failure --no-tests=error' sh "$(id -un)" "$(command -v ctest)"
+          sudo unshare --net -- sh -eu -c 'ip link set lo up; exec runuser -u "$1" -- "$2" --preset transport-release -R "^(net_sessions|net_adverse_smoke|flight_protocol|pilot_authority|pilot_prediction|replication)$" --output-on-failure --no-tests=error' sh "$(id -un)" "$(command -v ctest)"
           clang-tidy-18 '-header-filter=.*/(engine/net|apps/server|game/client)/.*' -p build/transport-release engine/net/transport/session.cpp engine/net/protocol/pilot.cpp engine/net/replication/interest.cpp engine/net/replication/channel.cpp apps/server/pilot_authority.cpp apps/server/pilot_server.cpp game/client/prediction/pilot.cpp tests/net_sessions.cpp tests/flight_protocol.cpp tests/pilot_authority.cpp tests/pilot_prediction.cpp tests/replication.cpp
       - name: Build renderer and playable flight contracts with offline shaders
         if: matrix.preset == 'debug' || matrix.preset == 'asan'

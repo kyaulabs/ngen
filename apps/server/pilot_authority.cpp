@@ -1,16 +1,18 @@
 #include "pilot_authority.hpp"
+#include <algorithm>
 #include <new>
 #include <utility>
 
 namespace ngen::server {
 PilotAuthority::PilotAuthority(Seat seat, AuthorityInstance instance,
-                               std::unique_ptr<flight::Flight> flight)
-    : seat_(seat), instance_(instance), flight_(std::move(flight)) {}
+                               std::unique_ptr<flight::Flight> flight, InputWindow window)
+    : seat_(seat), instance_(instance), flight_(std::move(flight)), window_(window) {}
 
 Result<std::unique_ptr<PilotAuthority>>
 PilotAuthority::create(Seat seat, AuthorityInstance instance,
-                       std::span<const physics::Box> obstacles) try {
-    if (!seat.identity || !seat.vessel || !instance.value)
+                       std::span<const physics::Box> obstacles, InputWindow window) try {
+    if (!seat.identity || !seat.vessel || !instance.value || !window.ticks ||
+        window.ticks > InputWindow::capacity)
         return Error::invalid;
     auto opened = flight::Flight::create({}, obstacles);
     if (const auto *error = std::get_if<Error>(&opened))
@@ -23,7 +25,8 @@ PilotAuthority::create(Seat seat, AuthorityInstance instance,
     const auto ready = flight->step();
     if (const auto *error = std::get_if<Error>(&ready))
         return *error;
-    return std::unique_ptr<PilotAuthority>(new PilotAuthority(seat, instance, std::move(flight)));
+    return std::unique_ptr<PilotAuthority>(
+        new PilotAuthority(seat, instance, std::move(flight), window));
 } catch (const std::bad_alloc &) {
     return Error::capacity;
 }
@@ -46,7 +49,7 @@ Result<pilot::Snapshot> PilotAuthority::grant(net::Peer peer) {
 
 void PilotAuthority::revoke(net::Peer peer) {
     if (peer_.admission && peer == peer_) {
-        pending_.reset();
+        pending_ = {};
         peer_ = {};
     }
 }
@@ -64,14 +67,22 @@ std::optional<pilot::Receipt> PilotAuthority::submit(net::Peer peer,
     if (closed_ || !peer_.admission || peer != peer_ ||
         input->lease != pilot::Lease{instance_.value, lease_version_, seat_.vessel})
         return refuse(pilot::Verdict::denied);
-    if (input->sequence <= applied_ || (pending_ && pending_->sequence == input->sequence))
+    const auto slots = std::span{pending_}.first(window_.ticks);
+    if (input->sequence <= applied_ || std::ranges::any_of(slots, [&](const auto &queued) {
+            return queued && queued->sequence == input->sequence;
+        }))
         return refuse(pilot::Verdict::replay);
-    const auto upcoming = next(tick);
-    if (!std::holds_alternative<Tick>(upcoming) || input->tick != std::get<Tick>(upcoming))
+    if (input->tick <= tick || input->tick.value - tick.value > window_.ticks)
         return refuse(pilot::Verdict::wrong_tick);
-    if (pending_)
+    auto &pending = slots[input->tick.value % window_.ticks];
+    if (pending)
         return refuse(pilot::Verdict::busy);
-    pending_ = *input;
+    // Out-of-order arrival is fine; sequence order must still match tick order.
+    if (std::ranges::any_of(slots, [&](const auto &queued) {
+            return queued && ((input->tick < queued->tick) != (input->sequence < queued->sequence));
+        }))
+        return refuse(pilot::Verdict::replay);
+    pending = *input;
     return {};
 }
 
@@ -85,9 +96,9 @@ Result<PilotTick> PilotAuthority::step() {
     const auto tick = std::get<Tick>(next_tick);
     // Controls are leased for one tick. Without a fresh input, coast instead
     // of inheriting thrust from a disconnected or previous controller.
-    const auto intent = pending_
-                            ? flight::Pilot{pending_->thrust, pending_->rotation, pending_->brake}
-                            : flight::Pilot{};
+    auto &pending = pending_.at(tick.value % window_.ticks);
+    const auto intent = pending ? flight::Pilot{pending->thrust, pending->rotation, pending->brake}
+                                : flight::Pilot{};
     const auto submitted = flight_->submit({tick, tick.value, prior.entity, intent});
     if (const auto *error = std::get_if<Error>(&submitted)) {
         closed_ = true;
@@ -99,10 +110,10 @@ Result<PilotTick> PilotAuthority::step() {
         return *error;
     }
     std::optional<pilot::Receipt> receipt;
-    if (pending_) {
-        applied_ = pending_->sequence;
+    if (pending) {
+        applied_ = pending->sequence;
         receipt = pilot::Receipt{tick, applied_, pilot::Verdict::applied};
-        pending_.reset();
+        pending.reset();
     }
     return PilotTick{snapshot(), receipt};
 }
