@@ -142,8 +142,12 @@ its dependencies are disabled. The base SDK and `Flight` alone do not load GNS
 or OpenSSL.
 
 - `net/transport/session.hpp`: the game owns the listener or client on one
-  thread per endpoint. An explicitly trusted issuer signs public certificate
-  requests for IPv4 loopback. The SDK starts no issuer or account service.
+  thread per endpoint. The endpoint generates its key and calls `IssueLeaf`
+  with the public request at startup and when the listener explicitly renews.
+- `net/dev/issuer.hpp`: a trusted launcher creates an ephemeral Ed25519 root
+  with its own role/identity allowlist. It gives endpoints only the public root
+  and signed leaves. There is no built-in issuer service, key file or account
+  service.
 - `net/pilot_session.hpp` and `net/protocol/pilot.hpp`: the host routes input
   using a `Peer` delivered by its own authenticated listener, grants or revokes
   a seat, steps native flight, and sends the resulting snapshots and receipts.
@@ -154,6 +158,23 @@ or OpenSSL.
 - `net/replication/channel.hpp`: the host filters and budgets its authoritative
   candidate set per recipient. Route feedback to that recipient's channel and
   replace it on reconnect. Asset transfers stay off the gameplay connection.
+
+Create `ngen::net::dev::Issuer` in the launcher, not in an endpoint process.
+The launcher maps each endpoint's private IPC channel to an approved
+`dev::Subject` (`EndpointRole::server` or `EndpointRole::client`, plus a nonzero
+identity). Forward only the opaque public request and return only the signed
+leaf bytes. The callback returns the leaf length, or zero on failure. Use
+`Issuer::root_public_key()` to supply the public root to each endpoint. Do not
+fork endpoints after creating the private root, or allow endpoints to choose
+which subject their requests sign. The [relocated consumer](../tests/sdk_consumer/multiplayer.cpp)
+shows this exchange with no raw GNS or OpenSSL calls.
+
+`Issuer::issue` permits lifetimes from 1 to 300 seconds. Call `Listener::renew`
+with the original server subject and root while the existing leaf is valid.
+Existing connections still expire under their negotiated leaves; reconnect for
+a fresh admission. No key material needs to be stored or shipped. This is a
+development loopback issuer, not a production PKI or a sandbox for untrusted
+local processes.
 
 The game owns tick pacing, the rules clock, identities and permissions, content,
 persistence, and the client/server composition. This SDK does not add shared

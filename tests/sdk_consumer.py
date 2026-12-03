@@ -42,7 +42,9 @@ def verify(build, toolchain, preset, renderer, flight, multiplayer):
             raise ValueError("The Multiplayer prefix is missing the GNS notice")
         for private in ("physics", "flight", "travel", "quests", "Jolt", "server", "client", "steam"):
             if (includes / private).exists():
-                raise ValueError(f"SDK installed a private flight header tree: {private}")
+                raise ValueError(f"SDK installed a private header tree: {private}")
+        if (includes / "net/transport/native_identity.hpp").exists():
+            raise ValueError("SDK installed the private GNS identity adapter")
 
         source = shutil.copytree(FIXTURE, workspace / "consumer source")
         configure = ("cmake", "-S", source, "-G", "Ninja", f"-DCMAKE_BUILD_TYPE={configuration}",
