@@ -15,10 +15,16 @@ def run(*args, env=None):
     subprocess.run(args, check=True, timeout=90, env=env)
 
 
-def verify(build, toolchain, preset, renderer, flight):
+def verify(build, toolchain, preset, renderer, flight, multiplayer):
     configuration = "Release" if preset == "release" else "Debug"
     if not toolchain.is_file():
         raise ValueError(f"Missing locked build toolchain: {toolchain}")
+    cache_key = "CMAKE_PROJECT_VERSION:STATIC="
+    version = next((line.removeprefix(cache_key)
+                    for line in (build / "CMakeCache.txt").read_text().splitlines()
+                    if line.startswith(cache_key)), None)
+    if not version:
+        raise ValueError("Producer did not record an SDK version")
     with tempfile.TemporaryDirectory(prefix="sdk-consumer-", dir=build) as scratch:
         workspace = Path(scratch)
         staging = workspace / "installed"
@@ -32,13 +38,16 @@ def verify(build, toolchain, preset, renderer, flight):
                 raise ValueError(f"Unexpected installed header-tree entry: {path.relative_to(includes)}")
         if renderer and not (prefix / "share/doc/ngen/licenses/vma.txt").is_file():
             raise ValueError("The renderer prefix is missing the embedded VMA notice")
-        for private in ("physics", "flight", "travel", "quests", "Jolt"):
+        if multiplayer and not (prefix / "share/doc/ngen/licenses/gamenetworkingsockets.txt").is_file():
+            raise ValueError("The Multiplayer prefix is missing the GNS notice")
+        for private in ("physics", "flight", "travel", "quests", "Jolt", "server", "client", "steam"):
             if (includes / private).exists():
                 raise ValueError(f"SDK installed a private flight header tree: {private}")
 
         source = shutil.copytree(FIXTURE, workspace / "consumer source")
         configure = ("cmake", "-S", source, "-G", "Ninja", f"-DCMAKE_BUILD_TYPE={configuration}",
-                     f"-DCMAKE_TOOLCHAIN_FILE={toolchain}", f"-DSDK_PREFIX={prefix}")
+                     f"-DCMAKE_TOOLCHAIN_FILE={toolchain}", f"-DSDK_PREFIX={prefix}",
+                     f"-DSDK_VERSION={version}")
         env = os.environ.copy()
         for key in ("DISPLAY", "WAYLAND_DISPLAY"):
             env.pop(key, None)
@@ -47,7 +56,8 @@ def verify(build, toolchain, preset, renderer, flight):
                        UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1")
         elif preset == "tsan":
             env["TSAN_OPTIONS"] = "halt_on_error=1"
-        for name, enabled in (("headless", True), ("renderer", renderer), ("flight", flight)):
+        for name, enabled in (("headless", True), ("renderer", renderer), ("flight", flight),
+                              ("multiplayer", multiplayer)):
             if not enabled:
                 continue
             consumer = workspace / name
@@ -55,7 +65,7 @@ def verify(build, toolchain, preset, renderer, flight):
             run(*configure, "-B", consumer, *flags)
             run("cmake", "--build", consumer, "--parallel", "2")
             run("ctest", "--test-dir", consumer, "--output-on-failure", "--no-tests=error", env=env)
-        for component, enabled in (("Renderer", renderer), ("Flight", flight)):
+        for component, enabled in (("Renderer", renderer), ("Flight", flight), ("Multiplayer", multiplayer)):
             if enabled:
                 continue
             result = subprocess.run((*configure, "-B", workspace / f"missing-{component.lower()}",
@@ -72,11 +82,12 @@ def main():
     parser.add_argument("preset", choices=("debug", "release", "asan", "tsan"))
     parser.add_argument("--renderer", action="store_true")
     parser.add_argument("--flight", action="store_true")
+    parser.add_argument("--multiplayer", action="store_true")
     parser.add_argument("--toolchain", type=Path)
     args = parser.parse_args()
     build = args.build.resolve()
     toolchain = args.toolchain or build / "conan_toolchain.cmake"
-    verify(build, toolchain.resolve(), args.preset, args.renderer, args.flight)
+    verify(build, toolchain.resolve(), args.preset, args.renderer, args.flight, args.multiplayer)
 
 
 if __name__ == "__main__":
