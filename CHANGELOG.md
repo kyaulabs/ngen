@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.32.0](https://github.com/kyaulabs/ngen/releases/tag/v0.32.0)
+
+#### 🚀 Features
+
+- **sdk:** Support a loopback development issuer ([c58c2e0](https://github.com/kyaulabs/ngen/commit/c58c2e04ead37dc9c768f9577e6caef7854c3b81))
+
+- **sdk:** Support a loopback development issuer (#220) ([0bcbf6e](https://github.com/kyaulabs/ngen/commit/0bcbf6e8c413f73cc6bbab04187c36dfffd1dd98))
+
 ### [0.31.0](https://github.com/kyaulabs/ngen/releases/tag/v0.31.0)
 
 #### 📝 Documentation
