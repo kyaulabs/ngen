@@ -1,5 +1,6 @@
 #pragma once
 #include "core/values.hpp"
+#include <algorithm>
 #include <array>
 #include <span>
 
@@ -29,6 +30,14 @@ struct Snapshot {
     std::array<float, 3> velocity_mps{}, angular_velocity_rps{};
     bool operator==(const Snapshot &) const = default;
 };
+// Native authority/prediction position envelope per axis, not a v1 wire rule.
+// Matches the range of frame-local replication coordinates (signed millimetres).
+inline constexpr double position_limit_metres = 1'000'000;
+[[nodiscard]] constexpr bool fits_native_position(const std::array<double, 3> &position) {
+    return std::ranges::all_of(position, [](double axis) {
+        return axis >= -position_limit_metres && axis <= position_limit_metres;
+    });
+}
 using SnapshotWire = std::array<unsigned char, 124>;
 [[nodiscard]] Result<SnapshotWire> encode(const Snapshot &snapshot);
 [[nodiscard]] Result<Snapshot> decode_snapshot(std::span<const unsigned char> frame);

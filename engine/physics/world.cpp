@@ -54,9 +54,9 @@ class ObjectPair final : public JPH::ObjectLayerPairFilter {
     }
 };
 JPH::Vec3 vector(std::array<float, 3> value) { return {value[0], value[1], value[2]}; }
-bool position_fits(const std::array<double, 3> &position) {
-    return std::all_of(position.begin(), position.end(),
-                       [](double x) { return std::abs(x) <= 8192; });
+constexpr double authored_position_limit = 8192;
+bool position_fits(const std::array<double, 3> &position, double limit = authored_position_limit) {
+    return std::ranges::all_of(position, [limit](double x) { return std::abs(x) <= limit; });
 }
 struct Wrench {
     JPH::Vec3 force, torque;
@@ -186,16 +186,22 @@ Result<bool> World::in_contact(BodyId a, BodyId b) const {
 Result<BodyId> World::add_box(const Box &description, const InitialMotion &motion) {
     return add_shape(description, false, motion);
 }
+Result<BodyId> World::restore_box(const Box &description, const InitialMotion &motion) {
+    return add_shape(description, false, motion, Placement::restored);
+}
 Result<BodyId> World::add_shape(const Box &description, bool two_sections,
-                                const InitialMotion &motion) {
+                                const InitialMotion &motion, Placement placement) {
     if (!impl_->owns_thread())
         return Error::order;
     if (impl_->failed)
         return Error::closed;
+    const auto limit = placement == Placement::restored ? coordinates::local_limit_metres
+                                                        : authored_position_limit;
     if (!std::all_of(description.half_extent_metres.begin(), description.half_extent_metres.end(),
                      [](float v) { return v >= .1F && v <= 256; }) ||
         (two_sections && description.half_extent_metres[0] > 250) ||
-        !position_fits(description.position_metres) || !std::isfinite(description.mass_kg) ||
+        (placement == Placement::restored && !description.dynamic) ||
+        !position_fits(description.position_metres, limit) || !std::isfinite(description.mass_kg) ||
         description.mass_kg < 1 || description.mass_kg > 1e12)
         return Error::invalid;
     auto at = std::find_if(impl_->slots.begin(), impl_->slots.end(),

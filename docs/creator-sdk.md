@@ -155,6 +155,12 @@ or OpenSSL.
   state. Reopen prediction after a lease or frame change. The host may supply
   matching static boxes for the one-vessel direct-flight domain; it does not
   expose a network setter for pose, collision geometry, damage or game state.
+  Native pilot snapshots and seeds share an inclusive **±1,000,000 m per
+  axis** envelope (`pilot::position_limit_metres`). If an authority step would
+  publish beyond it, `step()` returns `Error::overflow` and closes the domain
+  without a snapshot or applied receipt. Handle exhaustion as a domain stop;
+  there is no automatic frame transition. The wider flight envelope does not
+  change authored obstacle placement or the v1 wire format.
 - `net/replication/channel.hpp`: the host filters and budgets its authoritative
   candidate set per recipient. Route feedback to that recipient's channel and
   replace it on reconnect. Asset transfers stay off the gameplay connection.

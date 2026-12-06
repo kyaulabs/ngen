@@ -66,6 +66,34 @@ TEST_CASE("only the granted connection can apply intent, and replies come from n
           pilot::Receipt{native.tick, extra.sequence, pilot::Verdict::replay});
 }
 
+TEST_CASE(
+    "authority closes at the native pilot position limit without publishing an unusable pose") {
+    constexpr Peer peer{29, 1};
+    auto authority =
+        std::get<std::unique_ptr<PilotAuthority>>(PilotAuthority::create({29, 5}, {3}));
+    const auto initial = std::get<pilot::Snapshot>(authority->grant(peer));
+    auto input = command(initial);
+    input.sequence = 1;
+    double last_x{};
+    for (; input.sequence <= 601'000; ++input.sequence, ++input.tick.value) {
+        if (authority->submit(peer, std::get<pilot::InputWire>(pilot::encode(input))))
+            FAIL("legal next-tick input was refused before the boundary");
+        const auto step = authority->step();
+        if (const auto *error = std::get_if<Error>(&step)) {
+            CHECK(*error == Error::overflow);
+            CHECK(last_x > 999'998);
+            CHECK_FALSE(authority->snapshot());
+            CHECK(std::get<Error>(authority->step()) == Error::closed);
+            CHECK(std::get<Error>(authority->grant(peer)) == Error::closed);
+            return;
+        }
+        last_x = published(std::get<server::PilotTick>(step)).position_metres[0];
+        if (last_x > 1'000'000)
+            FAIL("authority published past the native pilot position limit");
+    }
+    FAIL("legal thrust did not reach the native pilot position limit");
+}
+
 TEST_CASE("revocation drops staged input and does not grant a fresh lease to a stale connection") {
     constexpr Peer previous{29, 1}, current{29, 2};
     auto authority =
