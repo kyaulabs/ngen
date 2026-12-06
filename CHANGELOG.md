@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.32.1](https://github.com/kyaulabs/ngen/releases/tag/v0.32.1)
+
+#### 🐛 Fixes
+
+- **sdk:** Keep pilot snapshots seedable beyond authored bounds ([eaa4776](https://github.com/kyaulabs/ngen/commit/eaa4776afdb4eb5b8d45a983e6485ee52fab5d3e))
+
+- **sdk:** Keep pilot snapshots seedable beyond authored bounds (#224) ([cb1030f](https://github.com/kyaulabs/ngen/commit/cb1030fce5df336b89f18ec08d34d6eea2489abd))
+
 ### [0.32.0](https://github.com/kyaulabs/ngen/releases/tag/v0.32.0)
 
 #### 🚀 Features

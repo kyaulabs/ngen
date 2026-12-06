@@ -50,8 +50,9 @@ boundary #134], and [M13 release ownership #135]. The runnable Space MMO repo
 starts after M5 and full C1/C2 acceptance. M12 repo placement stays open until
 feasibility; the card does not select blockchain or authorize external transfers.
 The [execution order](execution-order.md) places each handoff at its gate.
-[#219](https://github.com/kyaulabs/ngen/issues/219) tracks the installed loopback
-issuer prerequisite for #132 separately from downstream adoption.
+[#219](https://github.com/kyaulabs/ngen/issues/219) (loopback issuer) and
+[#223](https://github.com/kyaulabs/ngen/issues/223) (native pilot snapshots)
+track SDK prerequisites for #132 separately from downstream adoption.
 
 The original next entries were **M4's coordinate/precision evidence** before
 [M4-A #11] and **C1's reusable creator baseline**; C2 follows applicable C1 work.
