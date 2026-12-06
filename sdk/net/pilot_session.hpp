@@ -38,6 +38,8 @@ class PilotAuthority {
     // An empty return stages input. An applied receipt comes only from step().
     [[nodiscard]] std::optional<pilot::Receipt> submit(Peer peer,
                                                        std::span<const unsigned char> frame);
+    // A step beyond pilot::position_limit_metres on any axis returns
+    // Error::overflow and closes this authority without a snapshot or receipt.
     [[nodiscard]] Result<PilotStep> step();
     [[nodiscard]] std::optional<pilot::Snapshot> snapshot() const;
 
@@ -54,6 +56,8 @@ struct Correction {
 
 // Presentation on the client owner thread. Supply snapshots only from the
 // admitted server on the current connection. Reopen on a new lease or frame.
+// Use the authority's static obstacles; open/reconcile accept its position
+// envelope, not just the authored obstacle placement range.
 class PilotPrediction {
   public:
     static constexpr std::size_t capacity = 64;

@@ -109,6 +109,13 @@ Result<PilotTick> PilotAuthority::step() {
         closed_ = true;
         return *error;
     }
+    const auto &state = std::get<flight::Snapshot>(stepped);
+    if (!pilot::fits_native_position(state.body.position_metres)) {
+        // The native update cannot be rolled back. Close before acknowledging or
+        // publishing the out-of-domain pose, even when the ship has no lease.
+        closed_ = true;
+        return Error::overflow;
+    }
     std::optional<pilot::Receipt> receipt;
     if (pending) {
         applied_ = pending->sequence;

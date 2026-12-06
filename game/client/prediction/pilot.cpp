@@ -6,9 +6,12 @@
 
 namespace ngen::client {
 namespace {
+static_assert(pilot::position_limit_metres <= coordinates::local_limit_metres);
+
 Result<std::unique_ptr<flight::Flight>> seed_flight(const pilot::Snapshot &snapshot,
                                                     std::span<const physics::Box> obstacles) {
     if (!snapshot.tick.value || !snapshot.frame_epoch ||
+        !pilot::fits_native_position(snapshot.position_metres) ||
         std::holds_alternative<Error>(pilot::encode(snapshot)))
         return Error::invalid;
     // The v1 fixture shares a fixed ship definition and authored obstacle set;

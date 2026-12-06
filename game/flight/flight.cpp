@@ -385,7 +385,7 @@ Result<std::unique_ptr<Flight>> Flight::create_impl(const ShipDefinition &defini
         return *error;
     auto world = std::get<std::unique_ptr<physics::World>>(std::move(created));
     const auto admitted =
-        world->add_box(definition.hull, initial ? *initial : physics::InitialMotion{});
+        initial ? world->restore_box(definition.hull, *initial) : world->add_box(definition.hull);
     if (const auto *error = std::get_if<Error>(&admitted))
         return *error;
     for (const auto &description : static_obstacles) {
