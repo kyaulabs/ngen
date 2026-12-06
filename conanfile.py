@@ -9,7 +9,7 @@ from conan.tools.files import save
 
 class NgenDependencies(ConanFile):
     settings = "os", "compiler", "build_type", "arch"
-    options = {"renderer": [True, False], "asset_tools": [True, False], "assets": [True, False], "shaders": [True, False], "inspector": [True, False], "physics": [True, False], "audio": [True, False], "transport": [True, False]}
+    options = {"renderer": [True, False], "asset_tools": [True, False], "assets": [True, False], "shaders": [True, False], "inspector": [True, False], "physics": [True, False], "audio": [True, False], "transport": [True, False], "persistence": [True, False]}
     default_options = {
         "renderer": False,
         "asset_tools": False,
@@ -19,6 +19,7 @@ class NgenDependencies(ConanFile):
         "physics": False,
         "audio": False,
         "transport": False,
+        "persistence": False,
         "sdl/*:shared": True,
         "pulseaudio/*:with_x11": False,
         "pulseaudio/*:with_openssl": False,
@@ -47,6 +48,8 @@ class NgenDependencies(ConanFile):
         if self.options.transport:
             self.requires("gamenetworkingsockets/1.6.1@ngen/headless")
             self.requires("openssl/3.5.9")
+        if self.options.persistence:
+            self.requires("libpqxx/8.0.2")
         if self.options.inspector:
             # Build the packaged SDL backend against our already-locked SDL, not
             # the optional binding recipe's independent SDL version range.
@@ -112,6 +115,8 @@ class NgenDependencies(ConanFile):
             toolchain.variables["NGEN_BUILD_PHYSICS"] = True
         if self.options.transport:
             toolchain.variables["NGEN_BUILD_TRANSPORT"] = True
+        if self.options.persistence:
+            toolchain.variables["NGEN_BUILD_PERSISTENCE"] = True
         if self.options.audio:
             toolchain.variables["NGEN_BUILD_AUDIO"] = True
         if self.options.inspector:

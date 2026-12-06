@@ -197,6 +197,21 @@ jobs:
             exec runuser -u "$1" -- env "PATH=$3" python3 tests/sdk_consumer.py build/transport-release release --flight --multiplayer
           ' sh "$(id -un)" "$(command -v ctest)" "$PATH"
           clang-tidy-18 '-header-filter=.*/(engine/net|apps/server|game/client|sdk/net)/.*' -p build/transport-release engine/net/transport/session.cpp engine/net/dev/issuer.cpp engine/net/protocol/pilot.cpp engine/net/replication/interest.cpp engine/net/replication/channel.cpp apps/server/pilot_authority.cpp apps/server/pilot_server.cpp game/client/prediction/pilot.cpp sdk/net/pilot_session.cpp tests/net_sessions.cpp tests/dev_issuer.cpp tests/flight_protocol.cpp tests/pilot_authority.cpp tests/pilot_prediction.cpp tests/replication.cpp
+      - name: Verify durable transfers and outbox on private PostgreSQL
+        if: matrix.preset == 'release'
+        run: |
+          sudo apt-get install -y bison flex
+          sh tools/prepare_postgres.sh "$RUNNER_TEMP/ngen-postgres"
+          conan install . -pr:h profiles/ci-linux-clang -pr:h profiles/persistence -pr:b profiles/ci-linux-clang \
+            -s:h build_type=Release -s:b build_type=Release -o '&:persistence=True' \
+            --lockfile conan-persistence.lock --build=missing -c tools.build:jobs=2 -of build/persistence-release
+          cmake --preset persistence-release -DNGEN_POSTGRES_BIN="$RUNNER_TEMP/ngen-postgres/prefix/bin"
+          cmake --build --preset persistence-release --target durable_transfer_probe
+          sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
+            "$(command -v ctest)" --preset persistence-release -R '^durable_transfer$'
+          clang-format-18 --dry-run --Werror server/persistence/*pp
+          clang-tidy-18 '--header-filter=.*/server/persistence/.*' -p build/persistence-release \
+            server/persistence/ledger.cpp tests/durable_transfer.cpp
       - name: Build renderer and playable flight contracts with offline shaders
         if: matrix.preset == 'debug' || matrix.preset == 'asan'
         env:
