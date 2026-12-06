@@ -44,6 +44,9 @@ class World {
     World &operator=(const World &) = delete;
     // Initial motion affects only the newly created body, never an existing one.
     [[nodiscard]] Result<BodyId> add_box(const Box &description, const InitialMotion &motion = {});
+    // Restore a dynamic body from motion in the wider local coordinate envelope.
+    // This does not widen authored box admission or World::rebase.
+    [[nodiscard]] Result<BodyId> restore_box(const Box &description, const InitialMotion &motion);
     // Two identical touching box sections along X, one rigid body. The box
     // position and mass identify the whole hull; a section is at most 500 m long.
     [[nodiscard]] Result<BodyId> add_two_section_hull(const Box &section);
@@ -71,8 +74,10 @@ class World {
   private:
     struct Impl;
     explicit World(std::unique_ptr<Impl> impl);
+    enum class Placement : std::uint8_t { authored, restored };
     [[nodiscard]] Result<BodyId> add_shape(const Box &description, bool two_sections,
-                                           const InitialMotion &motion);
+                                           const InitialMotion &motion,
+                                           Placement placement = Placement::authored);
     std::unique_ptr<Impl> impl_;
 };
 } // namespace ngen::physics
