@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **28 — [M6-F #27](https://github.com/kyaulabs/ngen/issues/27)**; [32-client adverse-network fixture](../evidence/M6/adverse-network.md). |
-| Next numbered step | **28a — [M6 handoff #132](https://github.com/kyaulabs/ngen/issues/132)**; first verify the [selected cadence](../adr/0006-commands-and-time.md#m6-integration-candidate) and complete integrated security/replication review. |
+| Last verified step | **28a — [M6 handoff #132](https://github.com/kyaulabs/ngen/issues/132)**; [accepted on Nullfield `main`][m6-handoff]. |
+| Next numbered step | **29 — [M7-A #28](https://github.com/kyaulabs/ngen/issues/28)**; durable transfer with journal, receipt and transactional outbox. Not started. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -149,16 +149,15 @@ the offline game and generic engine path.
 | 26 | [x] | [M6-D #25](https://github.com/kyaulabs/ngen/issues/25) | Predict one locally controlled ship and replay only still-future inputs after an authoritative correction. |
 | 27 | [x] | [M6-E #26](https://github.com/kyaulabs/ngen/issues/26) | In the authenticated loopback fixture, keep critical records within each recipient's payload budget and refresh missing baselines. |
 | 28 | [x] | [M6-F #27](https://github.com/kyaulabs/ngen/issues/27) | Run 32 authenticated loopback clients for 30 minutes under delay, loss and reordering; retain the harness and per-peer results. |
-| 28a | [ ] | [M6 handoff #132](https://github.com/kyaulabs/ngen/issues/132) | Verify the Space MMO client and headless server adopt M6 on the same NGEN version. |
+| 28a | [x] | [M6 handoff #132](https://github.com/kyaulabs/ngen/issues/132) | Nullfield's client and headless server passed the [integrated loopback acceptance][m6-handoff] on the same installed NGEN v0.32.1 SDK; the reviewed build reached `main`. |
 
-**After 28:** accept the integrated headless authority, session, reconciliation
-and adverse-network scenario at the selected rates and budgets. Use NGEN v0.32.1
-for the installed Multiplayer SDK, including the
-[launcher-owned issuer](../evidence/M6/loopback-dev-issuer.md) and
-[sustained-flight prediction fix](../evidence/M6/pilot-snapshot-range.md).
-Nullfield must verify the new pin and promote the reviewed build. Do not copy
-native protocol or certificate code into Nullfield.
-Finish **28a before 29**. No larger-player or cross-platform determinism claim.
+**28a gate:** Nullfield verified authority, sessions, reconciliation and the
+adverse-network scenario at the [selected cadence](../adr/0006-commands-and-time.md#m6-integration-candidate).
+It used the installed [launcher-owned issuer](../evidence/M6/loopback-dev-issuer.md)
+and [sustained-flight prediction fix](../evidence/M6/pilot-snapshot-range.md).
+Acceptance covers single-host loopback with independent flight domains, not
+public deployment, larger player counts or cross-platform determinism. Step 29
+is next; this record does not start it.
 
 ## 29–35: Durable economy, property and faction simulation
 
@@ -334,6 +333,9 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 25 — M6-C | [PR #203](https://github.com/kyaulabs/ngen/pull/203); [pilot authority evidence](../evidence/M6/pilot-authority.md) | Native flight applied only valid leased intent, rejected forged state and replay, and preserved flight state on reconnect under a new lease. [Integration CPU](https://github.com/kyaulabs/ngen/actions/runs/46795696479) passed 4/4. No prediction or wider multiplayer acceptance. |
 | 26 — M6-D | [PR #206](https://github.com/kyaulabs/ngen/pull/206); [pilot prediction evidence](../evidence/M6/pilot-prediction.md) | Free-flight and wall traces converged with deterministic loss and reordering, without duplicate server actions or changes to v1 input admission. [Integration CPU](https://github.com/kyaulabs/ngen/actions/runs/46826550435) passed 4/4. No live network timing or multiplayer capacity claim. |
 | 27 — M6-E | [PR #209](https://github.com/kyaulabs/ngen/pull/209); [replication evidence](../evidence/M6/interest-replication.md) | Saturated replication kept the controlled ship and immediate threats within 68 payload bytes. Authenticated UDP recovered a missing baseline and removed a leaver. [Dispatched exact integration CPU](https://github.com/kyaulabs/ngen/actions/runs/46934662143) passed 4/4. No shared-link or 32-client acceptance. |
-| 28 — M6-F | [PR #212](https://github.com/kyaulabs/ngen/pull/212); [adverse-network evidence](../evidence/M6/adverse-network.md) | All 32 clients converged after 30 minutes of adverse loopback and seven renewals. Free-flight p95 correction was 0.155 m; about one in five scheduled inputs did not apply. [Integration CPU](https://github.com/kyaulabs/ngen/actions/runs/47008461364) passed 4/4. The cadence is selected for integration; composed verification and specialist review remain open. |
+| 28 — M6-F | [PR #212](https://github.com/kyaulabs/ngen/pull/212); [adverse-network evidence](../evidence/M6/adverse-network.md) | All 32 clients converged after 30 minutes of adverse loopback and seven renewals. Free-flight p95 correction was 0.155 m; about one in five scheduled inputs did not apply. [Integration CPU](https://github.com/kyaulabs/ngen/actions/runs/47008461364) passed 4/4. This was the engine fixture; see 28a for game verification and review. |
+| 28a — Nullfield M6 acceptance | [Final #132 evidence][m6-handoff]; Nullfield [#7](https://github.com/kyaulabs/nullfield/pull/7) integrated, [#8](https://github.com/kyaulabs/nullfield/pull/8) promoted signed `d9f9a5b4b1e3b6997738658bb9363297f7812b9d` to `main`, and [#9](https://github.com/kyaulabs/nullfield/pull/9) back-merged with no file changes. | Exact tested runtime `e0d7c4cfbe7f9233fc8cabcdeff2548c13a6306a` used NGEN **0.32.1 EXACT** (signed `7c3f1198aace3ff3c6e0417d2dfb44599b06d5b6`). The SDL client completed 125 s of sustained flight with reconciliation at Z = −11,383 m, without clipping or ignoring errors. Offline passed without networking; headless passed without graphics. The corrected 30-minute run converged 32/32, rejected 224/224 old leases and missed zero measured tick deadlines at 60/1/10/4 Hz. Separate Pi security/replication review passed; not human sign-off. See the [game build and review record][m6-game-evidence] for commands and hashes. GitHub closed #132 as Completed after promotion (Roadmap Done). The earlier undiagnosed v0.32.0 reconciliation failure remains unattributed. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
+[m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
+[m6-game-evidence]: https://github.com/kyaulabs/nullfield/blob/d9f9a5b4b1e3b6997738658bb9363297f7812b9d/docs/m6-v0.32.1-verification.md
