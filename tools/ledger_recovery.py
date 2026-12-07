@@ -50,8 +50,10 @@ def command_input(args):
     if args.action == 'checkpoint':
         pose = ', '.join(map(str, args.pose))
         sql += f'SELECT {SCHEMA}.capture_checkpoint({pose});\n'.encode('ascii')
+    elif args.action == 'property-checkpoint':
+        sql += b'SELECT ngen_property_v1.capture();\n'
     else:
-        files = [args.checkpoint] if args.action == 'tail' else [args.checkpoint, args.tail]
+        files = [args.checkpoint, args.tail] if args.action == 'restore' else [args.checkpoint]
         sql += b'CREATE TEMP TABLE recovery_input (ordinal integer, record jsonb) ON COMMIT DROP;\n'
         sql += b'COPY pg_temp.recovery_input (ordinal, record) FROM STDIN;\n'
         for number, path in enumerate(files, 1):
@@ -59,8 +61,11 @@ def command_input(args):
         sql += b'\\.\n'
         base = '(SELECT record FROM pg_temp.recovery_input WHERE ordinal = 1)'
         suffix = '(SELECT record FROM pg_temp.recovery_input WHERE ordinal = 2)'
-        query = (f'{SCHEMA}.capture_tail({base})' if args.action == 'tail' else
-                 f'{SCHEMA}.restore_checkpoint({base}, {suffix})')
+        query = {
+            'tail': f'{SCHEMA}.capture_tail({base})',
+            'restore': f'{SCHEMA}.restore_checkpoint({base}, {suffix})',
+            'property-restore': f'ngen_property_v1.restore({base})',
+        }[args.action]
         sql += f'SELECT {query};\n'.encode('ascii')
     return sql + b'COMMIT;\n'
 
@@ -78,6 +83,8 @@ def main():
     restore = modes.add_parser('restore')
     restore.add_argument('checkpoint', type=Path)
     restore.add_argument('tail', type=Path)
+    modes.add_parser('property-checkpoint')
+    modes.add_parser('property-restore').add_argument('checkpoint', type=Path)
     args = parser.parse_args()
     try:
         if not args.socket.is_absolute() or ',' in str(args.socket) or not args.socket.is_dir():
