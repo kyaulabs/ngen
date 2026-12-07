@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **28a — [M6 handoff #132](https://github.com/kyaulabs/ngen/issues/132)**; [accepted on Nullfield `main`][m6-handoff]. |
-| Next numbered step | **29 — [M7-A #28](https://github.com/kyaulabs/ngen/issues/28)**; durable transfer with journal, receipt and transactional outbox. Not started. |
+| Last verified step | **29 — [M7-A #28](https://github.com/kyaulabs/ngen/issues/28)**; [durable transfer evidence](../evidence/M7/durable-transfer.md). |
+| Next numbered step | **30 — [M7-B #29](https://github.com/kyaulabs/ngen/issues/29)**; restore a versioned checkpoint and subsequent durable outcomes. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -156,8 +156,7 @@ adverse-network scenario at the [selected cadence](../adr/0006-commands-and-time
 It used the installed [launcher-owned issuer](../evidence/M6/loopback-dev-issuer.md)
 and [sustained-flight prediction fix](../evidence/M6/pilot-snapshot-range.md).
 Acceptance covers single-host loopback with independent flight domains, not
-public deployment, larger player counts or cross-platform determinism. Step 29
-is next; this record does not start it.
+public deployment, larger player counts or cross-platform determinism.
 
 ## 29–35: Durable economy, property and faction simulation
 
@@ -167,7 +166,7 @@ server process's authority to write state.
 
 | Step | Done | Issue | Outcome |
 |---|---|---|---|
-| 29 | [ ] | [M7-A #28](https://github.com/kyaulabs/ngen/issues/28) | Commit one durable transfer with journal, receipt and transactional outbox. |
+| 29 | [x] | [M7-A #28](https://github.com/kyaulabs/ngen/issues/28) | Commit one durable GameCredit transfer with balanced journal, receipt and transactional outbox. |
 | 30 | [ ] | [M7-B #29](https://github.com/kyaulabs/ngen/issues/29) | Restore a versioned world checkpoint plus subsequent durable outcomes. |
 | 31 | [ ] | [M7-G #71](https://github.com/kyaulabs/ngen/issues/71) | Persist versioned property titles and resource/access rights for stations, planets, moons and sectors. |
 | 32 | [ ] | [M7-C #30](https://github.com/kyaulabs/ngen/issues/30) | Make one station market fill atomic under concurrent orders. |
@@ -335,6 +334,8 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 27 — M6-E | [PR #209](https://github.com/kyaulabs/ngen/pull/209); [replication evidence](../evidence/M6/interest-replication.md) | Saturated replication kept the controlled ship and immediate threats within 68 payload bytes. Authenticated UDP recovered a missing baseline and removed a leaver. [Dispatched exact integration CPU](https://github.com/kyaulabs/ngen/actions/runs/46934662143) passed 4/4. No shared-link or 32-client acceptance. |
 | 28 — M6-F | [PR #212](https://github.com/kyaulabs/ngen/pull/212); [adverse-network evidence](../evidence/M6/adverse-network.md) | All 32 clients converged after 30 minutes of adverse loopback and seven renewals. Free-flight p95 correction was 0.155 m; about one in five scheduled inputs did not apply. [Integration CPU](https://github.com/kyaulabs/ngen/actions/runs/47008461364) passed 4/4. This was the engine fixture; see 28a for game verification and review. |
 | 28a — Nullfield M6 acceptance | [Final #132 evidence][m6-handoff]; Nullfield [#7](https://github.com/kyaulabs/nullfield/pull/7) integrated, [#8](https://github.com/kyaulabs/nullfield/pull/8) promoted signed `d9f9a5b4b1e3b6997738658bb9363297f7812b9d` to `main`, and [#9](https://github.com/kyaulabs/nullfield/pull/9) back-merged with no file changes. | Exact tested runtime `e0d7c4cfbe7f9233fc8cabcdeff2548c13a6306a` used NGEN **0.32.1 EXACT** (signed `7c3f1198aace3ff3c6e0417d2dfb44599b06d5b6`). The SDL client completed 125 s of sustained flight with reconciliation at Z = −11,383 m, without clipping or ignoring errors. Offline passed without networking; headless passed without graphics. The corrected 30-minute run converged 32/32, rejected 224/224 old leases and missed zero measured tick deadlines at 60/1/10/4 Hz. Separate Pi security/replication review passed; not human sign-off. See the [game build and review record][m6-game-evidence] for commands and hashes. GitHub closed #132 as Completed after promotion (Roadmap Done). The earlier undiagnosed v0.32.0 reconciliation failure remains unattributed. |
+
+| 29 — M7-A | [PR #228](https://github.com/kyaulabs/ngen/pull/228); [durable transfer evidence](../evidence/M7/durable-transfer.md) | One opt-in PostgreSQL transaction commits the transfer, journal receipt and outbox. Concurrent retries preserve one balance mutation; kill/restart and redelivery preserve one recipient notification. Default and offline SDKs remain independent of PostgreSQL. No clean staging restore, host-loss or integrated B6 claim. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
