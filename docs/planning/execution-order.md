@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **30 — [M7-B #29](https://github.com/kyaulabs/ngen/issues/29)**; [checkpoint and staging restore](../evidence/M7/portable-recovery.md). |
-| Next numbered step | **31 — [M7-G #71](https://github.com/kyaulabs/ngen/issues/71)**; durable property titles and explicit resource/access rights. |
+| Last verified step | **31 — [M7-G #71](https://github.com/kyaulabs/ngen/issues/71)**; [durable property titles and rights](../evidence/M7/durable-property.md). |
+| Next numbered step | **32 — [M7-C #30](https://github.com/kyaulabs/ngen/issues/30)**; atomic station market fill under concurrent orders. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -168,7 +168,7 @@ server process's authority to write state.
 |---|---|---|---|
 | 29 | [x] | [M7-A #28](https://github.com/kyaulabs/ngen/issues/28) | Commit one durable GameCredit transfer with balanced journal, receipt and transactional outbox. |
 | 30 | [x] | [M7-B #29](https://github.com/kyaulabs/ngen/issues/29) | Restore a versioned vessel position and later committed GameCredit outcomes into empty staging. |
-| 31 | [ ] | [M7-G #71](https://github.com/kyaulabs/ngen/issues/71) | Persist versioned property titles and resource/access rights for stations, planets, moons and sectors. |
+| 31 | [x] | [M7-G #71](https://github.com/kyaulabs/ngen/issues/71) | Persist versioned property titles and explicitly revocable resource/access rights for stations, planets, moons and sectors. |
 | 32 | [ ] | [M7-C #30](https://github.com/kyaulabs/ngen/issues/30) | Make one station market fill atomic under concurrent orders. |
 | 33 | [ ] | [M7-D #31](https://github.com/kyaulabs/ngen/issues/31) | Complete one offline manufacturing job from reserved inputs. |
 | 34 | [ ] | [M7-E #32](https://github.com/kyaulabs/ngen/issues/32) | Convert one fleet/factory between strategic and detailed representation. |
@@ -338,6 +338,8 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 29 — M7-A | [PR #228](https://github.com/kyaulabs/ngen/pull/228); [durable transfer evidence](../evidence/M7/durable-transfer.md) | One opt-in PostgreSQL transaction commits the transfer, journal receipt and outbox. Concurrent retries preserve one balance mutation; kill/restart and redelivery preserve one recipient notification. Default and offline SDKs remain independent of PostgreSQL. No clean staging restore, host-loss or integrated B6 claim. |
 
 | 30 — M7-B | [PR #231](https://github.com/kyaulabs/ngen/pull/231); [staging restore evidence](../evidence/M7/portable-recovery.md) | The portable checkpoint retained its saved tick and position; a commit-ordered tail reconstructed the correct balance, receipts, delivery and acknowledgment in empty staging. Failed migration and malformed import rolled back. Imported history did not re-emit notifications. No physical backup, live writer promotion or integrated B6 claim. |
+
+| 31 — M7-G | [PR #234](https://github.com/kyaulabs/ngen/pull/234); [property rights evidence](../evidence/M7/durable-property.md) | PostgreSQL serialized conflicting claims, transfers and resource issues. Explicit grants survived title transfers without changing child titles or protected NPC jurisdiction. Restart and isolated replay preserved the title, grants, stock and audit receipts. No live game adoption, shared ledger cut or integrated M7 claim. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658

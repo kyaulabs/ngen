@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.35.0](https://github.com/kyaulabs/ngen/releases/tag/v0.35.0)
+
+#### 🚀 Features
+
+- **persistence:** Retain durable property titles and rights ([46704fc](https://github.com/kyaulabs/ngen/commit/46704fcf5e06b1525410d5ef16745a26232b30cb))
+
+- **persistence:** Retain durable property titles and rights (#234) ([ea8bb3c](https://github.com/kyaulabs/ngen/commit/ea8bb3cc836f869318ff062d9fbe5982aadb8ccc))
+
 ### [0.34.0](https://github.com/kyaulabs/ngen/releases/tag/v0.34.0)
 
 #### 🚀 Features
