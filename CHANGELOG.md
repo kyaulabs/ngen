@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.34.0](https://github.com/kyaulabs/ngen/releases/tag/v0.34.0)
+
+#### 🚀 Features
+
+- **persistence:** Restore a portable checkpoint into staging ([536951b](https://github.com/kyaulabs/ngen/commit/536951b1964072972ec7850fed4f1526f4a0876a))
+
+- **persistence:** Restore a portable checkpoint into staging (#231) ([8bd8c1e](https://github.com/kyaulabs/ngen/commit/8bd8c1e1fe4d79284e5541e864004941f5b9fbcc))
+
 ### [0.33.0](https://github.com/kyaulabs/ngen/releases/tag/v0.33.0)
 
 #### 📝 Documentation
