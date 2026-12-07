@@ -11,6 +11,7 @@ scene=false
 inspector=false
 physics=false
 transport=false
+persistence=false
 demo=false
 case "$preset" in
   debug) ;;
@@ -19,6 +20,7 @@ case "$preset" in
   release) type=Release ;;
   gcc) profile=linux-gcc ;;
   transport-release) transport=true; type=Release ;;
+  persistence-release) persistence=true; type=Release ;;
   flight-debug) physics=true ;;
   flight-release) physics=true; type=Release ;;
   flight-asan) physics=true; profile=linux-asan ;;
@@ -43,7 +45,7 @@ case "$preset" in
   inspector-release) scene=true; inspector=true; type=Release ;;
   inspector-asan) scene=true; inspector=true; profile=linux-asan ;;
   inspector-gcc) scene=true; inspector=true; profile=linux-gcc ;;
-  *) echo "Usage: sh tools/prepare.sh {debug|release|gcc|asan|tsan|transport-release|flight-debug|flight-release|flight-asan|flight-gcc|demo-debug|demo-release|demo-asan|demo-gcc|renderer-debug|renderer-release|renderer-asan|asset-debug|asset-release|asset-asan|asset-gcc|asset-runtime-debug|scene-debug|scene-release|scene-asan|scene-gcc|inspector-debug|inspector-release|inspector-asan|inspector-gcc} [Conan install options]" >&2; exit 2 ;;
+  *) echo "Usage: sh tools/prepare.sh {debug|release|gcc|asan|tsan|transport-release|persistence-release|flight-debug|flight-release|flight-asan|flight-gcc|demo-debug|demo-release|demo-asan|demo-gcc|renderer-debug|renderer-release|renderer-asan|asset-debug|asset-release|asset-asan|asset-gcc|asset-runtime-debug|scene-debug|scene-release|scene-asan|scene-gcc|inspector-debug|inspector-release|inspector-asan|inspector-gcc} [Conan install options]" >&2; exit 2 ;;
 esac
 [ "$(cmake --version | head -1)" = 'cmake version 4.4.5' ] || { echo 'Expected CMake 4.4.5' >&2; exit 2; }
 [ "$(ninja --version)" = '1.13.2' ] || { echo 'Expected Ninja 1.13.2' >&2; exit 2; }
@@ -67,6 +69,8 @@ elif [ "$transport" = true ]; then
   conan export recipes/gamenetworkingsockets --user=ngen --channel=headless
   conan export recipes/joltphysics --version=5.6.0 --user=ngen --channel=headless-double
   conan install . -pr:h "profiles/$profile" -pr:b profiles/linux-clang -s:h "build_type=$type" -s:b build_type=Release -o '&:transport=True' -o '&:physics=True' --lockfile conan-transport.lock --build=missing -c tools.build:jobs=2 -of "build/$preset" "$@"
+elif [ "$persistence" = true ]; then
+  conan install . -pr:h "profiles/$profile" -pr:h profiles/persistence -pr:b profiles/linux-clang -s:h "build_type=$type" -s:b build_type=Release -o '&:persistence=True' --lockfile conan-persistence.lock --build=missing -c tools.build:jobs=2 -of "build/$preset" "$@"
 elif [ "$physics" = true ]; then
   conan export recipes/joltphysics --version=5.6.0 --user=ngen --channel=headless-double
   conan install . -pr:h "profiles/$profile" -pr:b profiles/linux-clang -s:h "build_type=$type" -s:b build_type=Release -o '&:physics=True' --lockfile conan-physics.lock --build=missing -c tools.build:jobs=2 -of "build/$preset" "$@"

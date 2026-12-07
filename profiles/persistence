@@ -1,0 +1,5 @@
+[conf]
+# Do not let the host's Kerberos/PAM development packages change the libpq ABI
+# or add undeclared link dependencies to the optional persistence graph.
+libpq/*:tools.meson.mesontoolchain:extra_variables={"project_options":{"gssapi":"disabled","pam":"disabled","bonjour":"disabled","selinux":"disabled","systemd":"disabled"}}
+libpq/*:tools.info.package_id:confs=["tools.meson.mesontoolchain:extra_variables"]
