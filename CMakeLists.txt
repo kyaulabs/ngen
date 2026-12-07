@@ -72,7 +72,10 @@ if(NGEN_BUILD_PERSISTENCE)
     add_test(NAME durable_transfer COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/durable_transfer.py
       "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
       "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations/001_ledger.sql")
-    set_tests_properties(durable_transfer PROPERTIES TIMEOUT 90)
+    add_test(NAME portable_recovery COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/portable_recovery.py
+      "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
+    set_tests_properties(durable_transfer portable_recovery PROPERTIES TIMEOUT 90)
   endif()
 endif()
 add_library(ngen_coordinates engine/world/coordinates/position.cpp)
