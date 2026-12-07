@@ -9,7 +9,6 @@ import tempfile
 import time
 
 
-PROBE, PG_BIN, MIGRATION = map(Path, sys.argv[1:])
 # The fixture never uses a developer's service files, password or ambient host.
 ENV = {key: value for key, value in os.environ.items()
        if not key.startswith('PG') and key != 'NGEN_TEST_HOLD_LEDGER_REPLY'}
@@ -28,27 +27,30 @@ def expect(actual, expected):
 
 
 class Fixture:
-    def __init__(self, directory):
+    def __init__(self, directory, probe, pg_bin, migration):
+        self.probe_program = probe
+        self.pg_bin = pg_bin
+        self.migration = migration
         self.data = directory / 'data'
         self.socket = directory / 'sock'
         self.socket.mkdir(mode=0o700)
         self.log = directory / 'postgres.log'
         self.running = False
-        self.prefix = (PG_BIN / 'psql', '-XqAt', '-v', 'ON_ERROR_STOP=1', '-h', self.socket,
+        self.prefix = (self.pg_bin / 'psql', '-XqAt', '-v', 'ON_ERROR_STOP=1', '-h', self.socket,
                        '-U', 'fixture', '-d', 'postgres')
         self.conn = (f"host='{self.socket}' dbname=postgres user=ledger_worker "
                      'application_name=ngen_ledger_probe')
-        run(PG_BIN / 'initdb', '-D', self.data, '--no-locale', '--encoding=UTF8',
+        run(self.pg_bin / 'initdb', '-D', self.data, '--no-locale', '--encoding=UTF8',
             '--auth-local=trust', '--auth-host=reject', '-U', 'fixture')
 
     def start(self):
-        run(PG_BIN / 'pg_ctl', '-D', self.data, '-l', self.log, '-w', 'start',
+        run(self.pg_bin / 'pg_ctl', '-D', self.data, '-l', self.log, '-w', 'start',
             '-o', f'-h "" -k "{self.socket}" -c unix_socket_permissions=0700')
         self.running = True
 
     def stop(self):
         if self.running:
-            run(PG_BIN / 'pg_ctl', '-D', self.data, '-m', 'immediate', '-w', 'stop')
+            run(self.pg_bin / 'pg_ctl', '-D', self.data, '-m', 'immediate', '-w', 'stop')
             self.running = False
 
     def query(self, sql):
@@ -56,7 +58,7 @@ class Fixture:
 
     def setup(self):
         expect(self.query('SHOW server_version_num'), '180007')
-        run(*self.prefix, '-f', MIGRATION)
+        run(*self.prefix, '-f', self.migration)
         self.query('''
             CREATE ROLE ledger_worker LOGIN;
             GRANT USAGE ON SCHEMA ngen_ledger_v1 TO ledger_worker;
@@ -68,7 +70,7 @@ class Fixture:
         ''')
 
     def probe(self, *args):
-        return run(PROBE, self.conn, *map(str, args))
+        return run(self.probe_program, self.conn, *map(str, args))
 
     def transfer(self, operation, amount=25, *, actor=1, debit=10, credit=20):
         return self.probe('transfer', actor, operation, debit, credit, amount)
@@ -76,7 +78,7 @@ class Fixture:
     def balances(self):
         return self.query('SELECT balance FROM ngen_ledger_v1.account WHERE id IN (10, 20) ORDER BY id')
 
-    def stopped_before_commit(self, table, action, operation):
+    def stopped_before_commit(self, table, action, operation, *, while_staged=None):
         # Defer this fault to COMMIT, after all the writes are staged. A second
         # connection sees the backend enter the trigger and kills that backend
         # after killing the worker, so it cannot resume and commit after EOF.
@@ -89,8 +91,11 @@ class Fixture:
         ''')
         try:
             def blocked():
-                return self.query("SELECT pid FROM pg_stat_activity WHERE "
-                                  "application_name='ngen_ledger_probe' AND wait_event='PgSleep'")
+                pid = self.query("SELECT pid FROM pg_stat_activity WHERE "
+                                 "application_name='ngen_ledger_probe' AND wait_event='PgSleep'")
+                if pid and while_staged:
+                    while_staged()
+                return pid
 
             pid = self.kill_worker(action, blocked)
             expect(self.query(f'SELECT pg_terminate_backend({int(pid)}, 2000)'), 't')
@@ -101,7 +106,7 @@ class Fixture:
 
     def kill_worker(self, action, ready, *, hold=False):
         env = dict(ENV, NGEN_TEST_HOLD_LEDGER_REPLY='1') if hold else ENV
-        with subprocess.Popen((PROBE, self.conn, *map(str, action)), env=env,
+        with subprocess.Popen((self.probe_program, self.conn, *map(str, action)), env=env,
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as child:
             try:
                 deadline = time.monotonic() + 3
@@ -203,7 +208,7 @@ def crashes(db):
 if __name__ == '__main__':
     # Unix socket paths are limited even when the build directory is nested.
     with tempfile.TemporaryDirectory(prefix='ngen-ledger-', dir='/tmp') as scratch:
-        db = Fixture(Path(scratch))
+        db = Fixture(Path(scratch), *map(Path, sys.argv[1:]))
         db.start()
         try:
             db.setup()

@@ -25,6 +25,16 @@ Database outages suspend value-changing actions. Destruction can enter a locked 
 
 B6 generated concurrent sequences, crash-at-boundary tests, duplicate/reordered outbox delivery, order cancel/fill and death/salvage races, backup/PITR restoration. Adopt stronger replication only after its durability/fencing assumptions are proven.
 
+## M7-B recovery choice
+
+For the bounded staging drill, the owner selected a portable application
+checkpoint and a commit-ordered logical tail. The checkpoint retains the
+transient position and its tick. Replaying later durable outcomes changes
+balances and delivery state without advancing the saved tick. Operation IDs
+remain unordered retry keys; a transactional cursor carries commit order.
+Physical backup and WAL/PITR remain separate operational evidence, not a
+substitute for this logical restore. See the [staging drill](../evidence/M7/portable-recovery.md).
+
 ## Evidence
 
 See the [detailed specification and primary sources](../planning/simulation-network-persistence.md). This record contains a proposed NGEN decision, not a claim that its tests passed. Record accepted/rejected status, approver, revision and test evidence only after the stated gate.
