@@ -1,4 +1,19 @@
 ## 📜 Changelog
+### [0.33.0](https://github.com/kyaulabs/ngen/releases/tag/v0.33.0)
+
+#### 📝 Documentation
+
+- **roadmap:** Record the completed nullfield m6 handoff ([535063f](https://github.com/kyaulabs/ngen/commit/535063f52bfa1125c45cef3acf6cda3070357525))
+
+- **roadmap:** Record the completed nullfield m6 handoff (#227) ([b691c2b](https://github.com/kyaulabs/ngen/commit/b691c2b27f48fa1f1530b64ada9e997a585ddbcc))
+
+
+#### 🚀 Features
+
+- **persistence:** Commit a durable gamecredit transfer ([9cb4922](https://github.com/kyaulabs/ngen/commit/9cb4922e696eb6290f662c18d216719c0571bdc8))
+
+- **persistence:** Commit a durable gamecredit transfer (#228) ([63b8129](https://github.com/kyaulabs/ngen/commit/63b81295c7a6c6713aed254f2056da4db5efc97c))
+
 ### [0.32.1](https://github.com/kyaulabs/ngen/releases/tag/v0.32.1)
 
 #### 🐛 Fixes

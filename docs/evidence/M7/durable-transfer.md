@@ -17,8 +17,8 @@ The relay reads a pending credit notice. In a separate transaction the consumer 
 Use the [pinned Linux toolchain](../../build-toolchain.md), `bison`, `flex`, a C compiler, `make`, and `unshare` with user and network namespaces. Run as an unprivileged user. `prepare_postgres.sh` verifies and builds PostgreSQL 18.7 under the requested new directory; it does not install or start a system service. The older planning candidate was 18.6; this check uses the measured patch version only. The separate Conan lock adds libpqxx 8.0.2, libpq 17.11 and their dependencies to the optional client graph. The profile disables ambient GSSAPI/PAM and other undeclared host integrations without changing the default lock.
 
 ```sh
-sh tools/prepare_postgres.sh "$PWD/build/m7-postgres-18.7"
 sh tools/prepare.sh persistence-release
+sh tools/prepare_postgres.sh "$PWD/build/m7-postgres-18.7"
 cmake --preset persistence-release -DNGEN_POSTGRES_BIN="$PWD/build/m7-postgres-18.7/prefix/bin"
 cmake --build --preset persistence-release
 unshare --user --map-current-user --net ctest --preset persistence-release
