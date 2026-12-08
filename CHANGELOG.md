@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.37.0](https://github.com/kyaulabs/ngen/releases/tag/v0.37.0)
+
+#### 🚀 Features
+
+- **persistence:** Complete offline manufacturing from reserved ore ([2e87b8c](https://github.com/kyaulabs/ngen/commit/2e87b8ccc872af26747dd4e2faf652a673df50eb))
+
+- **persistence:** Complete offline manufacturing from reserved ore (#240) ([c1497af](https://github.com/kyaulabs/ngen/commit/c1497af24cf02fec2aa8fb80f1c10cf8bc647afb))
+
 ### [0.36.0](https://github.com/kyaulabs/ngen/releases/tag/v0.36.0)
 
 #### 🚀 Features

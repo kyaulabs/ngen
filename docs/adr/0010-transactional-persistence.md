@@ -42,6 +42,13 @@ matching. A sell listing holds stock; a buy listing holds spendable GameCredit.
 An explicit fill commits stock, the payment journal, outbox and receipt as one
 transaction. See the [station market fixture](../evidence/M7/atomic-station-market.md).
 
+## M7-D offline clock choice
+
+The owner selected capped elapsed credit after a large forward gap. Store the
+full observed timestamp, so a new command cannot reclaim discarded time. A
+backward reading earns no progress and does not lower the watermark. Persist
+clock anomalies with the job receipt. See the [manufacturing fixture](../evidence/M7/offline-manufacturing.md).
+
 ## Evidence
 
 See the [detailed specification and primary sources](../planning/simulation-network-persistence.md). This record contains a proposed NGEN decision, not a claim that its tests passed. Record accepted/rejected status, approver, revision and test evidence only after the stated gate.

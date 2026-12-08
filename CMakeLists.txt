@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(NGEN VERSION 0.36.0 LANGUAGES CXX)
+project(NGEN VERSION 0.37.0 LANGUAGES CXX)
 include(CTest)
 find_package(enkiTS CONFIG REQUIRED)
 find_package(Threads REQUIRED)
@@ -81,7 +81,11 @@ if(NGEN_BUILD_PERSISTENCE)
     add_test(NAME durable_market COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/durable_market.py
       "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
       "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
-    set_tests_properties(durable_transfer portable_recovery durable_property durable_market PROPERTIES TIMEOUT 90)
+    add_test(NAME offline_manufacturing COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/offline_manufacturing.py
+      "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
+    set_tests_properties(durable_transfer portable_recovery durable_property durable_market offline_manufacturing
+      PROPERTIES TIMEOUT 90)
   endif()
 endif()
 add_library(ngen_coordinates engine/world/coordinates/position.cpp)
