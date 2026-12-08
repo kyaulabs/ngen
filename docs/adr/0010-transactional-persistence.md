@@ -35,6 +35,13 @@ remain unordered retry keys; a transactional cursor carries commit order.
 Physical backup and WAL/PITR remain separate operational evidence, not a
 substitute for this logical restore. See the [staging drill](../evidence/M7/portable-recovery.md).
 
+## M7-C market choice
+
+The owner selected separate fixed-price buy and sell listings, not automatic
+matching. A sell listing holds stock; a buy listing holds spendable GameCredit.
+An explicit fill commits stock, the payment journal, outbox and receipt as one
+transaction. See the [station market fixture](../evidence/M7/atomic-station-market.md).
+
 ## Evidence
 
 See the [detailed specification and primary sources](../planning/simulation-network-persistence.md). This record contains a proposed NGEN decision, not a claim that its tests passed. Record accepted/rejected status, approver, revision and test evidence only after the stated gate.
