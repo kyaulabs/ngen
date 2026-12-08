@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.36.0](https://github.com/kyaulabs/ngen/releases/tag/v0.36.0)
+
+#### 🚀 Features
+
+- **persistence:** Settle fixed-price station orders atomically ([eda7079](https://github.com/kyaulabs/ngen/commit/eda70797ee48e47d1f403d884cc98a521c829d2b))
+
+- **persistence:** Settle fixed-price station orders atomically (#237) ([dfb0b32](https://github.com/kyaulabs/ngen/commit/dfb0b320f7fb60adaf643a84a4cfba7416cdf1fa))
+
 ### [0.35.0](https://github.com/kyaulabs/ngen/releases/tag/v0.35.0)
 
 #### 🚀 Features

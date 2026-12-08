@@ -17,6 +17,8 @@ void configure(pqxx::work &tx) {
 
 Failure classify(const pqxx::failure &failure) {
     const auto code = failure.sqlstate();
+    if (code == "NG001") // The optional market reserves part of the account balance.
+        return Failure::insufficient;
     if (code == "55P03" || code == "57014" || code == "40P01" || code == "40001")
         return Failure::busy;
     return Failure::unavailable;

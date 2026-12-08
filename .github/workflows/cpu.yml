@@ -208,7 +208,7 @@ jobs:
           cmake --preset persistence-release -DNGEN_POSTGRES_BIN="$RUNNER_TEMP/ngen-postgres/prefix/bin"
           cmake --build --preset persistence-release --target durable_transfer_probe
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
-            "$(command -v ctest)" --preset persistence-release -R '^(durable_transfer|portable_recovery|durable_property)$'
+            "$(command -v ctest)" --preset persistence-release -R '^(durable_transfer|portable_recovery|durable_property|durable_market)$'
           clang-format-18 --dry-run --Werror server/persistence/*pp
           clang-tidy-18 '--header-filter=.*/server/persistence/.*' -p build/persistence-release \
             server/persistence/ledger.cpp tests/durable_transfer.cpp
