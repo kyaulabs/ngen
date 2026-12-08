@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.38.0](https://github.com/kyaulabs/ngen/releases/tag/v0.38.0)
+
+#### 🚀 Features
+
+- **world:** Activate one factory and tender detail scene ([defeeb1](https://github.com/kyaulabs/ngen/commit/defeeb1edeeb2cad048a2858555ad6ac3e65fccf))
+
+- **world:** Activate one factory and tender detail scene (#243) ([43996db](https://github.com/kyaulabs/ngen/commit/43996dbaf7b2266c48e9666bef986e63da7aa0f1))
+
 ### [0.37.0](https://github.com/kyaulabs/ngen/releases/tag/v0.37.0)
 
 #### 🚀 Features
