@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **32 — [M7-C #30](https://github.com/kyaulabs/ngen/issues/30)**; [atomic station market](../evidence/M7/atomic-station-market.md). |
-| Next numbered step | **33 — [M7-D #31](https://github.com/kyaulabs/ngen/issues/31)**; complete one offline manufacturing job from reserved inputs. |
+| Last verified step | **33 — [M7-D #31](https://github.com/kyaulabs/ngen/issues/31)**; [offline manufacturing](../evidence/M7/offline-manufacturing.md). |
+| Next numbered step | **34 — [M7-E #32](https://github.com/kyaulabs/ngen/issues/32)**; convert one fleet/factory between strategic and detailed representation. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -170,7 +170,7 @@ server process's authority to write state.
 | 30 | [x] | [M7-B #29](https://github.com/kyaulabs/ngen/issues/29) | Restore a versioned vessel position and later committed GameCredit outcomes into empty staging. |
 | 31 | [x] | [M7-G #71](https://github.com/kyaulabs/ngen/issues/71) | Persist versioned property titles and explicitly revocable resource/access rights for stations, planets, moons and sectors. |
 | 32 | [x] | [M7-C #30](https://github.com/kyaulabs/ngen/issues/30) | Settle explicit fixed-price buy and sell fills atomically under contention. |
-| 33 | [ ] | [M7-D #31](https://github.com/kyaulabs/ngen/issues/31) | Complete one offline manufacturing job from reserved inputs. |
+| 33 | [x] | [M7-D #31](https://github.com/kyaulabs/ngen/issues/31) | Complete one offline manufacturing job from reserved ore with capped elapsed time. |
 | 34 | [ ] | [M7-E #32](https://github.com/kyaulabs/ngen/issues/32) | Convert one fleet/factory between strategic and detailed representation. |
 | 35 | [ ] | [M7-F #33](https://github.com/kyaulabs/ngen/issues/33) | Run one bounded NPC faction decision loop that commits a durable territory transition. |
 | 35a | [ ] | [M7 handoff #133](https://github.com/kyaulabs/ngen/issues/133) | Adopt the durable economy and prove a trade survives restore in game-owned staging. |
@@ -342,6 +342,8 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 31 — M7-G | [PR #234](https://github.com/kyaulabs/ngen/pull/234); [property rights evidence](../evidence/M7/durable-property.md) | PostgreSQL serialized conflicting claims, transfers and resource issues. Explicit grants survived title transfers without changing child titles or protected NPC jurisdiction. Restart and isolated replay preserved the title, grants, stock and audit receipts. No live game adoption, shared ledger cut or integrated M7 claim. |
 
 | 32 — M7-C | [PR #237](https://github.com/kyaulabs/ngen/pull/237); [station market evidence](../evidence/M7/atomic-station-market.md) | Separate fixed-price books held credits and stock. Fills conserved all seeded credits and 22 stock units across competing fills, cancellation, inventory moves and disconnects. Retry preserved the original receipt; the committed notice was delivered once. No live adoption, whole-market staging restore or integrated M7 claim. |
+
+| 33 — M7-D | [PR #240](https://github.com/kyaulabs/ngen/pull/240); [offline manufacturing evidence](../evidence/M7/offline-manufacturing.md) | The station reserved three ore and issued one part after 10 seconds of credited elapsed time. Backward readings added nothing; an 88-second gap credited four seconds only. Contention, rollback and restart preserved stock and the original receipt. No multi-site scheduler, factory staging restore, live adoption or integrated B6 claim. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
