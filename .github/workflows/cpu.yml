@@ -163,7 +163,9 @@ jobs:
             tests/sdk_consumer.py "build/flight-$PRESET" "$PRESET" --flight
           clang-tidy-18 '--header-filter=.*/sdk/navigation/.*' -p "build/flight-$PRESET" sdk/navigation/session.cpp
           clang-tidy-18 -p "build/flight-$PRESET" engine/physics/world.cpp tests/physics.cpp game/flight/flight.cpp tests/flight.cpp game/flight/camera.cpp tests/flight_camera.cpp game/flight/input.cpp tests/flight_input.cpp game/travel/trajectory.cpp game/travel/journey.cpp tests/travel.cpp
-          binaries=(physics_tests flight_tests flight_camera_tests flight_input_tests travel_tests)
+          clang-tidy-18 '--header-filter=.*/game/world/.*' -p "build/flight-$PRESET" \
+            game/world/factory_activation.cpp tests/factory_activation.cpp tests/factory_activation_probe.cpp
+          binaries=(physics_tests flight_tests flight_camera_tests flight_input_tests travel_tests factory_activation_probe)
           if [ "$PRESET" != debug ]; then
             clang-tidy-18 '-header-filter=.*/(game/quests|apps/quest_survey)/.*' -p "build/flight-$PRESET" game/quests/voyage.cpp tests/survey_voyage.cpp apps/quest_survey/console.cpp apps/server/main.cpp
             binaries+=(quest_voyage survey_voyage_tests ngen_server)
@@ -171,8 +173,8 @@ jobs:
           for binary in "${binaries[@]}"; do
             dynamic="build/flight-$PRESET/$binary-dynamic.txt"
             readelf -d "build/flight-$PRESET/$binary" > "$dynamic"
-            if grep -Ei 'NEEDED.*(SDL|vulkan|libX11|wayland|libGL\.|libEGL|dxgi|d3d)' "$dynamic"; then
-              echo 'Unexpected presentation dependency in headless flight' >&2
+            if grep -Ei 'NEEDED.*(SDL|vulkan|libX11|wayland|libGL\.|libEGL|dxgi|d3d|libpq)' "$dynamic"; then
+              echo 'Unexpected presentation or PostgreSQL dependency in headless flight' >&2
               exit 1
             fi
           done
@@ -210,6 +212,10 @@ jobs:
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
             "$(command -v ctest)" --preset persistence-release \
               -R '^(durable_transfer|portable_recovery|durable_property|durable_market|offline_manufacturing)$'
+          sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
+            "$(command -v python3)" -B tests/factory_activation.py build/flight-release/factory_activation_probe \
+              build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
+              server/persistence/migrations
           clang-format-18 --dry-run --Werror server/persistence/*pp
           clang-tidy-18 '--header-filter=.*/server/persistence/.*' -p build/persistence-release \
             server/persistence/ledger.cpp tests/durable_transfer.cpp
