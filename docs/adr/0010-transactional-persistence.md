@@ -49,6 +49,15 @@ full observed timestamp, so a new command cannot reclaim discarded time. A
 backward reading earns no progress and does not lower the watermark. Persist
 clock anomalies with the job receipt. See the [manufacturing fixture](../evidence/M7/offline-manufacturing.md).
 
+## Step 35a market recovery choice
+
+Extend portable recovery for a station trade rather than substituting a database
+dump. Capture the market projection at the same end cut as the ordered ledger
+tail. Restore both in one staging transaction and validate the saved holds,
+receipts and payments without submitting the fills again. Refuse sources with
+manufacturing history until its stock changes are covered. See the
+[market staging fixture](../evidence/M7/portable-market-recovery.md).
+
 ## Evidence
 
 See the [detailed specification and primary sources](../planning/simulation-network-persistence.md). This record contains a proposed NGEN decision, not a claim that its tests passed. Record accepted/rejected status, approver, revision and test evidence only after the stated gate.

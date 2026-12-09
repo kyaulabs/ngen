@@ -84,8 +84,11 @@ if(NGEN_BUILD_PERSISTENCE)
     add_test(NAME offline_manufacturing COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/offline_manufacturing.py
       "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
       "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
+    add_test(NAME market_recovery COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/market_recovery.py
+      "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
     set_tests_properties(durable_transfer portable_recovery durable_property durable_market offline_manufacturing
-      PROPERTIES TIMEOUT 90)
+      market_recovery PROPERTIES TIMEOUT 90)
   endif()
 endif()
 add_library(ngen_coordinates engine/world/coordinates/position.cpp)
