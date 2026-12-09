@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.39.0](https://github.com/kyaulabs/ngen/releases/tag/v0.39.0)
+
+#### 🚀 Features
+
+- **faction:** Persist one lawless outpost transition ([328f1ec](https://github.com/kyaulabs/ngen/commit/328f1ec81e344354bfb4561dc4a46adc78b61b0a))
+
+- **faction:** Persist one lawless outpost transition (#246) ([a47e1ba](https://github.com/kyaulabs/ngen/commit/a47e1ba51c893871e13d9cbd379002be0aae71d1))
+
 ### [0.38.0](https://github.com/kyaulabs/ngen/releases/tag/v0.38.0)
 
 #### 🚀 Features
