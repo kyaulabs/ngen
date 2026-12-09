@@ -47,13 +47,14 @@ def copy_record(path):
 def command_input(args):
     sql = (b"BEGIN; SET LOCAL lock_timeout = '2s'; SET LOCAL statement_timeout = '10s'; "
            b"SET LOCAL synchronous_commit = on;\n")
-    if args.action == 'checkpoint':
+    if args.action in ('checkpoint', 'market-checkpoint'):
         pose = ', '.join(map(str, args.pose))
-        sql += f'SELECT {SCHEMA}.capture_checkpoint({pose});\n'.encode('ascii')
+        schema = SCHEMA if args.action == 'checkpoint' else 'ngen_market_v1'
+        sql += f'SELECT {schema}.capture_checkpoint({pose});\n'.encode('ascii')
     elif args.action == 'property-checkpoint':
         sql += b'SELECT ngen_property_v1.capture();\n'
     else:
-        files = [args.checkpoint, args.tail] if args.action == 'restore' else [args.checkpoint]
+        files = [args.checkpoint, args.tail] if args.action in ('restore', 'market-restore') else [args.checkpoint]
         sql += b'CREATE TEMP TABLE recovery_input (ordinal integer, record jsonb) ON COMMIT DROP;\n'
         sql += b'COPY pg_temp.recovery_input (ordinal, record) FROM STDIN;\n'
         for number, path in enumerate(files, 1):
@@ -65,6 +66,8 @@ def command_input(args):
             'tail': f'{SCHEMA}.capture_tail({base})',
             'restore': f'{SCHEMA}.restore_checkpoint({base}, {suffix})',
             'property-restore': f'ngen_property_v1.restore({base})',
+            'market-tail': f'ngen_market_v1.capture_tail({base})',
+            'market-restore': f'ngen_market_v1.restore_checkpoint({base}, {suffix})',
         }[args.action]
         sql += f'SELECT {query};\n'.encode('ascii')
     return sql + b'COMMIT;\n'
@@ -77,12 +80,13 @@ def main():
     parser.add_argument('--database', type=identifier, required=True)
     parser.add_argument('--role', type=identifier, required=True)
     modes = parser.add_subparsers(dest='action', required=True)
-    modes.add_parser('checkpoint').add_argument('pose', type=integer, nargs=5,
-                                                metavar='TICK/VESSEL/X_MM/Y_MM/Z_MM')
-    modes.add_parser('tail').add_argument('checkpoint', type=Path)
-    restore = modes.add_parser('restore')
-    restore.add_argument('checkpoint', type=Path)
-    restore.add_argument('tail', type=Path)
+    for prefix in ('', 'market-'):
+        modes.add_parser(prefix + 'checkpoint').add_argument('pose', type=integer, nargs=5,
+                                                             metavar='TICK/VESSEL/X_MM/Y_MM/Z_MM')
+        modes.add_parser(prefix + 'tail').add_argument('checkpoint', type=Path)
+        restore = modes.add_parser(prefix + 'restore')
+        restore.add_argument('checkpoint', type=Path)
+        restore.add_argument('tail', type=Path)
     modes.add_parser('property-checkpoint')
     modes.add_parser('property-restore').add_argument('checkpoint', type=Path)
     args = parser.parse_args()
