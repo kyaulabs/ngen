@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **34 — [M7-E #32](https://github.com/kyaulabs/ngen/issues/32)**; [factory and tender activation](../evidence/M7/factory-activation.md). |
-| Next numbered step | **35 — [M7-F #33](https://github.com/kyaulabs/ngen/issues/33)**; run one bounded NPC faction decision loop that commits a durable territory transition. |
+| Last verified step | **35 — [M7-F #33](https://github.com/kyaulabs/ngen/issues/33)**; [lawless faction outpost](../evidence/M7/faction-outpost.md). |
+| Next numbered step | **35a — [M7 handoff #133](https://github.com/kyaulabs/ngen/issues/133)**; adopt the durable economy and prove a trade survives restore in game-owned staging. The integrated M7 gate remains open. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -172,7 +172,7 @@ server process's authority to write state.
 | 32 | [x] | [M7-C #30](https://github.com/kyaulabs/ngen/issues/30) | Settle explicit fixed-price buy and sell fills atomically under contention. |
 | 33 | [x] | [M7-D #31](https://github.com/kyaulabs/ngen/issues/31) | Complete one offline manufacturing job from reserved ore with capped elapsed time. |
 | 34 | [x] | [M7-E #32](https://github.com/kyaulabs/ngen/issues/32) | Repeatedly activate and retire one factory and tender detail scene shared by overlapping visits. |
-| 35 | [ ] | [M7-F #33](https://github.com/kyaulabs/ngen/issues/33) | Run one bounded NPC faction decision loop that commits a durable territory transition. |
+| 35 | [x] | [M7-F #33](https://github.com/kyaulabs/ngen/issues/33) | Supply, establish and lose one lawless NPC outpost; change the career contract without changing title or jurisdiction. |
 | 35a | [ ] | [M7 handoff #133](https://github.com/kyaulabs/ngen/issues/133) | Adopt the durable economy and prove a trade survives restore in game-owned staging. |
 
 **After 35:** close M7's generated-command conservation, crash/retry, restore,
@@ -346,6 +346,8 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 33 — M7-D | [PR #240](https://github.com/kyaulabs/ngen/pull/240); [offline manufacturing evidence](../evidence/M7/offline-manufacturing.md) | The station reserved three ore and issued one part after 10 seconds of credited elapsed time. Backward readings added nothing; an 88-second gap credited four seconds only. Contention, rollback and restart preserved stock and the original receipt. No multi-site scheduler, factory staging restore, live adoption or integrated B6 claim. |
 
 | 34 — M7-E | [PR #243](https://github.com/kyaulabs/ngen/pull/243); [factory activation evidence](../evidence/M7/factory-activation.md) | Eight native activations shared one scene per pair of visits. Every collapse kept the same factory, tender, mission and job IDs. One job advanced in both representations and issued one part. No moving fleet, live Nullfield adoption or integrated B6 claim. |
+
+| 35 — M7-F | [PR #246](https://github.com/kyaulabs/ngen/pull/246); [faction outpost evidence](../evidence/M7/faction-outpost.md) | Lua proposals reserved three ore through one durable job. One resulting part supplied the outpost. Loss made an unclaimed patrol result stale; relief paid one commendation under concurrent replay. Titles, access and GameCredit stayed unchanged. No live adoption, integrated B6 or M7 closure. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658

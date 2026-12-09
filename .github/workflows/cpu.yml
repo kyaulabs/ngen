@@ -131,9 +131,11 @@ jobs:
         run: |
           PKG_CONFIG_PATH="$RUNNER_TEMP/ngen-lua/prefix/lib/pkgconfig" cmake --preset release -B build/quest-release \
             -DCMAKE_TOOLCHAIN_FILE="$PWD/build/release/conan_toolchain.cmake" -DNGEN_BUILD_QUEST_SCRIPT=ON
-          cmake --build build/quest-release --target quest_script_tests survey_quest_tests survey_save_tests quest_survey -j2
+          cmake --build build/quest-release --target quest_script_tests survey_quest_tests survey_save_tests quest_survey faction_rule_probe -j2
           ctest --test-dir build/quest-release -R '^(quest_script|survey_quest|survey_save|survey_cli)$' --output-on-failure --no-tests=error
           clang-tidy-18 '-header-filter=.*/(engine/script|game/quests)/.*' -p build/quest-release engine/script/lua_rule.cpp game/quests/survey.cpp game/quests/save.cpp apps/quest_survey/main.cpp apps/quest_survey/console.cpp tests/quest_script.cpp tests/survey_quest.cpp tests/survey_save.cpp
+          clang-tidy-18 '-header-filter=.*/game/factions/.*' -p build/quest-release game/factions/outpost.cpp tests/faction_rule_probe.cpp
+          clang-format-18 --dry-run --Werror game/factions/*pp tests/faction_rule_probe.cpp
       - name: Build and test headless local flight physics
         if: matrix.preset != 'tsan'
         env:
@@ -214,6 +216,10 @@ jobs:
               -R '^(durable_transfer|portable_recovery|durable_property|durable_market|offline_manufacturing)$'
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
             "$(command -v python3)" -B tests/factory_activation.py build/flight-release/factory_activation_probe \
+              build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
+              server/persistence/migrations
+          sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
+            "$(command -v python3)" -B tests/faction_outpost.py build/quest-release/faction_rule_probe \
               build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
               server/persistence/migrations
           clang-format-18 --dry-run --Werror server/persistence/*pp
