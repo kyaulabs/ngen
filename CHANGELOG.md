@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.40.0](https://github.com/kyaulabs/ngen/releases/tag/v0.40.0)
+
+#### 🚀 Features
+
+- **persistence:** Restore a committed station market cut ([c827c0c](https://github.com/kyaulabs/ngen/commit/c827c0c4b8d02fa7ab06d927bcb5474d9f3e9fd7))
+
+- **persistence:** Restore a committed station market cut (#249) ([c3365ff](https://github.com/kyaulabs/ngen/commit/c3365ff0f93192aa100c987c47ee115c11ccf327))
+
 ### [0.39.0](https://github.com/kyaulabs/ngen/releases/tag/v0.39.0)
 
 #### 🚀 Features
