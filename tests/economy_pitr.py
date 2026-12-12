@@ -11,7 +11,7 @@ from durable_transfer import Fixture, expect, run
 from durable_wrecks import Fleet
 
 
-def seed(db, migrations):
+def provision(db, migrations):
     fleet = Fleet(db, migrations)
     db.query('''
         -- A previously saved pose, not a live sample inferred from the WAL clock.
@@ -24,6 +24,11 @@ def seed(db, migrations):
                (42, 'station', 10, 'sector', false, 1, 3, 12);
         INSERT INTO ngen_faction_v1.outpost (sector, npc, recruit) VALUES (10, 1, 2);
     ''')
+    return fleet
+
+
+def seed(db, migrations):
+    fleet = provision(db, migrations)
     expect(property_command(db.prefix, 940, 3, 42, 'grant', 0, 2, 'resource')['grant_version'], 1)
     expect(json.loads(db.query("SELECT ngen_faction_v1.apply(941,0,'produce',1000)"))['job'], 941)
     expect(fleet.market.apply(942, 2, 'post', 'sell', 1, 4, 4)['status'], 'ok')
@@ -71,26 +76,23 @@ def snapshot(db):
     return json.loads(db.query(f"SELECT jsonb_build_object({', '.join(fields)})"))
 
 
-def wait_for(db, sql, expected):
-    deadline = time.monotonic() + 15
+def wait_for(db, sql, expected, timeout=15):
+    deadline = time.monotonic() + timeout
     while (value := db.query(sql)) != expected:
         if time.monotonic() >= deadline:
             raise AssertionError(f'{sql}: timed out waiting for {expected!r}, last saw {value!r}')
         time.sleep(0.05)
 
 
-def verify(source, staging, migrations):
-    fleet = seed(source, migrations)
+def backup(source, staging):
     expect(source.query('SHOW fsync'), 'on')
     expect(source.query('SHOW synchronous_commit'), 'on')
     run(source.pg_bin / 'pg_basebackup', '-h', source.socket, '-U', 'fixture', '-w', '-D', staging.data,
         '--wal-method=stream', '--checkpoint=fast', '--manifest-checksums=SHA256')
     run(source.pg_bin / 'pg_verifybackup', staging.data)
-    settle(fleet)
-    expected = snapshot(source)
-    target = source.query("SELECT pg_create_restore_point('ngen_b6')")
-    # This payment is durable on the source but deliberately beyond the recovery target.
-    expect(source.transfer(959, 1), 'ok 959 92 51')
+
+
+def replay(source, staging, target, timeout=15):
     segment = source.query('SELECT pg_walfile_name(pg_switch_wal())')
     wait_for(source, 'SELECT last_archived_wal FROM pg_stat_archiver', segment)
     source.stop()
@@ -106,11 +108,23 @@ recovery_target_action = 'pause'
 """)
     (staging.data / 'recovery.signal').touch(exist_ok=False)
     staging.start()
-    wait_for(staging, 'SELECT pg_get_wal_replay_pause_state()', 'paused')
+    wait_for(staging, 'SELECT pg_get_wal_replay_pause_state()', 'paused', timeout)
     expect(staging.query('SELECT pg_last_wal_replay_lsn()'), target)
-    expect(staging.balances(), '93\n50')
     expect(staging.query('SELECT pg_is_in_recovery()'), 't')
     expect(staging.query('SHOW transaction_read_only'), 'on')
+    return segment
+
+
+def verify(source, staging, migrations):
+    fleet = seed(source, migrations)
+    backup(source, staging)
+    settle(fleet)
+    expected = snapshot(source)
+    target = source.query("SELECT pg_create_restore_point('ngen_b6')")
+    # This payment is durable on the source but deliberately beyond the recovery target.
+    expect(source.transfer(959, 1), 'ok 959 92 51')
+    segment = replay(source, staging, target)
+    expect(staging.balances(), '93\n50')
     expect(staging.query('SELECT tick, vessel_id, x_mm, y_mm, z_mm FROM ngen_ledger_v1.recovery_pose'),
            '120|7001|-8100|0|22')
     expect(staging.query('SELECT count(*) FROM ngen_ledger_v1.journal WHERE operation_id=959'), '0')
@@ -131,14 +145,18 @@ recovery_target_action = 'pause'
     print(f'Replayed {segment} to ngen_b6 at {target}: {len(actual)} tables match, payment 959 excluded')
 
 
-if __name__ == '__main__':
-    probe, pg_bin, migrations = map(Path, sys.argv[1:])
-    with tempfile.TemporaryDirectory(prefix='ngen-pitr-', dir='/tmp') as scratch:
+def drill(probe, pg_bin, migrations, exercise, *, directory):
+    # The full corpus needs disk-backed data and WAL. Keep socket paths short
+    # even when the build directory would exceed Linux's 107-byte limit.
+    with (tempfile.TemporaryDirectory(prefix='ngen-pitr-', dir=directory) as scratch,
+          tempfile.TemporaryDirectory(prefix='ngen-sockets-', dir='/tmp') as sockets):
         work = Path(scratch)
         (work / 'source').mkdir(mode=0o700)
         (work / 'staging').mkdir(mode=0o700)
-        source = Fixture(work / 'source', probe, pg_bin, migrations / '001_ledger.sql')
-        staging = Fixture(work / 'staging', probe, pg_bin, migrations / '001_ledger.sql', initialize=False)
+        source = Fixture(work / 'source', probe, pg_bin, migrations / '001_ledger.sql',
+                         socket=Path(sockets) / 'source')
+        staging = Fixture(work / 'staging', probe, pg_bin, migrations / '001_ledger.sql',
+                          socket=Path(sockets) / 'staging', initialize=False)
         (work / 'archive').mkdir(mode=0o700)
         with (source.data / 'postgresql.conf').open('a', encoding='utf-8') as config:
             config.write("""
@@ -147,7 +165,11 @@ archive_command = 'test ! -f ../../archive/%f && cp %p ../../archive/%f'
 """)
         source.start()
         try:
-            verify(source, staging, migrations)
+            exercise(source, staging, migrations)
         finally:
             staging.stop()
             source.stop()
+
+
+if __name__ == '__main__':
+    drill(*map(Path, sys.argv[1:]), verify, directory='/tmp')

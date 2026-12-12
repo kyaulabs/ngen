@@ -175,14 +175,14 @@ server process's authority to write state.
 | 35 | [x] | [M7-F #33](https://github.com/kyaulabs/ngen/issues/33) | Supply, establish and lose one lawless NPC outpost; change the career contract without changing title or jurisdiction. |
 | 35a | [x] | [M7 handoff #133](https://github.com/kyaulabs/ngen/issues/133) | Nullfield's [paired restore][m7-handoff] preserved an acknowledged fill, inventory, holds and balances through a staging restart. The signed promotion auto-closed #133. |
 
-**Before 36:** Step 35a is complete. The [durable wreck fixture and B6 audit](../evidence/M7/durable-wrecks.md)
-cover a short mixed race. A [physical recovery drill](../evidence/M7/economy-pitr.md)
-restored all six schemas at one named point; it did not expand the portable
-market format. B6/M7 still requires seeded million-command conservation,
-crash/retry and reconstruction at workload scale, industry-clock and
-title/resource evidence, outage and latency checks, and independent review.
-No simulation-thread DB waits or presumed host-loss protection. The offline
-game and NGEN SDK still do not require PostgreSQL.
+**Before 36:** Step 35a is complete. The [B6 corpus](../evidence/M7/economy-corpus.md)
+reconstructed 1,088,615 first commits on local storage, including [vessel loss
+and salvage](../evidence/M7/durable-wrecks.md). The [physical staging drill](../evidence/M7/economy-pitr.md)
+and crash tests do not expand the portable market format or prove host-loss
+protection. Next, verify bounded queues and memory during database outages
+without blocking simulation. Measure p95 ≤100 ms at 100 mixed commands/s on
+the separate reserved host and obtain independent transaction/recovery review.
+The offline game and NGEN SDK still do not require PostgreSQL.
 
 ## 36–40: Protected-space law, NPC police and lawless sovereignty
 
