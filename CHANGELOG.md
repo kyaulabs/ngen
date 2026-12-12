@@ -1,4 +1,30 @@
 ## 📜 Changelog
+### [0.42.0](https://github.com/kyaulabs/ngen/releases/tag/v0.42.0)
+
+#### 📝 Documentation
+
+- **persistence:** Record the b6 conservation and recovery run ([fd8894c](https://github.com/kyaulabs/ngen/commit/fd8894c5ebbc990f16ab7f7c6c922e75c34cb9ee))
+
+
+#### 🚀 Features
+
+- **persistence:** Isolate economy commands on a bounded worker ([03134d1](https://github.com/kyaulabs/ngen/commit/03134d1920250d32402de14dbdb08d8073af2ea5))
+
+- **persistence:** Isolate economy commands on a bounded worker (#258) ([aa6e1ef](https://github.com/kyaulabs/ngen/commit/aa6e1ef543fff01f50832a9939fdad719e0ab392))
+
+
+#### 🧪 Tests
+
+- **persistence:** Restore a mixed economy at a named wal position ([014d170](https://github.com/kyaulabs/ngen/commit/014d17017b0871a096066adf0675c2bb2ef8d903))
+
+- **persistence:** Restore a mixed economy at a named wal position (#256) ([9abac96](https://github.com/kyaulabs/ngen/commit/9abac967918567844e5115fa126d6320a7f14d3c))
+
+- **persistence:** Generate and reconstruct mixed economy sequences ([f0361a9](https://github.com/kyaulabs/ngen/commit/f0361a98b84d370b4f5ea56104fd4cd628e167ec))
+
+- **persistence:** Interrupt economy commands around commit ([ed2ba3f](https://github.com/kyaulabs/ngen/commit/ed2ba3fb15e5c04c86cedadf61e488da46108eba))
+
+- **persistence:** Verify the seeded b6 economy and crash matrix (#257) ([9ad8767](https://github.com/kyaulabs/ngen/commit/9ad8767d1eb4c2de0b443b15e0b9c05b3f4aab55))
+
 ### [0.41.0](https://github.com/kyaulabs/ngen/releases/tag/v0.41.0)
 
 #### 📝 Documentation
