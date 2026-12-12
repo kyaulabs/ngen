@@ -1,4 +1,19 @@
 ## 📜 Changelog
+### [0.41.0](https://github.com/kyaulabs/ngen/releases/tag/v0.41.0)
+
+#### 📝 Documentation
+
+- **roadmap:** Record nullfield market restore acceptance ([824f2c4](https://github.com/kyaulabs/ngen/commit/824f2c4698cc230c5b5cba95db66bfa0781aafdd))
+
+- **roadmap:** Record nullfield market restore acceptance (#252) ([3f956c7](https://github.com/kyaulabs/ngen/commit/3f956c73704c903071aba7fd77b207582cfb7bc2))
+
+
+#### 🚀 Features
+
+- **persistence:** Commit vessel loss and salvage against market stock ([76ed34d](https://github.com/kyaulabs/ngen/commit/76ed34d6c215f10eae4e7215eb53682c97ec5cba))
+
+- **persistence:** Commit vessel loss and salvage against market stock (#253) ([977912d](https://github.com/kyaulabs/ngen/commit/977912dfc977609be8a229bca445c9a731cd9308))
+
 ### [0.40.0](https://github.com/kyaulabs/ngen/releases/tag/v0.40.0)
 
 #### 🚀 Features
