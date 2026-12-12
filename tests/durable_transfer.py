@@ -27,7 +27,7 @@ def expect(actual, expected):
 
 
 class Fixture:
-    def __init__(self, directory, probe, pg_bin, migration):
+    def __init__(self, directory, probe, pg_bin, migration, *, initialize=True):
         self.probe_program = probe
         self.pg_bin = pg_bin
         self.migration = migration
@@ -40,8 +40,9 @@ class Fixture:
                        '-U', 'fixture', '-d', 'postgres')
         self.conn = (f"host='{self.socket}' dbname=postgres user=ledger_worker "
                      'application_name=ngen_ledger_probe')
-        run(self.pg_bin / 'initdb', '-D', self.data, '--no-locale', '--encoding=UTF8',
-            '--auth-local=trust', '--auth-host=reject', '-U', 'fixture')
+        if initialize:
+            run(self.pg_bin / 'initdb', '-D', self.data, '--no-locale', '--encoding=UTF8',
+                '--auth-local=trust', '--auth-host=reject', '-U', 'fixture')
 
     def start(self):
         run(self.pg_bin / 'pg_ctl', '-D', self.data, '-l', self.log, '-w', 'start',

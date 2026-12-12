@@ -176,12 +176,13 @@ server process's authority to write state.
 | 35a | [x] | [M7 handoff #133](https://github.com/kyaulabs/ngen/issues/133) | Nullfield's [paired restore][m7-handoff] preserved an acknowledged fill, inventory, holds and balances through a staging restart. The signed promotion auto-closed #133. |
 
 **Before 36:** Step 35a is complete. The [durable wreck fixture and B6 audit](../evidence/M7/durable-wrecks.md)
-cover a short mixed race, not the integrated gate. The market-only restore
-cannot carry enrolled ships or manufacturing history. B6/M7 still requires a
-combined restore and replay, seeded million-command conservation, crash/retry,
-industry-clock and title/resource evidence, outage and latency checks, and
-independent review. No simulation-thread DB waits or presumed host-loss
-protection. The offline game and NGEN SDK still do not require PostgreSQL.
+cover a short mixed race. A [physical recovery drill](../evidence/M7/economy-pitr.md)
+restored all six schemas at one named point; it did not expand the portable
+market format. B6/M7 still requires seeded million-command conservation,
+crash/retry and reconstruction at workload scale, industry-clock and
+title/resource evidence, outage and latency checks, and independent review.
+No simulation-thread DB waits or presumed host-loss protection. The offline
+game and NGEN SDK still do not require PostgreSQL.
 
 ## 36–40: Protected-space law, NPC police and lawless sovereignty
 
