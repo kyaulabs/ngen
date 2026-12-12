@@ -83,10 +83,11 @@ class Fixture:
         # Defer this fault to COMMIT, after all the writes are staged. A second
         # connection sees the backend enter the trigger and kills that backend
         # after killing the worker, so it cannot resume and commit after EOF.
+        event = 'UPDATE' if action[0] == 'ack' else 'INSERT'
         self.query(f'''
             CREATE FUNCTION ngen_ledger_v1.pause() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN PERFORM pg_sleep(10); RETURN NEW; END $$;
-            CREATE CONSTRAINT TRIGGER fault AFTER INSERT
+            CREATE CONSTRAINT TRIGGER fault AFTER {event}
             ON ngen_ledger_v1.{table} DEFERRABLE INITIALLY DEFERRED
             FOR EACH ROW EXECUTE FUNCTION ngen_ledger_v1.pause();
         ''')
@@ -100,8 +101,9 @@ class Fixture:
 
             pid = self.kill_worker(action, blocked)
             expect(self.query(f'SELECT pg_terminate_backend({int(pid)}, 2000)'), 't')
-            expect(self.query(f'SELECT count(*) FROM ngen_ledger_v1.{table} WHERE operation_id={operation}'),
-                   '0')
+            committed = ' AND delivered' if action[0] == 'ack' else ''
+            expect(self.query(f'SELECT count(*) FROM ngen_ledger_v1.{table} '
+                              f'WHERE operation_id={operation}{committed}'), '0')
         finally:
             self.query(f'DROP TRIGGER fault ON ngen_ledger_v1.{table}; DROP FUNCTION ngen_ledger_v1.pause()')
 
@@ -182,6 +184,8 @@ def crashes(db):
                                              'WHERE operation_id=50'), hold=True)
     expect(db.query('SELECT delivered FROM ngen_ledger_v1.outbox WHERE operation_id=50'), 'f')
     expect(db.probe(*delivery), 'ok')
+    db.stopped_before_commit('outbox', ('ack', 50), 50)
+    expect(db.query('SELECT delivered FROM ngen_ledger_v1.outbox WHERE operation_id=50'), 'f')
     db.kill_worker(('ack', 50), lambda: db.query('SELECT operation_id FROM ngen_ledger_v1.outbox '
                                                'WHERE operation_id=50 AND delivered'), hold=True)
     db.stop()  # Immediate PostgreSQL shutdown; reboot must replay its WAL.
