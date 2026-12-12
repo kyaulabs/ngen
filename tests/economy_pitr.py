@@ -11,7 +11,7 @@ from durable_transfer import Fixture, expect, run
 from durable_wrecks import Fleet
 
 
-def seed(db, migrations):
+def provision(db, migrations):
     fleet = Fleet(db, migrations)
     db.query('''
         -- A previously saved pose, not a live sample inferred from the WAL clock.
@@ -24,6 +24,11 @@ def seed(db, migrations):
                (42, 'station', 10, 'sector', false, 1, 3, 12);
         INSERT INTO ngen_faction_v1.outpost (sector, npc, recruit) VALUES (10, 1, 2);
     ''')
+    return fleet
+
+
+def seed(db, migrations):
+    fleet = provision(db, migrations)
     expect(property_command(db.prefix, 940, 3, 42, 'grant', 0, 2, 'resource')['grant_version'], 1)
     expect(json.loads(db.query("SELECT ngen_faction_v1.apply(941,0,'produce',1000)"))['job'], 941)
     expect(fleet.market.apply(942, 2, 'post', 'sell', 1, 4, 4)['status'], 'ok')
@@ -141,12 +146,17 @@ def verify(source, staging, migrations):
 
 
 def drill(probe, pg_bin, migrations, exercise, *, directory):
-    with tempfile.TemporaryDirectory(prefix='ngen-pitr-', dir=directory) as scratch:
+    # The full corpus needs disk-backed data and WAL. Keep socket paths short
+    # even when the build directory would exceed Linux's 107-byte limit.
+    with (tempfile.TemporaryDirectory(prefix='ngen-pitr-', dir=directory) as scratch,
+          tempfile.TemporaryDirectory(prefix='ngen-sockets-', dir='/tmp') as sockets):
         work = Path(scratch)
         (work / 'source').mkdir(mode=0o700)
         (work / 'staging').mkdir(mode=0o700)
-        source = Fixture(work / 'source', probe, pg_bin, migrations / '001_ledger.sql')
-        staging = Fixture(work / 'staging', probe, pg_bin, migrations / '001_ledger.sql', initialize=False)
+        source = Fixture(work / 'source', probe, pg_bin, migrations / '001_ledger.sql',
+                         socket=Path(sockets) / 'source')
+        staging = Fixture(work / 'staging', probe, pg_bin, migrations / '001_ledger.sql',
+                          socket=Path(sockets) / 'staging', initialize=False)
         (work / 'archive').mkdir(mode=0o700)
         with (source.data / 'postgresql.conf').open('a', encoding='utf-8') as config:
             config.write("""

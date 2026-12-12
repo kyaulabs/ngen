@@ -27,12 +27,12 @@ def expect(actual, expected):
 
 
 class Fixture:
-    def __init__(self, directory, probe, pg_bin, migration, *, initialize=True):
+    def __init__(self, directory, probe, pg_bin, migration, *, initialize=True, socket=None):
         self.probe_program = probe
         self.pg_bin = pg_bin
         self.migration = migration
         self.data = directory / 'data'
-        self.socket = directory / 'sock'
+        self.socket = directory / 'sock' if socket is None else socket
         self.socket.mkdir(mode=0o700)
         self.log = directory / 'postgres.log'
         self.running = False
@@ -207,7 +207,7 @@ def crashes(db):
         SELECT initial.balance + coalesce(sum(postings.amount), 0)
         FROM initial LEFT JOIN postings USING(id) GROUP BY initial.id, initial.balance ORDER BY initial.id
     '''), db.balances())
-    print('Killed workers before/after transfer and delivery commit, and after ack; WAL recovery passed')
+    print('Killed workers before/after transfer, delivery and acknowledgment commits; WAL recovery passed')
 
 
 if __name__ == '__main__':
