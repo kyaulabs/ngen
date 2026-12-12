@@ -17,7 +17,7 @@ from portable_recovery import refuses
 SCHEMA = 'ngen_market_v1'
 
 
-def command(operation, actor, action, side=None, listing=None, quantity=None, price=None):
+def command(operation, actor, action, side=None, listing=None, quantity=None, price=None, *, generation=None):
     def field(value):
         if value is None:
             return 'NULL'
@@ -28,6 +28,8 @@ def command(operation, actor, action, side=None, listing=None, quantity=None, pr
         return f"'{value}'"
 
     values = ', '.join(map(field, (operation, actor, action, side, listing, quantity, price)))
+    if generation is not None:
+        return f'SELECT ngen_lifecycle_v1.trade({values}, {int(generation)})'
     return f'SELECT {SCHEMA}.apply({values})'
 
 
