@@ -213,7 +213,7 @@ jobs:
           cmake --build --preset persistence-release --target durable_transfer_probe
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
             "$(command -v ctest)" --preset persistence-release \
-              -R '^(durable_transfer|portable_recovery|durable_property|durable_market|offline_manufacturing|market_recovery)$'
+              -R '^(durable_transfer|portable_recovery|durable_property|durable_market|offline_manufacturing|market_recovery|durable_wrecks)$'
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
             "$(command -v python3)" -B tests/factory_activation.py build/flight-release/factory_activation_probe \
               build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \

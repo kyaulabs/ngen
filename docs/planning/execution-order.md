@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **35 — [M7-F #33](https://github.com/kyaulabs/ngen/issues/33)**; [lawless faction outpost](../evidence/M7/faction-outpost.md). |
-| Next numbered step | **35a — [M7 handoff #133](https://github.com/kyaulabs/ngen/issues/133)**; adopt the verified [portable market recovery](../evidence/M7/portable-market-recovery.md) in game-owned staging. The game restore and integrated M7 gate remain open. |
+| Last verified step | **35a — [M7 handoff #133](https://github.com/kyaulabs/ngen/issues/133)**; [Nullfield's paired market restore][m7-handoff] reached `main` and closed #133 as Completed. |
+| Next numbered step | **36 — [M8-A #34](https://github.com/kyaulabs/ngen/issues/34)**; blocked on the separate integrated B6/M7 acceptance gate. Step 35a does not establish M8 readiness. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -173,12 +173,15 @@ server process's authority to write state.
 | 33 | [x] | [M7-D #31](https://github.com/kyaulabs/ngen/issues/31) | Complete one offline manufacturing job from reserved ore with capped elapsed time. |
 | 34 | [x] | [M7-E #32](https://github.com/kyaulabs/ngen/issues/32) | Repeatedly activate and retire one factory and tender detail scene shared by overlapping visits. |
 | 35 | [x] | [M7-F #33](https://github.com/kyaulabs/ngen/issues/33) | Supply, establish and lose one lawless NPC outpost; change the career contract without changing title or jurisdiction. |
-| 35a | [ ] | [M7 handoff #133](https://github.com/kyaulabs/ngen/issues/133) | Use the released paired market format to prove a game-owned staging restore preserves an acknowledged fill, inventory and balances. |
+| 35a | [x] | [M7 handoff #133](https://github.com/kyaulabs/ngen/issues/133) | Nullfield's [paired restore][m7-handoff] preserved an acknowledged fill, inventory, holds and balances through a staging restart. The signed promotion auto-closed #133. |
 
-**After 35:** close M7's generated-command conservation, crash/retry, restore,
-industry-clock and title/resource gates. State actual durability guarantees; no
-simulation-thread DB waits or presumed host-loss protection. Finish **35a before
-36**; the offline game and NGEN SDK still do not require PostgreSQL.
+**Before 36:** Step 35a is complete. The [durable wreck fixture and B6 audit](../evidence/M7/durable-wrecks.md)
+cover a short mixed race, not the integrated gate. The market-only restore
+cannot carry enrolled ships or manufacturing history. B6/M7 still requires a
+combined restore and replay, seeded million-command conservation, crash/retry,
+industry-clock and title/resource evidence, outage and latency checks, and
+independent review. No simulation-thread DB waits or presumed host-loss
+protection. The offline game and NGEN SDK still do not require PostgreSQL.
 
 ## 36–40: Protected-space law, NPC police and lawless sovereignty
 
@@ -349,8 +352,15 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 
 | 35 — M7-F | [PR #246](https://github.com/kyaulabs/ngen/pull/246); [faction outpost evidence](../evidence/M7/faction-outpost.md) | Lua proposals reserved three ore through one durable job. One resulting part supplied the outpost. Loss made an unclaimed patrol result stale; relief paid one commendation under concurrent replay. Titles, access and GameCredit stayed unchanged. No live adoption, integrated B6 or M7 closure. |
 
-| 35a — producer prerequisite | [PR #249](https://github.com/kyaulabs/ngen/pull/249); [portable market recovery](../evidence/M7/portable-market-recovery.md) | The paired format restored inventory, listings, holds, ledger outcomes and exact receipts from one cut into empty staging. The game-owned drill and independent recovery review are still pending. |
+| 35a — producer prerequisite | [PR #249](https://github.com/kyaulabs/ngen/pull/249); [portable market recovery](../evidence/M7/portable-market-recovery.md) | NGEN's paired format restored inventory, listings, holds, ledger outcomes and exact receipts from one cut into empty staging. |
+
+| 35a — Nullfield market restore | [Final #133 evidence][m7-handoff]; [runbook][m7-game-evidence]; [independent recovery review][m7-recovery-review] (no blockers); signed [promotion #11](https://github.com/kyaulabs/nullfield/pull/11). | Tested revision `7939251a6dbce85f495df6a2d57ac6a00ebb4941` and signed `main` promotion `ed8dd4948153d2bbd7f06d3e06b6e89a3e2dcdae` share tree `77fe3ab90c091a56fd818cc75aefff1260807365`. Nullfield verified the NGEN v0.40.0 source checksums and signed promotion `8bdc034c01c8a771ca2dabeadee509972fc7de52`; two private PostgreSQL 18.7 clusters used migrations through `007_market_recovery.sql`. The game worker acknowledged scripted docked fill `711` only after commit. After paired restore and abrupt staging restart, the exact retry returned two units for eight GameCredit subunits. Tick 120, vessel 7001's pose, balances 92/43, inventory and holds survived, with one payment and one durable inbox effect. The source remained intact and neither database was promoted. Flight/Multiplayer remains NGEN **0.32.1 EXACT**; offline passed 3/3 and headless passed 3/3 on rerun without PostgreSQL. GitHub closed #133 as Completed (Roadmap Done). This did not test a lost commit response, host loss, PITR or external notification delivery. Integrated B6/M7 and M8 readiness remain open. |
+
+| B6 prerequisite | [PR #253](https://github.com/kyaulabs/ngen/pull/253); [durable wrecks](../evidence/M7/durable-wrecks.md) | A pending loss locked vessel stock across restart. A short mixed race conserved ore and credits through salvage, manufacturing and reordered notices. [Integration CI](https://github.com/kyaulabs/ngen/actions/runs/48948358071) passed. Combined restore and integrated B6/M7 remain open. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
 [m6-game-evidence]: https://github.com/kyaulabs/nullfield/blob/d9f9a5b4b1e3b6997738658bb9363297f7812b9d/docs/m6-v0.32.1-verification.md
+[m7-handoff]: https://github.com/kyaulabs/ngen/issues/133#issuecomment-7601359518
+[m7-game-evidence]: https://github.com/kyaulabs/nullfield/blob/ed8dd4948153d2bbd7f06d3e06b6e89a3e2dcdae/docs/m7-market-recovery.md
+[m7-recovery-review]: https://github.com/kyaulabs/nullfield/pull/10#pullrequestreview-6288740858
