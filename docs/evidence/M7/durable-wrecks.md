@@ -34,7 +34,9 @@ The first test failed with `durable vessel loss is missing`. After adding the pe
 
 Linux x86-64, PostgreSQL 18.7, pinned Clang 23.1.4 Release: 16/16 CTests and five additional wreck runs passed. Seven PostgreSQL tests passed with a non-PIE Clang 23.1.5 ASan/UBSan/LSan C++ worker probe. The server, SQL and locked libraries were not instrumented. These are private, same-storage restarts, not host loss or a clean restore.
 
-## Remaining B6 work
+## B6 audit at the wreck checkpoint
+
+The later [seeded corpus and crash drills](economy-corpus.md) cover the workload-scale checks below. See the [execution order](../../planning/execution-order.md#current-position) for remaining gates.
 
 | Path | Evidence and gap |
 |---|---|
