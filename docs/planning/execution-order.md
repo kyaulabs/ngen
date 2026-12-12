@@ -181,7 +181,8 @@ and salvage](../evidence/M7/durable-wrecks.md). The [physical staging drill](../
 and crash tests do not expand the portable market format or prove host-loss
 protection. The [bounded worker](../evidence/M7/economy-worker.md) kept
 simulation moving through a stalled commit and database shutdown. Next,
-measure p95 ≤100 ms at 100 mixed commands/s on the separate reserved host
+run the [owner-operated latency benchmark](../evidence/M7/economy-latency.md)
+on the separate reserved host (p95 ≤100 ms at 100 mixed commands/s)
 and obtain independent transaction/recovery review.
 The offline game and NGEN SDK still do not require PostgreSQL.
 
