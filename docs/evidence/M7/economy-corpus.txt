@@ -1,0 +1,28 @@
+Tree db192498be4016057fe82e3fcea56bdb6dfac560
+2026-12-12 15:16:07 to 16:02:44 UTC, exit 0
+
+committed=1088615 transfers=56000 orders=212912 moves=112000 lifecycle=427703 industry=280000 cancel_first=11088 lock_first=20297
+contests=168000 refused=87385 exact_retries=3500 additional_property=1752 remaining=8737 net=-1512 goods=-440
+paused=0/47D8C398 archived_through=000000010000000000000047 receipts=dbfd5647d595a738d469924cb1078341130da9e5f25095015af1a70318b93a3d,34f4a42b385ae538d54cd5c723826d60088d3c53c53e7a8f740c6fbc963b51bb,669e0cb28590c0cf2bfbcb06f8ee7ca21289cd7859545faec0ed69f335098304,bf31e1454aab385b29f451461f1af3545590436a11849ecbab839d588180da7d,e9852a5a75e322bc26e0d7636d41d285f7e4cc4e47c0ecb1bd4f8c66f1755747,3de60bc442edfeceb1a38573edc100b733fe71134af9c477277d7d18906094df
+
+Read-only staging cross-check
+pause|t|0/47D8C398|paused
+title|10|1|1|0
+title|42|2|439|8737
+grant|42|3|876|f
+actor|1|999557|0
+actor|2|832440|0
+actor|3|5|2
+balance|10|10001512
+balance|20|9998488
+balance|50|40
+ship|1|1|live
+ship|3|112001|live
+outpost|2|10
+reward|2|1
+delivered|1000000|t|t
+delivered|7000000|t|t
+listings|buy|cancelled|28081|0
+listings|sell|cancelled|27919|0
+production|1|1|0|1
+production|2|56000|0|56000

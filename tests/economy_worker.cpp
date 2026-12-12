@@ -1,0 +1,201 @@
+#include "persistence/economy_worker.hpp"
+#include "simulation/simulation.hpp"
+#include <catch2/catch_test_macros.hpp>
+#include <chrono>
+#include <iostream>
+#include <string>
+#include <thread>
+
+namespace {
+using namespace ngen::persistence;
+std::string read_line() {
+    std::string line;
+    std::getline(std::cin, line);
+    return line;
+}
+std::unique_ptr<EconomyWorker> open_worker() {
+    auto opened = EconomyWorker::open(read_line());
+    REQUIRE(std::holds_alternative<std::unique_ptr<EconomyWorker>>(opened));
+    return std::get<std::unique_ptr<EconomyWorker>>(std::move(opened));
+}
+Completion next_reply(EconomyWorker &worker) {
+    using namespace std::chrono_literals;
+    auto deadline = std::chrono::steady_clock::now() + 5s;
+    while (std::chrono::steady_clock::now() < deadline) {
+        if (auto result = worker.poll())
+            return *result;
+        std::this_thread::yield();
+    }
+    FAIL("no worker completion");
+}
+} // namespace
+
+TEST_CASE("bounded worker returns committed transfers and historical retries in order",
+          "[payments]") {
+    auto worker = open_worker();
+    REQUIRE_FALSE(worker->poll());
+    constexpr Id limit = EconomyWorker::capacity;
+    for (int repeat = 0; repeat < 3; ++repeat) {
+        for (Id op = 1; op <= limit; ++op) {
+            const bool forward = op % 2 != 0;
+            Transfer move{op, forward ? 10 : 20, forward ? 20 : 10, 1};
+            REQUIRE_FALSE(worker->submit(forward ? 1 : 2, move));
+        }
+        REQUIRE(worker->submit(1, Transfer{500, 10, 20, 1}) == Failure::busy);
+        for (Id op = 1; op <= limit; ++op) {
+            const auto reply = next_reply(*worker);
+            REQUIRE(reply.operation == op);
+            REQUIRE(reply.actor == (op % 2 ? 1 : 2));
+            const auto expected = op % 2 ? Receipt{op, 99, 36} : Receipt{op, 35, 100};
+            REQUIRE(std::get<Receipt>(reply.result) == expected);
+        }
+    }
+    REQUIRE_FALSE(worker->submit(1, Transfer{1, 10, 20, 2}));
+    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::conflict);
+    REQUIRE_FALSE(worker->submit(2, Transfer{1, 10, 20, 1}));
+    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::denied);
+}
+
+namespace {
+void step_under_load(EconomyWorker &worker, Failure expected) {
+    ngen::Simulation sim;
+    auto entity = std::get<ngen::Entity>(sim.create());
+    for (std::uint64_t tick = 1; tick <= 600; ++tick) {
+        for (int i = 0; i < 1000; ++i) {
+            if (worker.submit(1, Transfer{5000 + i, 10, 20, 1}) != expected || worker.poll())
+                FAIL("admitted work or published a receipt while suspended");
+        }
+        auto submitted = sim.submit({ngen::Tick{tick}, tick, entity, {1}});
+        REQUIRE(std::holds_alternative<std::monostate>(submitted));
+        REQUIRE(std::get<ngen::Snapshot>(sim.step()).tick().value == tick);
+    }
+    REQUIRE(sim.snapshot().poses()[0].position.value == 600);
+}
+} // namespace
+
+TEST_CASE("simulation advances while a pending commit loses the database", "[outage]") {
+    auto worker = open_worker();
+    constexpr Id limit = EconomyWorker::capacity;
+    REQUIRE_FALSE(worker->submit(1, Transfer{1000, 10, 20, 1}));
+    REQUIRE_FALSE(worker->submit(2, StationOrder{1001, MarketAction::post, Book::sell, 1, 4, 4}));
+    REQUIRE_FALSE(worker->submit(3, VesselCommand{1002, VesselAction::lock, 1}));
+    REQUIRE_FALSE(worker->submit(2, FactorySample{1003, {}, 1000}));
+    for (Id op = 1004; op < 1000 + limit; ++op)
+        REQUIRE_FALSE(worker->submit(1, Transfer{op, 10, 20, 1}));
+    REQUIRE(read_line() == "blocked");
+    step_under_load(*worker, Failure::busy);
+    std::cerr << "ticks=600 rejected=600000\n";
+    REQUIRE(read_line() == "stopped");
+    for (Id op = 1000; op < 1000 + limit; ++op) {
+        const auto reply = next_reply(*worker);
+        REQUIRE(reply.operation == op);
+        auto failure = std::get<Failure>(reply.result);
+        REQUIRE(failure == (op == 1000 ? Failure::uncertain : Failure::unavailable));
+    }
+    REQUIRE(worker->submit(1, Transfer{1000, 10, 20, 1}) == Failure::unavailable);
+    step_under_load(*worker, Failure::unavailable);
+    std::cout << "offline_ticks=600 rejected=600000 worker_bytes=" << sizeof(EconomyWorker) << '\n';
+}
+
+TEST_CASE("generation-bound fills share the worker with transfers", "[market]") {
+    auto worker = open_worker();
+    const StationOrder post{2000, MarketAction::post, Book::sell, 1, 4, 4};
+    const StationOrder fill{2001, MarketAction::fill, Book::sell, 1, 2, {}, 1};
+    const StationOrder cancel{2002, MarketAction::cancel, Book::sell, 1};
+    REQUIRE_FALSE(worker->submit(2, post));
+    auto stale = fill;
+    stale.generation = 2;
+    REQUIRE_FALSE(worker->submit(1, stale));
+    REQUIRE_FALSE(worker->submit(1, fill));
+    REQUIRE_FALSE(worker->submit(2, cancel));
+    REQUIRE_FALSE(worker->submit(1, fill));
+    REQUIRE_FALSE(worker->submit(1, Transfer{2001, 10, 20, 7}));
+    REQUIRE(std::get<StationReceipt>(next_reply(*worker).result).remaining == 4);
+    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::stale);
+    const auto paid = std::get<StationReceipt>(next_reply(*worker).result);
+    REQUIRE(paid.total == 8);
+    REQUIRE(paid.units == 2);
+    REQUIRE(paid.remaining == 2);
+    REQUIRE(std::get<StationReceipt>(next_reply(*worker).result).units == 2);
+    REQUIRE(std::get<StationReceipt>(next_reply(*worker).result) == paid);
+    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::conflict);
+}
+
+TEST_CASE("a loss fences cargo until an empty starter recovers a wreck once", "[vessel]") {
+    auto worker = open_worker();
+    const StationOrder deposit{3001, MarketAction::deposit, Book::none, {}, 2, {}, 1};
+    const VesselCommand take{3005, VesselAction::salvage, 2, 1};
+    REQUIRE_FALSE(worker->submit(3, VesselCommand{3000, VesselAction::lock, 1}));
+    REQUIRE_FALSE(worker->submit(3, deposit));
+    REQUIRE_FALSE(worker->submit(3, VesselCommand{3002, VesselAction::destroy, 1}));
+    REQUIRE_FALSE(worker->submit(3, VesselCommand{3003, VesselAction::recover, 1}));
+    REQUIRE_FALSE(worker->submit(3, take));
+    REQUIRE_FALSE(worker->submit(3, take));
+    REQUIRE_FALSE(worker->submit(3, VesselCommand{3006, VesselAction::salvage, 2, 1}));
+    auto current = deposit;
+    current.generation = 2;
+    REQUIRE_FALSE(worker->submit(3, current));
+    REQUIRE(std::get<VesselReceipt>(next_reply(*worker).result).state == VesselState::pending);
+    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::stale);
+    const VesselReceipt loss{1, 2, VesselState::destroyed};
+    const VesselReceipt starter{2, 0, VesselState::live};
+    const VesselReceipt claimed{2, 2, VesselState::live};
+    for (auto expected : {loss, starter, claimed, claimed})
+        REQUIRE(std::get<VesselReceipt>(next_reply(*worker).result) == expected);
+    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::empty);
+    const auto moved = std::get<StationReceipt>(next_reply(*worker).result);
+    REQUIRE_FALSE(moved.remaining);
+    REQUIRE(moved.units == 2);
+}
+
+TEST_CASE("capped production reserves shared stock and issues one part", "[industry]") {
+    auto worker = open_worker();
+    REQUIRE_FALSE(worker->submit(3, FactorySample{4000, {}, 1000}));
+    REQUIRE_FALSE(worker->submit(3, FactorySample{4001, {}, 1001}));
+    const StationOrder withdraw{4002, MarketAction::withdraw, Book::none, {}, 5, {}, 2};
+    REQUIRE_FALSE(worker->submit(3, withdraw));
+    REQUIRE_FALSE(worker->submit(3, FactorySample{4003, 4000, 50000}));
+    REQUIRE_FALSE(worker->submit(3, FactorySample{4004, 4000, 2000}));
+    REQUIRE_FALSE(worker->submit(3, FactorySample{4005, 4000, 54000}));
+    REQUIRE_FALSE(worker->submit(3, FactorySample{4006, 4000, 56000}));
+    REQUIRE_FALSE(worker->submit(3, FactorySample{4006, 4000, 56000}));
+    REQUIRE_FALSE(worker->submit(3, FactorySample{4007, 4000, 56000}));
+    REQUIRE(std::get<FactoryReceipt>(next_reply(*worker).result).reserved == 3);
+    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::active);
+    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::insufficient);
+    const FactoryReceipt gap{4000, 4000, 50000, 3, 0, ClockEvent::capped};
+    const FactoryReceipt backward{4000, 4000, 50000, 3, 0, ClockEvent::backward};
+    const FactoryReceipt partial{4000, 8000, 54000, 3, 0};
+    const FactoryReceipt done{4000, 10000, 56000, 0, 1};
+    for (auto expected : {gap, backward, partial, done, done})
+        REQUIRE(std::get<FactoryReceipt>(next_reply(*worker).result) == expected);
+    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::finished);
+}
+
+TEST_CASE("only the owner admits work and shutdown drains accepted commands", "[drain]") {
+    auto worker = open_worker();
+    const Transfer transfer{5000, 10, 20, 1};
+    std::optional<Failure> refused;
+    std::jthread wrong_thread([&] { refused = worker->submit(1, transfer); });
+    wrong_thread.join();
+    REQUIRE(refused == Failure::invalid);
+    REQUIRE(worker->submit(0, transfer) == Failure::invalid);
+    REQUIRE(worker->submit(1, Transfer{}) == Failure::invalid);
+    REQUIRE_FALSE(worker->submit(1, transfer));
+    REQUIRE_FALSE(worker->submit(2, Transfer{5001, 20, 10, 1}));
+    // Both results intentionally left unread. The fixture checks the journal.
+}
+
+TEST_CASE("the owner reopens and resolves the original operation after restart", "[reopen]") {
+    const auto owner = std::this_thread::get_id();
+    const auto connection = read_line();
+    Outcome<std::unique_ptr<EconomyWorker>> result;
+    std::jthread setup([&] { result = EconomyWorker::open(connection, owner); });
+    setup.join();
+    auto worker = std::get<std::unique_ptr<EconomyWorker>>(std::move(result));
+    for (int i = 0; i < 2; ++i) {
+        REQUIRE_FALSE(worker->submit(1, Transfer{1000, 10, 20, 1}));
+        const Receipt expected{1000, 99, 36};
+        REQUIRE(std::get<Receipt>(next_reply(*worker).result) == expected);
+    }
+}

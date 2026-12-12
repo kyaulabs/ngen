@@ -34,11 +34,13 @@ The first test failed with `durable vessel loss is missing`. After adding the pe
 
 Linux x86-64, PostgreSQL 18.7, pinned Clang 23.1.4 Release: 16/16 CTests and five additional wreck runs passed. Seven PostgreSQL tests passed with a non-PIE Clang 23.1.5 ASan/UBSan/LSan C++ worker probe. The server, SQL and locked libraries were not instrumented. These are private, same-storage restarts, not host loss or a clean restore.
 
-## Remaining B6 work
+## B6 audit at the wreck checkpoint
+
+The later [seeded corpus and crash drills](economy-corpus.md) cover the workload-scale checks below. See the [execution order](../../planning/execution-order.md#current-position) for remaining gates.
 
 | Path | Evidence and gap |
 |---|---|
 | Transfers, fills, cancellations and notices | [Ledger](durable-transfer.md) and [market](atomic-station-market.md) have real commit and retry tests. The short mixed race is not the seeded million-command corpus or a full crash matrix. |
 | Manufacturing, property and faction | [Clock and stock](offline-manufacturing.md), [titles and extraction](durable-property.md) and [outpost rewards](faction-outpost.md) have individual tests. The property registry stops at 4,096 committed commands. Its separate restore is not a shared recovery point. |
-| Recovery | [Portable market recovery](portable-market-recovery.md) limits tables and the ledger suffix to 4,096 records each. Both checkpoint and tail refuse enrolled ships or manufacturing history rather than omit their effects. The combined workload needs a clean staging restore and replay at a consistent cut. |
+| Recovery | [Portable market recovery](portable-market-recovery.md) limits tables and the ledger suffix to 4,096 records each. Both checkpoint and tail refuse enrolled ships or manufacturing history rather than omit their effects. The [physical staging drill](economy-pitr.md) covers a small combined cut, not workload-scale replay. |
 | Service and review | Verify bounded queues and memory during outage, no simulation-thread DB waits, and the proposed p95 at 100 mixed commands/s on a pinned host. Report contention and retries separately. Independent transaction/recovery review is still required. |

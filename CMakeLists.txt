@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(NGEN VERSION 0.41.0 LANGUAGES CXX)
+project(NGEN VERSION 0.42.0 LANGUAGES CXX)
 include(CTest)
 find_package(enkiTS CONFIG REQUIRED)
 find_package(Threads REQUIRED)
@@ -55,12 +55,12 @@ if(NGEN_BUILD_TRANSPORT)
     add_test(NAME replication COMMAND replication_tests)
   endif()
 endif()
-option(NGEN_BUILD_PERSISTENCE "Build the optional PostgreSQL transfer worker adapter" OFF)
+option(NGEN_BUILD_PERSISTENCE "Build the optional PostgreSQL ledger and economy worker" OFF)
 if(NGEN_BUILD_PERSISTENCE)
   find_package(libpqxx 8.0.2 EXACT CONFIG REQUIRED)
-  add_library(ngen_ledger STATIC server/persistence/ledger.cpp)
+  add_library(ngen_ledger STATIC server/persistence/ledger.cpp server/persistence/economy_worker.cpp)
   target_include_directories(ngen_ledger PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/server>")
-  target_link_libraries(ngen_ledger PUBLIC ngen_options PRIVATE libpqxx::pqxx)
+  target_link_libraries(ngen_ledger PUBLIC ngen_options PRIVATE libpqxx::pqxx Threads::Threads)
   if(BUILD_TESTING)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     set(NGEN_POSTGRES_BIN "" CACHE PATH "PostgreSQL 18 binaries for the private ledger tests")
@@ -90,8 +90,17 @@ if(NGEN_BUILD_PERSISTENCE)
     add_test(NAME durable_wrecks COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/durable_wrecks.py
       "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
       "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
+    add_test(NAME economy_pitr COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/economy_pitr.py
+      "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
+    add_test(NAME economy_corpus_smoke COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/economy_corpus.py
+      "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
+    add_test(NAME economy_faults COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/economy_faults.py
+      "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
     set_tests_properties(durable_transfer portable_recovery durable_property durable_market offline_manufacturing
-      market_recovery durable_wrecks PROPERTIES TIMEOUT 90)
+      market_recovery durable_wrecks economy_pitr economy_corpus_smoke economy_faults PROPERTIES TIMEOUT 90)
   endif()
 endif()
 add_library(ngen_coordinates engine/world/coordinates/position.cpp)
@@ -538,6 +547,14 @@ if(NGEN_BUILD_FLIGHT_DEMO)
 endif()
 if(BUILD_TESTING)
   find_package(Catch2 3 CONFIG REQUIRED)
+  if(NGEN_BUILD_PERSISTENCE)
+    add_executable(economy_worker_tests tests/economy_worker.cpp)
+    target_link_libraries(economy_worker_tests PRIVATE ngen_ledger ngen_simulation Catch2::Catch2WithMain)
+    add_test(NAME economy_worker COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/economy_worker.py
+      "$<TARGET_FILE:economy_worker_tests>" "${NGEN_POSTGRES_BIN}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
+    set_tests_properties(economy_worker PROPERTIES TIMEOUT 90)
+  endif()
   add_executable(ngen_tests tests/core.cpp tests/jobs.cpp tests/simulation.cpp tests/coordinates.cpp tests/particles.cpp)
   target_link_libraries(ngen_tests PRIVATE ngen_simulation ngen_coordinates ngen_particles Catch2::Catch2WithMain)
   add_test(NAME ngen_tests COMMAND ngen_tests)

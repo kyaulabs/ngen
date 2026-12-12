@@ -30,7 +30,11 @@ enum class Failure : std::uint8_t {
     overflow,
     busy,
     unavailable,
-    uncertain
+    uncertain,
+    stale,
+    empty,
+    active,
+    finished
 };
 template <class T> using Outcome = std::variant<T, Failure>;
 
@@ -53,6 +57,7 @@ class Ledger {
     [[nodiscard]] Outcome<std::monostate> acknowledge(Id operation);
 
   private:
+    friend class EconomyWorker;
     struct Impl;
     explicit Ledger(std::unique_ptr<Impl> impl);
     std::unique_ptr<Impl> impl_;

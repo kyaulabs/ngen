@@ -210,10 +210,10 @@ jobs:
             -s:h build_type=Release -s:b build_type=Release -o '&:persistence=True' \
             --lockfile conan-persistence.lock --build=missing -c tools.build:jobs=2 -of build/persistence-release
           cmake --preset persistence-release -DNGEN_POSTGRES_BIN="$RUNNER_TEMP/ngen-postgres/prefix/bin"
-          cmake --build --preset persistence-release --target durable_transfer_probe
+          cmake --build --preset persistence-release --target durable_transfer_probe economy_worker_tests
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
             "$(command -v ctest)" --preset persistence-release \
-              -R '^(durable_transfer|portable_recovery|durable_property|durable_market|offline_manufacturing|market_recovery|durable_wrecks)$'
+              -R '^(durable_transfer|portable_recovery|durable_property|durable_market|offline_manufacturing|market_recovery|durable_wrecks|economy_pitr|economy_corpus_smoke|economy_faults|economy_worker)$'
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
             "$(command -v python3)" -B tests/factory_activation.py build/flight-release/factory_activation_probe \
               build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
@@ -222,9 +222,9 @@ jobs:
             "$(command -v python3)" -B tests/faction_outpost.py build/quest-release/faction_rule_probe \
               build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
               server/persistence/migrations
-          clang-format-18 --dry-run --Werror server/persistence/*pp
+          clang-format-18 --dry-run --Werror server/persistence/*pp tests/economy_worker.cpp
           clang-tidy-18 '--header-filter=.*/server/persistence/.*' -p build/persistence-release \
-            server/persistence/ledger.cpp tests/durable_transfer.cpp
+            server/persistence/ledger.cpp server/persistence/economy_worker.cpp tests/durable_transfer.cpp tests/economy_worker.cpp
       - name: Build renderer and playable flight contracts with offline shaders
         if: matrix.preset == 'debug' || matrix.preset == 'asan'
         env:
