@@ -1,10 +1,12 @@
 #include "persistence/ledger.hpp"
+#include "persistence/economy_worker.hpp"
 #include <array>
 #include <limits>
 #include <pqxx/pqxx>
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <utility>
 
 namespace ngen::persistence {
@@ -91,15 +93,111 @@ Outcome<Receipt> transfer_in(pqxx::work &tx, Id actor, Transfer request) {
     return receipt;
 }
 
+Failure refusal(std::string_view status) {
+    if (status == "invalid")
+        return Failure::invalid;
+    if (status == "denied")
+        return Failure::denied;
+    if (status == "stale")
+        return Failure::stale;
+    if (status == "empty")
+        return Failure::empty;
+    if (status == "active")
+        return Failure::active;
+    if (status == "finished")
+        return Failure::finished;
+    if (status == "conflict")
+        return Failure::conflict;
+    if (status == "insufficient")
+        return Failure::insufficient;
+    if (status == "overflow")
+        return Failure::overflow;
+    return Failure::unavailable;
+}
+
+EconomyResult apply(pqxx::work &tx, Id actor, const StationOrder &order) {
+    constexpr std::array actions{"post", "fill", "cancel", "deposit", "withdraw"};
+    const auto action = static_cast<std::size_t>(order.action);
+    if (action >= actions.size() || order.book > Book::sell)
+        return Failure::invalid;
+    std::optional<std::string_view> side;
+    if (order.book != Book::none)
+        side = order.book == Book::buy ? "buy" : "sell";
+    pqxx::params args{order.operation, actor,       actions[action], side,
+                      order.listing,   order.units, order.price};
+    if (order.generation)
+        args.append(*order.generation);
+    const auto rows = tx.exec(
+        order.generation
+            ? "SELECT r->>'status', r->>'cursor', r->>'units', r->>'remaining', r->>'total' "
+              "FROM ngen_lifecycle_v1.trade($1,$2,$3,$4,$5,$6,$7,$8) AS f(r)"
+            : "SELECT r->>'status', r->>'cursor', r->>'units', r->>'remaining', r->>'total' "
+              "FROM ngen_market_v1.apply($1,$2,$3,$4,$5,$6,$7) AS f(r)",
+        args);
+    const auto row = rows.one_row();
+    const auto status = row[0].as<std::string>();
+    if (status != "ok")
+        return refusal(status);
+    return StationReceipt{row[1].as<Id>(), row[2].as<Id>(), row[3].as<std::optional<Id>>(),
+                          row[4].as<Subunits>()};
+}
+
+EconomyResult apply(pqxx::work &tx, Id actor, const VesselCommand &command) {
+    constexpr std::array actions{"lock", "destroy", "recover", "salvage"};
+    const auto action = static_cast<std::size_t>(command.action);
+    if (action >= actions.size())
+        return Failure::invalid;
+    const auto rows = tx.exec(
+        "SELECT r->>'status', r->>'generation', r->>'units', r->>'state' "
+        "FROM ngen_lifecycle_v1.apply($1,$2,$3,$4,$5) AS f(r)",
+        pqxx::params{command.operation, actor, actions[action], command.generation, command.wreck});
+    const auto row = rows.one_row();
+    const auto status = row[0].as<std::string>();
+    if (status != "ok")
+        return refusal(status);
+    const auto state = row[3].as<std::string>();
+    VesselReceipt receipt{row[1].as<Id>(), row[2].as<Id>()};
+    if (state == "pending")
+        receipt.state = VesselState::pending;
+    else if (state == "destroyed")
+        receipt.state = VesselState::destroyed;
+    else if (state != "live")
+        return Failure::unavailable;
+    return receipt;
+}
+
+EconomyResult apply(pqxx::work &tx, Id actor, FactorySample sample) {
+    const auto rows = tx.exec(
+        "SELECT r->>'status', r->>'job', r->>'progress_ms', r->>'observed_ms', r->>'reserved', "
+        "r->>'issued', r->>'clock_event' FROM ngen_industry_v1.apply($1,$2,$3,$4,$5) AS f(r)",
+        pqxx::params{sample.operation, actor, sample.job ? "advance" : "start", sample.job,
+                     sample.observed_ms});
+    const auto row = rows.one_row();
+    const auto status = row[0].as<std::string>();
+    if (status != "ok")
+        return refusal(status);
+    const auto event = row[6].as<std::string>();
+    FactoryReceipt receipt{row[1].as<Id>(), row[2].as<std::int64_t>(), row[3].as<std::int64_t>(),
+                           row[4].as<std::int64_t>(), row[5].as<std::int64_t>()};
+    if (event == "backward")
+        receipt.clock = ClockEvent::backward;
+    else if (event == "capped")
+        receipt.clock = ClockEvent::capped;
+    else if (event != "none")
+        return Failure::unavailable;
+    return receipt;
+}
+
 // One attempt per call. Drop a failed transaction, and treat loss at COMMIT
 // conservatively. The caller retries the same operation on a fresh worker.
-template <class T, class Work> Outcome<T> transaction(pqxx::connection &connection, Work work) {
+template <class Work>
+std::invoke_result_t<Work, pqxx::work &> transaction(pqxx::connection &connection, Work work) {
     bool committing{};
     try {
         pqxx::work tx(connection);
         configure(tx);
         const auto outcome = work(tx);
-        if (std::holds_alternative<T>(outcome)) {
+        if (!std::holds_alternative<Failure>(outcome)) {
             committing = true;
             tx.commit();
         }
@@ -139,14 +237,26 @@ Outcome<Receipt> Ledger::transfer(Id actor, Transfer request) {
         request.debit <= 0 || request.credit <= 0 || request.debit == request.credit ||
         request.amount <= 0)
         return Failure::invalid;
-    return transaction<Receipt>(impl_->connection,
-                                [=](pqxx::work &tx) { return transfer_in(tx, actor, request); });
+    return transaction(impl_->connection,
+                       [=](pqxx::work &tx) { return transfer_in(tx, actor, request); });
 }
 
+EconomyResult EconomyWorker::execute(Ledger &ledger, Id actor, const EconomyCommand &command) {
+    if (const auto *transfer = std::get_if<Transfer>(&command))
+        return std::visit([](auto value) -> EconomyResult { return value; },
+                          ledger.transfer(actor, *transfer));
+    return transaction(ledger.impl_->connection, [&](pqxx::work &tx) {
+        if (const auto *order = std::get_if<StationOrder>(&command))
+            return apply(tx, actor, *order);
+        if (const auto *vessel = std::get_if<VesselCommand>(&command))
+            return apply(tx, actor, *vessel);
+        return apply(tx, actor, std::get<FactorySample>(command));
+    });
+}
 Outcome<std::optional<CreditNotice>> Ledger::next_notice() {
     if (impl_->owner != std::this_thread::get_id())
         return Failure::invalid;
-    return transaction<std::optional<CreditNotice>>(
+    return transaction(
         impl_->connection, [](pqxx::work &tx) -> Outcome<std::optional<CreditNotice>> {
             const auto result =
                 tx.exec("SELECT o.operation_id, j.credit_id, j.amount FROM ngen_ledger_v1.outbox o "
@@ -164,8 +274,7 @@ Outcome<std::monostate> Ledger::deliver(CreditNotice notice) {
     if (impl_->owner != std::this_thread::get_id() || notice.operation <= 0 ||
         notice.account <= 0 || notice.amount <= 0)
         return Failure::invalid;
-    return transaction<
-        std::monostate>(impl_->connection, [notice](pqxx::work &tx) -> Outcome<std::monostate> {
+    return transaction(impl_->connection, [notice](pqxx::work &tx) -> Outcome<std::monostate> {
         const auto matches = tx.exec(
             "SELECT 1 FROM ngen_ledger_v1.journal j JOIN ngen_ledger_v1.outbox o "
             "USING (operation_id) WHERE j.operation_id = $1 AND j.credit_id = $2 AND j.amount = $3",
@@ -183,16 +292,15 @@ Outcome<std::monostate> Ledger::deliver(CreditNotice notice) {
 Outcome<std::monostate> Ledger::acknowledge(Id operation) {
     if (impl_->owner != std::this_thread::get_id() || operation <= 0)
         return Failure::invalid;
-    return transaction<std::monostate>(
-        impl_->connection, [operation](pqxx::work &tx) -> Outcome<std::monostate> {
-            const auto result =
-                tx.exec("UPDATE ngen_ledger_v1.outbox SET delivered = true WHERE operation_id = $1 "
-                        "AND EXISTS (SELECT 1 FROM ngen_ledger_v1.inbox WHERE operation_id = $1) "
-                        "RETURNING operation_id",
-                        pqxx::params{operation});
-            if (result.empty())
-                return Failure::denied;
-            return std::monostate{};
-        });
+    return transaction(impl_->connection, [operation](pqxx::work &tx) -> Outcome<std::monostate> {
+        const auto result =
+            tx.exec("UPDATE ngen_ledger_v1.outbox SET delivered = true WHERE operation_id = $1 "
+                    "AND EXISTS (SELECT 1 FROM ngen_ledger_v1.inbox WHERE operation_id = $1) "
+                    "RETURNING operation_id",
+                    pqxx::params{operation});
+        if (result.empty())
+            return Failure::denied;
+        return std::monostate{};
+    });
 }
 } // namespace ngen::persistence

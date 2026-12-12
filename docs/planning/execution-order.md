@@ -179,9 +179,10 @@ server process's authority to write state.
 reconstructed 1,088,615 first commits on local storage, including [vessel loss
 and salvage](../evidence/M7/durable-wrecks.md). The [physical staging drill](../evidence/M7/economy-pitr.md)
 and crash tests do not expand the portable market format or prove host-loss
-protection. Next, verify bounded queues and memory during database outages
-without blocking simulation. Measure p95 ≤100 ms at 100 mixed commands/s on
-the separate reserved host and obtain independent transaction/recovery review.
+protection. The [bounded worker](../evidence/M7/economy-worker.md) kept
+simulation moving through a stalled commit and database shutdown. Next,
+measure p95 ≤100 ms at 100 mixed commands/s on the separate reserved host
+and obtain independent transaction/recovery review.
 The offline game and NGEN SDK still do not require PostgreSQL.
 
 ## 36–40: Protected-space law, NPC police and lawless sovereignty
