@@ -6,11 +6,20 @@
 
 Reserve at least 40 minutes after setup. Before measuring, record the host designation, CPU model and effective core quota/affinity, RAM and limits, local disk and write-cache policy, filesystem, OS, power limits, governor, clock and thermal conditions. Record VM topology if applicable. Keep other workloads off the host and prevent suspend. Retain this configuration for all six trials; do not select a host or discard a run based on its speed.
 
-Use a fresh, clean checkout of the reviewed revision containing this file, not the older 0.42.0 archive. Follow the [pinned toolchain guide](../../build-toolchain.md). Install `bison`, `flex`, a C compiler, `make` and util-linux with `unshare` and `findmnt`. Run as an unprivileged user with user/network namespaces and `/proc` available. Dependency preparation can require network access; the measurement runs offline.
+Use the exact [reviewed revision](transaction-review.md), not the older 0.42.0 archive. From a directory on local disk:
 
 ```bash
 set -euo pipefail
 umask 077
+revision=7953fd70e84a27e1fa9519c7e040fdec8f3c1c7b
+git clone --branch develop --single-branch https://github.com/kyaulabs/ngen.git ngen-b6
+cd ngen-b6
+git switch --detach "$revision"
+```
+
+Keep this runbook open and use the same Bash shell throughout. Follow the [pinned toolchain guide](../../build-toolchain.md). Install `bison`, `flex`, a C compiler, `make`, `curl`, `tar`, `bzip2` and util-linux with `unshare` and `findmnt`. Run as an unprivileged user with user/network namespaces and `/proc` available. Dependency preparation can require network access; the measurement runs offline.
+
+```bash
 sh tools/prepare.sh persistence-release
 sh tools/prepare_postgres.sh "$PWD/build/m7-postgres-18.7"
 pg="$PWD/build/m7-postgres-18.7/prefix/bin"
@@ -27,6 +36,7 @@ The smoke test **must detect a slowdown**. It defers the first measured post's c
 Continue in the same Bash shell. Put `record` on the reserved local disk with at least 2 GiB free. The example uses `build/`. Check its actual backing device: the runner rejects common memory filesystems, but cannot verify the hardware or reservation. Do not use a RAM disk, network mount or production data directory.
 
 ```bash
+test "$(git rev-parse HEAD)" = "$revision"
 test -z "$(git status --porcelain)"
 probe="$PWD/build/persistence-release/economy_latency_probe"
 record=$(mktemp -d "$PWD/build/b6-run.XXXXXXXX")
@@ -66,4 +76,4 @@ Each trial starts an empty private PostgreSQL 18.7 cluster with data and WAL und
 - Each headerless CSV has `sequence,worker,submitted_ns,received_ns,outstanding`. IDs start at `100000 + sequence`. Times use a monotonic origin after connection setup. For zero-based sequence `i` and worker count `w`, arrival is `(i // w) * w * 10000000` ns. Latency runs from **scheduled arrival to owner receipt after commit**, including late dispatch, queueing and polling. Deadlines never slide with replies. The owner requests sleeps of up to 100 µs with outstanding work. Depth is per worker after admission, including unread completions, capped at 64.
 - `trials/results.json` reports nearest-rank p50/p95/p99/max, dispatch lag, depth, last receipt, probe RSS and high-water RSS, trace hashes and the p95 range per schedule. RSS comes from Linux `/proc` before teardown, not allocation counts or PostgreSQL memory. `within_target` requires **all six** measured p95 values ≤100,000,000 ns. A timing miss writes the report and exits nonzero.
 
-Return the reviewed source SHA, sanitized host description, any interruptions, exit status and `results.json`. Keep raw logs, compile commands and CSVs private for cross-checking. This measures local worker service, not network or game latency, outbox delivery, the [million-command corpus](economy-corpus.md) or host-loss recovery. Independent transaction/recovery review remains a separate M7 gate.
+Return the reviewed source SHA, sanitized host description, any interruptions, exit status and `results.json`. Keep raw logs, compile commands and CSVs private for cross-checking. This measures local worker service, not network or game latency, outbox delivery, the [million-command corpus](economy-corpus.md) or host-loss recovery. The independent review covered the protocol, not the results of this run.

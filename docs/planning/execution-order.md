@@ -25,7 +25,7 @@ engine, game or MCP implementation.
 | Field | Value |
 |---|---|
 | Last verified step | **35a — [M7 handoff #133](https://github.com/kyaulabs/ngen/issues/133)**; [Nullfield's paired market restore][m7-handoff] reached `main` and closed #133 as Completed. |
-| Next numbered step | **36 — [M8-A #34](https://github.com/kyaulabs/ngen/issues/34)**; blocked on the separate integrated B6/M7 acceptance gate. Step 35a does not establish M8 readiness. |
+| Next numbered step | **36 — [M8-A #34](https://github.com/kyaulabs/ngen/issues/34)**; blocked on integrated B6/M7 acceptance. The [independent transaction review](../evidence/M7/transaction-review.md) passed. The [reserved-host run](../evidence/M7/economy-latency.md) is pending. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -180,10 +180,11 @@ reconstructed 1,088,615 first commits on local storage, including [vessel loss
 and salvage](../evidence/M7/durable-wrecks.md). The [physical staging drill](../evidence/M7/economy-pitr.md)
 and crash tests do not expand the portable market format or prove host-loss
 protection. The [bounded worker](../evidence/M7/economy-worker.md) kept
-simulation moving through a stalled commit and database shutdown. Next,
-run the [owner-operated latency benchmark](../evidence/M7/economy-latency.md)
-on the separate reserved host (p95 ≤100 ms at 100 mixed commands/s)
-and obtain independent transaction/recovery review.
+simulation moving through a stalled commit and database shutdown. The
+[independent transaction and recovery review](../evidence/M7/transaction-review.md)
+passed at `7953fd7`. Run the [owner-operated latency benchmark](../evidence/M7/economy-latency.md)
+at that revision on the separate reserved host (p95 ≤100 ms at 100 mixed
+commands/s). Review all six trials and record integrated acceptance before 36.
 The offline game and NGEN SDK still do not require PostgreSQL.
 
 ## 36–40: Protected-space law, NPC police and lawless sovereignty
