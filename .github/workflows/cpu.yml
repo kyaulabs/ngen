@@ -167,7 +167,10 @@ jobs:
           clang-tidy-18 -p "build/flight-$PRESET" engine/physics/world.cpp tests/physics.cpp game/flight/flight.cpp tests/flight.cpp game/flight/camera.cpp tests/flight_camera.cpp game/flight/input.cpp tests/flight_input.cpp game/travel/trajectory.cpp game/travel/journey.cpp tests/travel.cpp
           clang-tidy-18 '--header-filter=.*/game/world/.*' -p "build/flight-$PRESET" \
             game/world/factory_activation.cpp tests/factory_activation.cpp tests/factory_activation_probe.cpp
-          binaries=(physics_tests flight_tests flight_camera_tests flight_input_tests travel_tests factory_activation_probe)
+          clang-format-18 --dry-run --Werror game/security/*pp
+          clang-tidy-18 '--header-filter=.*/game/security/.*' -p "build/flight-$PRESET" \
+            game/security/encounter.cpp tests/encounter.cpp
+          binaries=(physics_tests flight_tests flight_camera_tests flight_input_tests travel_tests encounter_tests factory_activation_probe)
           if [ "$PRESET" != debug ]; then
             clang-tidy-18 '-header-filter=.*/(game/quests|apps/quest_survey)/.*' -p "build/flight-$PRESET" game/quests/voyage.cpp tests/survey_voyage.cpp apps/quest_survey/console.cpp apps/server/main.cpp
             binaries+=(quest_voyage survey_voyage_tests ngen_server)

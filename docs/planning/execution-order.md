@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **35a — [M7 handoff #133](https://github.com/kyaulabs/ngen/issues/133)** and [integrated B6/M7 acceptance](../evidence/M7/acceptance.md). |
-| Next numbered step | **36 — [M8-A #34](https://github.com/kyaulabs/ngen/issues/34)**: classify a bounded combat fixture under versioned system security and crime rules. |
+| Last verified step | **36 — [M8-A #34](https://github.com/kyaulabs/ngen/issues/34)**: [direct aggression and travel](../evidence/M8/encounter.md) in a two-pilot fixture. |
+| Next numbered step | **37 — [M8-B #35](https://github.com/kyaulabs/ngen/issues/35)**: resolve police response timing and pursuit policy before implementing enforcement. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -188,7 +188,7 @@ forged commands or economic duplication. Starter NPC jurisdiction remains bindin
 
 | Step | Done | Issue | Outcome |
 |---|---|---|---|
-| 36 | [ ] | [M8-A #34](https://github.com/kyaulabs/ngen/issues/34) | Classify one bounded combat fixture under versioned security/crime rules. |
+| 36 | [x] | [M8-A #34](https://github.com/kyaulabs/ngen/issues/34) | Classify direct aggression and lock the acting pilot's inter-system travel for 60 simulation seconds. |
 | 37 | [ ] | [M8-B #35](https://github.com/kyaulabs/ngen/issues/35) | Dispatch and resolve one overwhelming NPC police response to criminal aggression. |
 | 38 | [ ] | [M8-C #36](https://github.com/kyaulabs/ngen/issues/36) | Attribute indirect aggression and enforce explicit anti-exploit rules. |
 | 39 | [ ] | [M8-D #37](https://github.com/kyaulabs/ngen/issues/37) | Commit one player claim/capture/transfer through property and sovereignty rules. |
@@ -357,6 +357,8 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | B6 prerequisite | [PR #253](https://github.com/kyaulabs/ngen/pull/253); [durable wrecks](../evidence/M7/durable-wrecks.md) | A pending loss locked vessel stock across restart. A short mixed race conserved ore and credits through salvage, manufacturing and reordered notices. [Integration CI](https://github.com/kyaulabs/ngen/actions/runs/48948358071) passed. Combined recovery was still pending at that checkpoint. |
 
 | B6 — integrated M7 acceptance | [Recovery](https://github.com/kyaulabs/ngen/pull/256), [corpus](https://github.com/kyaulabs/ngen/pull/257), [worker](https://github.com/kyaulabs/ngen/pull/258), [benchmark](https://github.com/kyaulabs/ngen/pull/261), [review](https://github.com/kyaulabs/ngen/pull/262) and [evidence index](../evidence/M7/acceptance.md) | Reconstructed 1,088,615 first commits. At `7953fd7` all six reserved-VM trials passed at 100 commands/s, worst p95 14.270 ms. Separate Pi reviews recommended acceptance for the declared scope. |
+
+| 36 — M8-A | [Encounter source](../../game/security/encounter.cpp) and [evidence](../evidence/M8/encounter.md) | The victim could leave immediately. Every accepted strike restarted only the actor's 3,600-tick lock. Reconnecting preserved defense; leaving or ending the encounter ended defense without erasing the case. Police and restart remain M8-B work. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
