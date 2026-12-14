@@ -1,6 +1,6 @@
 # Milestones and atomic implementation tasks
 
-M1–M5 are accepted at their declared scopes. The [M5 evidence index](../evidence/M5/acceptance.md) covers the one-hour soak, recorded owner playthrough and independent live gameplay and economy review. M3's private preview remains source-bound to `e45ba673`; public source is not a playable bundle.
+M1–M7 are accepted at their declared scopes. The [M5 evidence index](../evidence/M5/acceptance.md) covers the one-hour soak, recorded owner playthrough and independent live gameplay and economy review. M3's private preview remains source-bound to `e45ba673`; public source is not a playable bundle.
 
 | Scope | Current state |
 |---|---|
@@ -10,7 +10,9 @@ M1–M5 are accepted at their declared scopes. The [M5 evidence index](../eviden
 | M3 | Accepted offline flight/presentation/audio, normal PR #10 merge `03b76c72`; retained verification limits still apply. |
 | M4 | Accepted for the [bounded two-system crossing](../evidence/M4/flight-acceptance.md). |
 | M5 | [Accepted](../evidence/M5/acceptance.md) for the bounded offline Surveyors charter. |
-| M6–M10 / M13 | Planned, dependent on preceding integrated acceptance; no delivery or capacity claim. |
+| M6 | Accepted for the [single-host loopback scenario](https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658) and Nullfield handoff. |
+| M7 | [Accepted](../evidence/M7/acceptance.md) for bounded transactions, same-storage recovery and local service on the reserved VM. |
+| M8–M10 / M13 | Planned, dependent on preceding integrated acceptance; no delivery or capacity claim. |
 | M11 | Optional selected graphics; individual benefit/platform/content gates remain. Creator tooling is mandatory C1/C2, not an optional visual feature. |
 | M12 | Optional settlement; separate legal/security/custody and explicit execution/release permission required. |
 | C1 | Source-built SDK, starter, authoring, owned play/reload and both redistributable samples accepted at the documented Linux scope. See the [separate creator walkthrough](../evidence/C1/creator-acceptance.md). |
