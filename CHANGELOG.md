@@ -1,4 +1,30 @@
 ## 📜 Changelog
+### [0.43.0](https://github.com/kyaulabs/ngen/releases/tag/v0.43.0)
+
+#### 📝 Documentation
+
+- **persistence:** Record independent b6 transaction review ([ba207b5](https://github.com/kyaulabs/ngen/commit/ba207b55163c8ae9f38d462a9fa24e293be20a15))
+
+- **persistence:** Record independent b6 transaction review (#262) ([a76bf38](https://github.com/kyaulabs/ngen/commit/a76bf38273f7e3b33cae646ac8fd0cc0f704ce45))
+
+- **persistence:** Record integrated m7 acceptance ([ee0e667](https://github.com/kyaulabs/ngen/commit/ee0e667da5a00b5ba7804ffd9711c11fca760286))
+
+- **persistence:** Record integrated m7 acceptance (#263) ([0cca666](https://github.com/kyaulabs/ngen/commit/0cca66686d1183fc65968543f1581f9a2ba71c3c))
+
+
+#### 🚀 Features
+
+- **security:** Classify direct aggression and restrict system travel ([0632516](https://github.com/kyaulabs/ngen/commit/06325168b1b1a8ae5514f7383b9ed2fb3f2dbd69))
+
+- **security:** Classify direct aggression and restrict system travel (#264) ([feb63b1](https://github.com/kyaulabs/ngen/commit/feb63b1126382e13a49750512b5a1228e1e444e5))
+
+
+#### 🧪 Tests
+
+- **persistence:** Measure scheduled economy worker latency ([9881188](https://github.com/kyaulabs/ngen/commit/98811887adcadbaa76e8ec19bd851149ae1aeb89))
+
+- **persistence:** Measure scheduled economy worker latency (#261) ([7953fd7](https://github.com/kyaulabs/ngen/commit/7953fd70e84a27e1fa9519c7e040fdec8f3c1c7b))
+
 ### [0.42.0](https://github.com/kyaulabs/ngen/releases/tag/v0.42.0)
 
 #### 📝 Documentation
