@@ -1,6 +1,6 @@
 # B6 reserved-host latency run
 
-**Owner run pending.** Measure the [economy worker](economy-worker.md) and PostgreSQL on one reserved Linux x86-64 machine. The [target](../../planning/benchmarks-risks.md) is p95 ≤100 ms at 100 mixed commands/s. Neither CI nor the development laptop is the reference host.
+**[All six trials passed](acceptance.md#reserved-host-measurement)** on the owner-reserved Linux x86-64 VM. The [target](../../planning/benchmarks-risks.md) is p95 ≤100 ms at 100 mixed commands/s through the [economy worker](economy-worker.md) and PostgreSQL on one host. Neither CI nor the development laptop is the reference host. The commands below describe a native rerun; the [measured container](acceptance.md#environment-and-limits) used Docker network isolation and disk-backed storage.
 
 ## Prepare
 
@@ -76,4 +76,4 @@ Each trial starts an empty private PostgreSQL 18.7 cluster with data and WAL und
 - Each headerless CSV has `sequence,worker,submitted_ns,received_ns,outstanding`. IDs start at `100000 + sequence`. Times use a monotonic origin after connection setup. For zero-based sequence `i` and worker count `w`, arrival is `(i // w) * w * 10000000` ns. Latency runs from **scheduled arrival to owner receipt after commit**, including late dispatch, queueing and polling. Deadlines never slide with replies. The owner requests sleeps of up to 100 µs with outstanding work. Depth is per worker after admission, including unread completions, capped at 64.
 - `trials/results.json` reports nearest-rank p50/p95/p99/max, dispatch lag, depth, last receipt, probe RSS and high-water RSS, trace hashes and the p95 range per schedule. RSS comes from Linux `/proc` before teardown, not allocation counts or PostgreSQL memory. `within_target` requires **all six** measured p95 values ≤100,000,000 ns. A timing miss writes the report and exits nonzero.
 
-Return the reviewed source SHA, sanitized host description, any interruptions, exit status and `results.json`. Keep raw logs, compile commands and CSVs private for cross-checking. This measures local worker service, not network or game latency, outbox delivery, the [million-command corpus](economy-corpus.md) or host-loss recovery. The independent review covered the protocol, not the results of this run.
+Return the reviewed source SHA, sanitized host description, any interruptions, exit status and `results.json`. Keep raw logs, compile commands and CSVs private for cross-checking. This measures local worker service, not network or game latency, outbox delivery, the [million-command corpus](economy-corpus.md) or host-loss recovery. The [first review](transaction-review.md) covered the protocol. A [separate assessment](acceptance.md#independent-assessment) covered the results.

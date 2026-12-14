@@ -15,4 +15,4 @@ The reviewer received 52 tracked files: [ADR 0010](../../adr/0010-transactional-
 
 The reviewer noted that [portable market recovery](portable-market-recovery.md) checks aggregate stock and the audit prefix, not each actor's opening holdings. Use a trusted, verified artifact pair. Keep operation IDs distinct across command kinds, suspend control during unresolved loss and never use a historical receipt as fresh authorization. The review does not establish host-loss durability or writer promotion.
 
-The reviewer checked the [latency protocol](economy-latency.md), not a host result. Scheduled arrival through owner receipt includes dispatch lag and queueing. Review all six reserved-host trials separately before recording an integrated M7 verdict. [Step 36](../../planning/execution-order.md#current-position) remains blocked.
+This reviewer checked the [latency protocol](economy-latency.md), not a host result. Scheduled arrival through owner receipt includes dispatch lag and queueing. The later [integrated assessment](acceptance.md#independent-assessment) covers all six reserved-host trials.
