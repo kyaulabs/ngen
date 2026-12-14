@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **35a — [M7 handoff #133](https://github.com/kyaulabs/ngen/issues/133)**; [Nullfield's paired market restore][m7-handoff] reached `main` and closed #133 as Completed. |
-| Next numbered step | **36 — [M8-A #34](https://github.com/kyaulabs/ngen/issues/34)**; blocked on the separate integrated B6/M7 acceptance gate. Step 35a does not establish M8 readiness. |
+| Last verified step | **36 — [M8-A #34](https://github.com/kyaulabs/ngen/issues/34)**: [direct aggression and travel](../evidence/M8/encounter.md) in a two-pilot fixture. |
+| Next numbered step | **37 — [M8-B #35](https://github.com/kyaulabs/ngen/issues/35)**: resolve police response timing and pursuit policy before implementing enforcement. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -175,15 +175,11 @@ server process's authority to write state.
 | 35 | [x] | [M7-F #33](https://github.com/kyaulabs/ngen/issues/33) | Supply, establish and lose one lawless NPC outpost; change the career contract without changing title or jurisdiction. |
 | 35a | [x] | [M7 handoff #133](https://github.com/kyaulabs/ngen/issues/133) | Nullfield's [paired restore][m7-handoff] preserved an acknowledged fill, inventory, holds and balances through a staging restart. The signed promotion auto-closed #133. |
 
-**Before 36:** Step 35a is complete. The [B6 corpus](../evidence/M7/economy-corpus.md)
-reconstructed 1,088,615 first commits on local storage, including [vessel loss
-and salvage](../evidence/M7/durable-wrecks.md). The [physical staging drill](../evidence/M7/economy-pitr.md)
-and crash tests do not expand the portable market format or prove host-loss
-protection. The [bounded worker](../evidence/M7/economy-worker.md) kept
-simulation moving through a stalled commit and database shutdown. Next,
-measure p95 ≤100 ms at 100 mixed commands/s on the separate reserved host
-and obtain independent transaction/recovery review.
-The offline game and NGEN SDK still do not require PostgreSQL.
+**M7 gate:** [Accepted](../evidence/M7/acceptance.md) for the bounded economy,
+recovery on surviving storage and local worker service. The [full corpus](../evidence/M7/economy-corpus.md)
+predates the queue. The later [worker trials](../evidence/M7/economy-latency.md)
+measured neither end-to-end game latency nor host-loss protection. The offline
+game and installed SDK still do not require PostgreSQL.
 
 ## 36–40: Protected-space law, NPC police and lawless sovereignty
 
@@ -192,7 +188,7 @@ forged commands or economic duplication. Starter NPC jurisdiction remains bindin
 
 | Step | Done | Issue | Outcome |
 |---|---|---|---|
-| 36 | [ ] | [M8-A #34](https://github.com/kyaulabs/ngen/issues/34) | Classify one bounded combat fixture under versioned security/crime rules. |
+| 36 | [x] | [M8-A #34](https://github.com/kyaulabs/ngen/issues/34) | Classify direct aggression and lock the acting pilot's inter-system travel for 60 simulation seconds. |
 | 37 | [ ] | [M8-B #35](https://github.com/kyaulabs/ngen/issues/35) | Dispatch and resolve one overwhelming NPC police response to criminal aggression. |
 | 38 | [ ] | [M8-C #36](https://github.com/kyaulabs/ngen/issues/36) | Attribute indirect aggression and enforce explicit anti-exploit rules. |
 | 39 | [ ] | [M8-D #37](https://github.com/kyaulabs/ngen/issues/37) | Commit one player claim/capture/transfer through property and sovereignty rules. |
@@ -356,9 +352,13 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 
 | 35a — producer prerequisite | [PR #249](https://github.com/kyaulabs/ngen/pull/249); [portable market recovery](../evidence/M7/portable-market-recovery.md) | NGEN's paired format restored inventory, listings, holds, ledger outcomes and exact receipts from one cut into empty staging. |
 
-| 35a — Nullfield market restore | [Final #133 evidence][m7-handoff]; [runbook][m7-game-evidence]; [independent recovery review][m7-recovery-review] (no blockers); signed [promotion #11](https://github.com/kyaulabs/nullfield/pull/11). | Tested revision `7939251a6dbce85f495df6a2d57ac6a00ebb4941` and signed `main` promotion `ed8dd4948153d2bbd7f06d3e06b6e89a3e2dcdae` share tree `77fe3ab90c091a56fd818cc75aefff1260807365`. Nullfield verified the NGEN v0.40.0 source checksums and signed promotion `8bdc034c01c8a771ca2dabeadee509972fc7de52`; two private PostgreSQL 18.7 clusters used migrations through `007_market_recovery.sql`. The game worker acknowledged scripted docked fill `711` only after commit. After paired restore and abrupt staging restart, the exact retry returned two units for eight GameCredit subunits. Tick 120, vessel 7001's pose, balances 92/43, inventory and holds survived, with one payment and one durable inbox effect. The source remained intact and neither database was promoted. Flight/Multiplayer remains NGEN **0.32.1 EXACT**; offline passed 3/3 and headless passed 3/3 on rerun without PostgreSQL. GitHub closed #133 as Completed (Roadmap Done). This did not test a lost commit response, host loss, PITR or external notification delivery. Integrated B6/M7 and M8 readiness remain open. |
+| 35a — Nullfield market restore | [Final #133 evidence][m7-handoff]; [runbook][m7-game-evidence]; [independent recovery review][m7-recovery-review] (no blockers); signed [promotion #11](https://github.com/kyaulabs/nullfield/pull/11). | Tested revision `7939251a6dbce85f495df6a2d57ac6a00ebb4941` and signed `main` promotion `ed8dd4948153d2bbd7f06d3e06b6e89a3e2dcdae` share tree `77fe3ab90c091a56fd818cc75aefff1260807365`. Nullfield verified the NGEN v0.40.0 source checksums and signed promotion `8bdc034c01c8a771ca2dabeadee509972fc7de52`; two private PostgreSQL 18.7 clusters used migrations through `007_market_recovery.sql`. The game worker acknowledged scripted docked fill `711` only after commit. After paired restore and abrupt staging restart, the exact retry returned two units for eight GameCredit subunits. Tick 120, vessel 7001's pose, balances 92/43, inventory and holds survived, with one payment and one durable inbox effect. The source remained intact and neither database was promoted. Flight/Multiplayer remains NGEN **0.32.1 EXACT**; offline passed 3/3 and headless passed 3/3 on rerun without PostgreSQL. GitHub closed #133 as Completed (Roadmap Done). This did not test a lost commit response, host loss, PITR or external notification delivery. That handoff alone did not establish M8 readiness. |
 
-| B6 prerequisite | [PR #253](https://github.com/kyaulabs/ngen/pull/253); [durable wrecks](../evidence/M7/durable-wrecks.md) | A pending loss locked vessel stock across restart. A short mixed race conserved ore and credits through salvage, manufacturing and reordered notices. [Integration CI](https://github.com/kyaulabs/ngen/actions/runs/48948358071) passed. Combined restore and integrated B6/M7 remain open. |
+| B6 prerequisite | [PR #253](https://github.com/kyaulabs/ngen/pull/253); [durable wrecks](../evidence/M7/durable-wrecks.md) | A pending loss locked vessel stock across restart. A short mixed race conserved ore and credits through salvage, manufacturing and reordered notices. [Integration CI](https://github.com/kyaulabs/ngen/actions/runs/48948358071) passed. Combined recovery was still pending at that checkpoint. |
+
+| B6 — integrated M7 acceptance | [Recovery](https://github.com/kyaulabs/ngen/pull/256), [corpus](https://github.com/kyaulabs/ngen/pull/257), [worker](https://github.com/kyaulabs/ngen/pull/258), [benchmark](https://github.com/kyaulabs/ngen/pull/261), [review](https://github.com/kyaulabs/ngen/pull/262) and [evidence index](../evidence/M7/acceptance.md) | Reconstructed 1,088,615 first commits. At `7953fd7` all six reserved-VM trials passed at 100 commands/s, worst p95 14.270 ms. Separate Pi reviews recommended acceptance for the declared scope. |
+
+| 36 — M8-A | [Encounter source](../../game/security/encounter.cpp) and [evidence](../evidence/M8/encounter.md) | The victim could leave immediately. Every accepted strike restarted only the actor's 3,600-tick lock. Reconnecting preserved defense; leaving or ending the encounter ended defense without erasing the case. Police and restart remain M8-B work. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658

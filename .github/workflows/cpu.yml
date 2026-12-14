@@ -167,7 +167,10 @@ jobs:
           clang-tidy-18 -p "build/flight-$PRESET" engine/physics/world.cpp tests/physics.cpp game/flight/flight.cpp tests/flight.cpp game/flight/camera.cpp tests/flight_camera.cpp game/flight/input.cpp tests/flight_input.cpp game/travel/trajectory.cpp game/travel/journey.cpp tests/travel.cpp
           clang-tidy-18 '--header-filter=.*/game/world/.*' -p "build/flight-$PRESET" \
             game/world/factory_activation.cpp tests/factory_activation.cpp tests/factory_activation_probe.cpp
-          binaries=(physics_tests flight_tests flight_camera_tests flight_input_tests travel_tests factory_activation_probe)
+          clang-format-18 --dry-run --Werror game/security/*pp
+          clang-tidy-18 '--header-filter=.*/game/security/.*' -p "build/flight-$PRESET" \
+            game/security/encounter.cpp tests/encounter.cpp
+          binaries=(physics_tests flight_tests flight_camera_tests flight_input_tests travel_tests encounter_tests factory_activation_probe)
           if [ "$PRESET" != debug ]; then
             clang-tidy-18 '-header-filter=.*/(game/quests|apps/quest_survey)/.*' -p "build/flight-$PRESET" game/quests/voyage.cpp tests/survey_voyage.cpp apps/quest_survey/console.cpp apps/server/main.cpp
             binaries+=(quest_voyage survey_voyage_tests ngen_server)
@@ -210,10 +213,10 @@ jobs:
             -s:h build_type=Release -s:b build_type=Release -o '&:persistence=True' \
             --lockfile conan-persistence.lock --build=missing -c tools.build:jobs=2 -of build/persistence-release
           cmake --preset persistence-release -DNGEN_POSTGRES_BIN="$RUNNER_TEMP/ngen-postgres/prefix/bin"
-          cmake --build --preset persistence-release --target durable_transfer_probe economy_worker_tests
+          cmake --build --preset persistence-release --target durable_transfer_probe economy_worker_tests economy_latency_probe
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
             "$(command -v ctest)" --preset persistence-release \
-              -R '^(durable_transfer|portable_recovery|durable_property|durable_market|offline_manufacturing|market_recovery|durable_wrecks|economy_pitr|economy_corpus_smoke|economy_faults|economy_worker)$'
+              -R '^(durable_transfer|portable_recovery|durable_property|durable_market|offline_manufacturing|market_recovery|durable_wrecks|economy_pitr|economy_corpus_smoke|economy_faults|economy_worker|economy_latency_smoke)$'
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
             "$(command -v python3)" -B tests/factory_activation.py build/flight-release/factory_activation_probe \
               build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
@@ -222,9 +225,10 @@ jobs:
             "$(command -v python3)" -B tests/faction_outpost.py build/quest-release/faction_rule_probe \
               build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
               server/persistence/migrations
-          clang-format-18 --dry-run --Werror server/persistence/*pp tests/economy_worker.cpp
+          clang-format-18 --dry-run --Werror server/persistence/*pp tests/economy_worker.cpp tests/economy_latency.cpp
           clang-tidy-18 '--header-filter=.*/server/persistence/.*' -p build/persistence-release \
-            server/persistence/ledger.cpp server/persistence/economy_worker.cpp tests/durable_transfer.cpp tests/economy_worker.cpp
+            server/persistence/ledger.cpp server/persistence/economy_worker.cpp tests/durable_transfer.cpp \
+            tests/economy_worker.cpp tests/economy_latency.cpp
       - name: Build renderer and playable flight contracts with offline shaders
         if: matrix.preset == 'debug' || matrix.preset == 'asan'
         env:
