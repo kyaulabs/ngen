@@ -3,6 +3,13 @@
 
 namespace ngen::security {
 using combat::Ship;
+namespace {
+constexpr auto second = physics::World::ticks_per_second;
+constexpr auto arrival = 5 * second;
+constexpr auto deadline = 10 * second;
+constexpr unsigned penalty = 20;
+static_assert((deadline - arrival) / second * penalty >= combat::Health{}.hull);
+} // namespace
 
 Result<Control> Encounter::connect(Ship ship) {
     if (ship != Ship::player && ship != Ship::rival)
@@ -14,6 +21,14 @@ Result<Control> Encounter::connect(Ship ship) {
     return pilot.control;
 }
 
+bool Encounter::disconnect(Control control) {
+    auto *pilot = lookup(control);
+    if (!pilot)
+        return false;
+    pilot->control = {};
+    return true;
+}
+
 Encounter::Pilot *Encounter::lookup(Control control) {
     if (!control.admission)
         return nullptr;
@@ -22,9 +37,47 @@ Encounter::Pilot *Encounter::lookup(Control control) {
     return rival_.control == control ? &rival_ : nullptr;
 }
 
+std::optional<Response> Encounter::response(Ship ship) const {
+    if (ship == Ship::player)
+        return player_.response;
+    return ship == Ship::rival ? rival_.response : std::nullopt;
+}
+
+std::optional<Error> Encounter::transfer_hold(Ship ship) const {
+    if (ship != Ship::player && ship != Ship::rival)
+        return Error::invalid;
+    const auto status = health();
+    if (!(ship == Ship::player ? status.player : status.rival).hull)
+        return Error::invalid;
+    if (const auto unit = response(ship); unit && !unit->resolved.value)
+        return Error::busy;
+    return {};
+}
+
+void Encounter::enforce(Pilot &pilot, Tick until) {
+    if (!pilot.response || pilot.response->resolved.value)
+        return;
+    auto &unit = *pilot.response;
+    const auto elapsed = until.value - unit.dispatched.value;
+    if (elapsed < arrival)
+        return;
+    unit.arrived = {unit.dispatched.value + arrival};
+    // Process only the due instants in (previous tick, until], even on a large jump.
+    for (auto offset = arrival + second; offset <= deadline && offset <= elapsed;
+         offset += second) {
+        const Tick due{unit.dispatched.value + offset};
+        if (due > boundary_.tick && arena_->apply_hull_damage(pilot.ship, penalty)) {
+            unit.resolved = due;
+            break;
+        }
+    }
+}
+
 Result<Boundary> Encounter::advance(Tick tick) {
     if (tick <= boundary_.tick)
         return Error::order;
+    enforce(player_, tick);
+    enforce(rival_, tick);
     boundary_.tick = tick;
     return boundary_;
 }
@@ -53,15 +106,13 @@ Result<Boundary> Encounter::cross(Control control, Boundary expected, std::uint3
     auto *pilot = lookup(control);
     if (!pilot || expected != boundary_)
         return Error::stale;
-    const auto status = health();
-    const auto &vessel = pilot->ship == Ship::player ? status.player : status.rival;
-    if (!vessel.hull)
-        return Error::invalid;
+    if (const auto hold = transfer_hold(pilot->ship))
+        return *hold;
     const auto route = systems_.gate(pilot->system, destination, true);
     const auto *gate = std::get_if<travel::Route>(&route);
     if (!gate || !gate->route_allowed || !gate->security_allowed)
         return Error::invalid;
-    constexpr auto lock_ticks = 60U * physics::World::ticks_per_second;
+    constexpr auto lock_ticks = 60U * second;
     if (pilot->aggression.value && boundary_.tick.value - pilot->aggression.value < lock_ticks)
         return Error::busy;
     if (pilot->action == boundary_.tick)
@@ -95,20 +146,30 @@ Result<Verdict> Encounter::strike(Control control, Boundary expected) {
     if (pilot->action == boundary_.tick)
         return Error::order;
     const auto actor = pilot->ship;
-    const auto victim = actor == Ship::player ? Ship::rival : Ship::player;
+    auto &victim = actor == Ship::player ? rival_ : player_;
     const auto site =
         std::ranges::find(systems_.systems, pilot->system, &travel::SystemManifest::id);
     if (site == systems_.systems.end())
         return Error::invalid;
     const auto verdict = classify(site->security, actor);
-    if (verdict == Verdict::crime && count_ == cases_.size())
-        return Error::capacity;
-    if (std::holds_alternative<combat::Reject>(arena_->fire({actor, victim})))
+    if (verdict == Verdict::crime) {
+        if (count_ == cases_.size())
+            return Error::capacity;
+        if (!pilot->response && boundary_.tick.value > UINT64_MAX - deadline)
+            return Error::overflow;
+    }
+    if (std::holds_alternative<combat::Reject>(arena_->fire({actor, victim.ship})))
         return Error::invalid;
+    const auto status = health();
+    if (victim.response && !(victim.ship == Ship::player ? status.player : status.rival).hull)
+        victim.response->resolved = boundary_.tick;
     pilot->action = boundary_.tick;
     pilot->aggression = boundary_.tick;
-    if (verdict == Verdict::crime)
-        cases_[count_++] = {boundary_, pilot->system, actor, victim};
+    if (verdict == Verdict::crime) {
+        cases_[count_++] = {boundary_, pilot->system, actor, victim.ship};
+        if (!pilot->response)
+            pilot->response = Response{boundary_.tick};
+    }
     return verdict;
 }
 } // namespace ngen::security

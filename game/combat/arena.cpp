@@ -93,6 +93,10 @@ Impact Arena::damage(Impact impact, unsigned amount) {
     return impact;
 }
 
+bool Arena::apply_hull_damage(Ship ship, unsigned amount) {
+    return valid(ship) && damage({Hit::ship, ship}, amount).applied != 0 && !ship_health(ship).hull;
+}
+
 std::variant<Impact, Reject> Arena::fire(TargetedShot shot) {
     if (!valid(shot.shooter))
         return Reject::invalid_shooter;

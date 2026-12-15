@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 
 namespace ngen::security {
@@ -18,6 +19,12 @@ struct Control {
     bool operator==(const Control &) const = default;
 };
 enum class Verdict : std::uint8_t { crime, defense, permitted, lawless };
+// One NPC response per fixed ship. Zero means the event has not happened.
+// The ship may be lost (and the response resolved) even before arrival.
+struct Response {
+    Tick dispatched{}, arrived{}, resolved{};
+    bool operator==(const Response &) const = default;
+};
 struct Crime {
     Boundary when;
     std::uint32_t system{};
@@ -34,8 +41,10 @@ class Encounter {
     Encounter &operator=(const Encounter &) = delete;
 
     // Owner operations. Rebinding a seat replaces its admission, not its pilot.
-    // advance follows the simulation clock; end starts a fresh encounter in place.
+    // advance resolves due police work before input on the new tick. Neither
+    // disconnect nor end removes a ship or cancels a dispatched response.
     [[nodiscard]] Result<Control> connect(combat::Ship ship);
+    [[nodiscard]] bool disconnect(Control control);
     [[nodiscard]] Boundary boundary() const { return boundary_; }
     [[nodiscard]] Result<Boundary> advance(Tick tick);
     [[nodiscard]] Result<Boundary> end();
@@ -47,6 +56,9 @@ class Encounter {
     [[nodiscard]] Result<Verdict> strike(Control control, Boundary expected);
     [[nodiscard]] Result<Boundary> cross(Control control, Boundary expected,
                                          std::uint32_t destination);
+    [[nodiscard]] std::optional<Response> response(combat::Ship ship) const;
+    // Recheck before a title change. No hold is not proof of ownership.
+    [[nodiscard]] std::optional<Error> transfer_hold(combat::Ship ship) const;
     [[nodiscard]] combat::Snapshot health() const { return arena_->snapshot(); }
     // Append-only direct offenses. The borrowed prefix lives with this owner.
     [[nodiscard]] std::span<const Crime> crimes() const { return {cases_.data(), count_}; }
@@ -57,8 +69,10 @@ class Encounter {
         std::uint32_t system;
         Control control{};
         Tick action{}, aggression{};
+        std::optional<Response> response{};
     };
     [[nodiscard]] Pilot *lookup(Control control);
+    void enforce(Pilot &pilot, Tick until);
     [[nodiscard]] Verdict classify(travel::Security security, combat::Ship actor) const;
     bool permitted_{};
     std::uint64_t admission_{};

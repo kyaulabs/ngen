@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **36 — [M8-A #34](https://github.com/kyaulabs/ngen/issues/34)**: [direct aggression and travel](../evidence/M8/encounter.md) in a two-pilot fixture. |
-| Next numbered step | **37 — [M8-B #35](https://github.com/kyaulabs/ngen/issues/35)**: resolve police response timing and pursuit policy before implementing enforcement. |
+| Last verified step | **37 — [M8-B #35](https://github.com/kyaulabs/ngen/issues/35)**: [bounded NPC response](../evidence/M8/police-response.md) and restart in the two-pilot fixture. |
+| Next numbered step | **38 — [M8-C #36](https://github.com/kyaulabs/ngen/issues/36)**: attribute indirect aggression and settle collateral rules. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -189,13 +189,12 @@ forged commands or economic duplication. Starter NPC jurisdiction remains bindin
 | Step | Done | Issue | Outcome |
 |---|---|---|---|
 | 36 | [x] | [M8-A #34](https://github.com/kyaulabs/ngen/issues/34) | Classify direct aggression and lock the acting pilot's inter-system travel for 60 simulation seconds. |
-| 37 | [ ] | [M8-B #35](https://github.com/kyaulabs/ngen/issues/35) | Dispatch and resolve one overwhelming NPC police response to criminal aggression. |
+| 37 | [x] | [M8-B #35](https://github.com/kyaulabs/ngen/issues/35) | Dispatch on the first offense, arrive after five simulation seconds and resolve by ten or earlier ship loss. |
 | 38 | [ ] | [M8-C #36](https://github.com/kyaulabs/ngen/issues/36) | Attribute indirect aggression and enforce explicit anti-exploit rules. |
 | 39 | [ ] | [M8-D #37](https://github.com/kyaulabs/ngen/issues/37) | Commit one player claim/capture/transfer through property and sovereignty rules. |
 | 40 | [ ] | [M8-E #38](https://github.com/kyaulabs/ngen/issues/38) | Run an adversarial security/sovereignty replay. |
 
-**Before 37/39:** resolve the issue's pursuit/escape/response timing and property/
-child-rights policy questions. **After 40:** accept the complete protected/lawless,
+**Before 39:** resolve the property and child-rights policy questions. **After 40:** accept the complete protected/lawless,
 police, causal attribution and durable-title replay with security/game-rule review.
 Zero unauthorized state mutation is required; zero victim damage is not the policy.
 
@@ -359,6 +358,8 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | B6 — integrated M7 acceptance | [Recovery](https://github.com/kyaulabs/ngen/pull/256), [corpus](https://github.com/kyaulabs/ngen/pull/257), [worker](https://github.com/kyaulabs/ngen/pull/258), [benchmark](https://github.com/kyaulabs/ngen/pull/261), [review](https://github.com/kyaulabs/ngen/pull/262) and [evidence index](../evidence/M7/acceptance.md) | Reconstructed 1,088,615 first commits. At `7953fd7` all six reserved-VM trials passed at 100 commands/s, worst p95 14.270 ms. Separate Pi reviews recommended acceptance for the declared scope. |
 
 | 36 — M8-A | [Encounter source](../../game/security/encounter.cpp) and [evidence](../evidence/M8/encounter.md) | The victim could leave immediately. Every accepted strike restarted only the actor's 3,600-tick lock. Reconnecting preserved defense; leaving or ending the encounter ended defense without erasing the case. Police and restart remain M8-B work. |
+
+| 37 — M8-B | [Encounter source](../../game/security/encounter.cpp) and [response drill](../evidence/M8/police-response.md) | The offense at tick 41, arrival at 341 and loss at 641 survived three process and PostgreSQL restarts. Two bounded responses drained with a full case log. This is not live game persistence. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
