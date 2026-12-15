@@ -65,6 +65,8 @@ class Arena {
     Arena(const Arena &) = delete;
     Arena &operator=(const Arena &) = delete;
     [[nodiscard]] Snapshot snapshot() const { return health_; }
+    // Owner-only scripted consequence. Returns true on the transition to loss.
+    [[nodiscard]] bool apply_hull_damage(Ship ship, unsigned amount);
     [[nodiscard]] std::variant<Impact, Reject> fire(TargetedShot shot);
     [[nodiscard]] std::optional<Reject> launch(ProjectileShot shot);
     // Resolve each accepted one-tick segment in admission order, exactly once.

@@ -169,8 +169,8 @@ jobs:
             game/world/factory_activation.cpp tests/factory_activation.cpp tests/factory_activation_probe.cpp
           clang-format-18 --dry-run --Werror game/security/*pp
           clang-tidy-18 '--header-filter=.*/game/security/.*' -p "build/flight-$PRESET" \
-            game/security/encounter.cpp tests/encounter.cpp
-          binaries=(physics_tests flight_tests flight_camera_tests flight_input_tests travel_tests encounter_tests factory_activation_probe)
+            game/security/encounter.cpp tests/encounter.cpp tests/police_probe.cpp
+          binaries=(physics_tests flight_tests flight_camera_tests flight_input_tests travel_tests encounter_tests police_probe factory_activation_probe)
           if [ "$PRESET" != debug ]; then
             clang-tidy-18 '-header-filter=.*/(game/quests|apps/quest_survey)/.*' -p "build/flight-$PRESET" game/quests/voyage.cpp tests/survey_voyage.cpp apps/quest_survey/console.cpp apps/server/main.cpp
             binaries+=(quest_voyage survey_voyage_tests ngen_server)
@@ -221,6 +221,9 @@ jobs:
             "$(command -v python3)" -B tests/factory_activation.py build/flight-release/factory_activation_probe \
               build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
               server/persistence/migrations
+          sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
+            "$(command -v python3)" -B tests/police_restart.py build/flight-release/police_probe \
+              "$RUNNER_TEMP/ngen-postgres/prefix/bin"
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
             "$(command -v python3)" -B tests/faction_outpost.py build/quest-release/faction_rule_probe \
               build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \

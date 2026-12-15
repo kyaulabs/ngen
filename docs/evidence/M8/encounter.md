@@ -26,4 +26,4 @@ Linux x86-64, Clang 23.1.4/libstdc++, C++20, CMake 4.4.5, Ninja 1.13.2 and the l
 
 A separate tools-disabled Pi session (`openai-codex/gpt-6.2-astra`) reviewed the source, dependencies, owner rules and tests. It found no blocking defect under the trusted host-binding assumption. This was static agent review, not human approval or a test rerun. Report SHA-256: `34f243f4e656b508149faf3060718f26fe078d40d7132bc151c5a3976ce65baf`.
 
-`cross` represents a committed change of system, not a running flight or a change to every `Journey` consumer. This fixture does not implement live Nullfield admission, police response, durable restart, indirect aggression or integrated M8 performance. The travel timer does not determine when a crime expires.
+`cross` represents a committed change of system, not a running flight or a change to every `Journey` consumer. M8-A alone did not implement police response or restart. The [M8-B follow-up](police-response.md) adds both at fixture scope. The travel timer does not determine when a crime expires. Live Nullfield admission, indirect aggression and integrated M8 performance remain separate.
