@@ -8,7 +8,8 @@
 #include <variant>
 
 namespace ngen::combat {
-enum class Ship : std::uint8_t { none, player, rival };
+// The third hull is for owner-resolved effects, outside the two-seat trace geometry.
+enum class Ship : std::uint8_t { none, player, rival, bystander };
 enum class Region : std::uint8_t { hull, targeted_mount, projectile_mount };
 struct Point {
     int x{}, y{}, z{};
@@ -23,7 +24,7 @@ struct Health {
     auto operator<=>(const Health &) const = default;
 };
 struct Snapshot {
-    Health player, rival;
+    Health player, rival, bystander{};
     auto operator<=>(const Snapshot &) const = default;
 };
 struct TargetedShot {

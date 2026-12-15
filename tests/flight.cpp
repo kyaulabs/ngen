@@ -544,6 +544,64 @@ TEST_CASE(
     }
 }
 
+TEST_CASE("a new ship cannot start with an object inside its field") {
+    ShipDefinition ship;
+    ship.hull.position_metres[0] = 12;
+    const std::array rock{physics::Box{{1, 1, 1}, {15.06, 0, 0}, 1000, false}};
+    const auto blocked = Flight::create(ship, rock);
+    REQUIRE(std::holds_alternative<Error>(blocked));
+    CHECK(std::get<Error>(blocked) == Error::busy);
+}
+
+TEST_CASE("restoring a resting field allows solver slop but never an embedded hull") {
+    const std::array station{physics::Box{{10, 10, 10}, {}, 1000, false}};
+    ShipDefinition ship;
+    const auto embedded = Flight::create_direct(ship, {}, station, {17});
+    REQUIRE(std::holds_alternative<Error>(embedded));
+    CHECK(std::get<Error>(embedded) == Error::busy);
+    const auto check_resting = [&](const physics::InitialMotion &motion) {
+        auto result = Flight::create_direct(ship, motion, station, {17});
+        REQUIRE(std::holds_alternative<std::unique_ptr<Flight>>(result));
+        auto &flight = *std::get<std::unique_ptr<Flight>>(result);
+        const auto first = flight.snapshot();
+        REQUIRE(std::holds_alternative<Snapshot>(flight.step()));
+        const auto reset = flight.reset();
+        REQUIRE(std::holds_alternative<Snapshot>(reset));
+        const auto &after = std::get<Snapshot>(reset);
+        CHECK(after.entity != first.entity);
+        CHECK(after.mode == Mode::direct);
+        CHECK(after.body.position_metres == first.body.position_metres);
+        CHECK(after.body.rotation_xyzw == first.body.rotation_xyzw);
+        CHECK(after.body.velocity_mps == first.body.velocity_mps);
+    };
+    ship.hull.position_metres = {12.06, 0, 0};
+    check_resting({.velocity_mps = {0, 3, 0}});
+    // Rotate the two-metre half-axis onto Y. An axis-aligned test would
+    // erroneously admit the first pose and reject the second.
+    const physics::InitialMotion turned{.rotation_xyzw = {0, 0, .70710678F, .70710678F}};
+    ship.hull.position_metres = {0, 11.5, 0};
+    const auto clipped = Flight::create_direct(ship, turned, station, {17});
+    REQUIRE(std::holds_alternative<Error>(clipped));
+    CHECK(std::get<Error>(clipped) == Error::busy);
+    ship.hull.position_metres = {11.06, 0, 0};
+    check_resting(turned);
+}
+
+TEST_CASE("the flight field deflects a fast approach before the hull touches a station") {
+    const std::array station{physics::Box{{1, 10, 10}, {8, 0, 0}, 1000, false}};
+    auto flight = std::get<std::unique_ptr<Flight>>(
+        Flight::create_direct({}, {.velocity_mps = {96, 4, 0}}, station, {}));
+    for (unsigned step = 0; step < 10; ++step) {
+        const auto body = std::get<Snapshot>(flight->step()).body;
+        CAPTURE(step, body.position_metres[0]);
+        REQUIRE(body.position_metres[0] < 5);
+    }
+    const auto body = flight->snapshot().body;
+    CHECK(body.velocity_mps[0] < -1);
+    CHECK(body.velocity_mps[0] > -96);
+    CHECK(body.velocity_mps[1] == Catch::Approx(4).margin(.01));
+}
+
 TEST_CASE(
     "declared static obstacles share the physical flight domain and survive an owning reset") {
     std::array obstacles{physics::Box{{1, 4, 4}, {8, 0, 0}, 1000, false}};
@@ -558,9 +616,19 @@ TEST_CASE(
         for (unsigned tick = 0; tick < 180; ++tick)
             REQUIRE(std::holds_alternative<Snapshot>(flight->step()));
         const auto stopped = flight->snapshot();
-        REQUIRE(stopped.body.position_metres[0] <= 5.25);
+        REQUIRE(stopped.body.position_metres[0] < 5);
         REQUIRE(stopped.body.position_metres[0] >= 4.9);
         REQUIRE(std::abs(stopped.body.velocity_mps[0]) < .3F);
+        ShipDefinition ship;
+        ship.hull.position_metres = stopped.body.position_metres;
+        const physics::InitialMotion motion{stopped.body.rotation_xyzw, stopped.body.velocity_mps,
+                                            stopped.body.angular_velocity_rps};
+        const std::array station{physics::Box{{1, 4, 4}, {8, 0, 0}, 1000, false}};
+        auto restored = Flight::create_direct(ship, motion, station, stopped.tick);
+        REQUIRE(std::holds_alternative<std::unique_ptr<Flight>>(restored));
+        const auto next = std::get<std::unique_ptr<Flight>>(restored)->step();
+        REQUIRE(std::holds_alternative<Snapshot>(next));
+        CHECK(std::get<Snapshot>(next).body.position_metres[0] < 5);
         REQUIRE(std::holds_alternative<Snapshot>(flight->reset()));
     }
 }

@@ -53,6 +53,8 @@ Point Arena::center(Ship ship) const {
 }
 
 Health &Arena::ship_health(Ship ship) {
+    if (ship == Ship::bystander)
+        return health_.bystander;
     return ship == Ship::player ? health_.player : health_.rival;
 }
 
@@ -94,7 +96,8 @@ Impact Arena::damage(Impact impact, unsigned amount) {
 }
 
 bool Arena::apply_hull_damage(Ship ship, unsigned amount) {
-    return valid(ship) && damage({Hit::ship, ship}, amount).applied != 0 && !ship_health(ship).hull;
+    return (valid(ship) || ship == Ship::bystander) &&
+           damage({Hit::ship, ship}, amount).applied != 0 && !ship_health(ship).hull;
 }
 
 std::variant<Impact, Reject> Arena::fire(TargetedShot shot) {
