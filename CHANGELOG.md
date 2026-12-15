@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.44.0](https://github.com/kyaulabs/ngen/releases/tag/v0.44.0)
+
+#### 🚀 Features
+
+- **security:** Resolve protected offenses with bounded npc responses ([033f212](https://github.com/kyaulabs/ngen/commit/033f212dc2dba57d21043f470ce5f0e595ea7323))
+
+- **security:** Resolve protected offenses with bounded npc responses (#267) ([d400842](https://github.com/kyaulabs/ngen/commit/d400842db29b647ee6e89a264c8560944bd221be))
+
 ### [0.43.0](https://github.com/kyaulabs/ngen/releases/tag/v0.43.0)
 
 #### 📝 Documentation
