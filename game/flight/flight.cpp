@@ -1,6 +1,7 @@
 #include <Jolt/Jolt.h>
 
 #include "flight/flight.hpp"
+#include <Jolt/Geometry/OrientedBox.h>
 #include <algorithm>
 #include <cmath>
 #include <thread>
@@ -8,6 +9,28 @@
 
 namespace ngen::flight {
 namespace {
+bool occupied(const physics::Box &hull, const physics::InitialMotion *initial,
+              const physics::Box &obstacle) {
+    // A restored ship can already be pressing against its field. Allow solver
+    // slop inside the field, but not an obstacle inside the actual rotated hull.
+    const auto &h = hull.half_extent_metres;
+    const auto margin = initial ? 0.0F : physics::World::buffer_metres;
+    const auto &p = hull.position_metres;
+    const auto &o = obstacle.position_metres;
+    const JPH::Vec3 offset{static_cast<float>(p[0] - o[0]), static_cast<float>(p[1] - o[1]),
+                           static_cast<float>(p[2] - o[2])};
+    auto rotation = JPH::Quat::sIdentity();
+    if (initial) {
+        const auto &q = initial->rotation_xyzw;
+        rotation = {q[0], q[1], q[2], q[3]};
+    }
+    const JPH::OrientedBox body{JPH::Mat44::sRotationTranslation(rotation, offset),
+                                JPH::Vec3{h[0] + margin, h[1] + margin, h[2] + margin}};
+    const auto &half = obstacle.half_extent_metres;
+    const JPH::Vec3 extent{half[0], half[1], half[2]};
+    return body.Overlaps(JPH::AABox{-extent, extent});
+}
+
 bool valid(const ShipDefinition &ship) {
     if (ship.rcs) {
         for (const auto &bank : ship.rcs->banks) {
@@ -345,6 +368,7 @@ Actuation actuate(const ShipDefinition &ship, const physics::BodyState &body,
 struct Flight::Impl {
     std::unique_ptr<physics::World> world;
     ShipDefinition ship;
+    std::optional<physics::InitialMotion> initial_motion;
     coordinates::Frame authored_frame;
     physics::BodyId body;
     Snapshot published;
@@ -380,7 +404,8 @@ Result<std::unique_ptr<Flight>> Flight::create_impl(const ShipDefinition &defini
     if (!valid(definition) || std::any_of(static_obstacles.begin(), static_obstacles.end(),
                                           [](const auto &box) { return box.dynamic; }))
         return Error::invalid;
-    auto created = physics::World::create(authored_origin, initial_tick);
+    auto created =
+        physics::World::create(authored_origin, initial_tick, physics::World::Contact::buffered);
     if (const auto *error = std::get_if<Error>(&created))
         return *error;
     auto world = std::get<std::unique_ptr<physics::World>>(std::move(created));
@@ -392,6 +417,8 @@ Result<std::unique_ptr<Flight>> Flight::create_impl(const ShipDefinition &defini
         const auto obstacle = world->add_box(description);
         if (const auto *error = std::get_if<Error>(&obstacle))
             return *error;
+        if (occupied(definition.hull, initial, description))
+            return Error::busy;
     }
     auto impl = std::make_unique<Impl>();
     impl->world = std::move(world);
@@ -401,8 +428,10 @@ Result<std::unique_ptr<Flight>> Flight::create_impl(const ShipDefinition &defini
     impl->body = std::get<physics::BodyId>(admitted);
     impl->published.entity = {0, 1};
     impl->published.tick = initial_tick;
-    if (initial)
+    if (initial) {
+        impl->initial_motion = *initial;
         impl->published.mode = Mode::direct;
+    }
     impl->published.body = std::get<physics::BodyState>(impl->world->state(impl->body));
     impl->published.frame = std::get<coordinates::Frame>(impl->world->frame());
     impl->authored_frame = impl->published.frame;
@@ -445,9 +474,10 @@ Result<Snapshot> Flight::reset() {
     const auto generation = next_generation(impl_->published.entity.generation);
     if (const auto *error = std::get_if<Error>(&generation))
         return *error;
+    const auto &motion = impl_->initial_motion;
     auto created =
-        Flight::create(impl_->ship, std::span(impl_->obstacles).first(impl_->obstacle_count),
-                       impl_->authored_frame.origin);
+        create_impl(impl_->ship, std::span(impl_->obstacles).first(impl_->obstacle_count),
+                    impl_->authored_frame.origin, {}, motion ? &*motion : nullptr);
     if (const auto *error = std::get_if<Error>(&created))
         return *error;
     auto replacement = std::get<std::unique_ptr<Flight>>(std::move(created));

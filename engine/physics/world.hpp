@@ -37,8 +37,13 @@ class World {
   public:
     static constexpr std::size_t body_capacity = 128;
     static constexpr unsigned ticks_per_second = 60;
+    // Buffered domains put a rebounding shell around each dynamic box. Its
+    // dimensions do not contribute to mass or inertia. No compound hulls.
+    enum class Contact : std::uint8_t { solid, buffered };
+    static constexpr float buffer_metres = .08F;
     [[nodiscard]] static Result<std::unique_ptr<World>> create(coordinates::Position origin = {},
-                                                               Tick initial_tick = {});
+                                                               Tick initial_tick = {},
+                                                               Contact contact = Contact::solid);
     ~World();
     World(const World &) = delete;
     World &operator=(const World &) = delete;

@@ -67,17 +67,38 @@ int main(int argc, char **argv) try {
         if (action == "strike") {
             if (game.strike(actor, at) != Result<Verdict>{Verdict::crime})
                 return 1;
+        } else if (action == "chain") {
+            const auto grant = std::get<Boundary>(game.permit(true));
+            if (game.act(actor, grant, {Source::drone, Ship::rival, Spread::chain}) !=
+                Result<Verdict>{Verdict::permitted})
+                return 1;
+        } else if (action == "handoff") {
+            if (!std::holds_alternative<Boundary>(game.assign_drone(Ship::bystander)))
+                return 1;
         } else if (action == "flee") {
             if (!std::holds_alternative<Boundary>(game.cross(victim, at, 2)))
                 return 1;
         } else if (action == "logout") {
             if (!game.disconnect(actor))
                 return 1;
-        } else if (action != "clock") {
+        } else if (action != "clock" && action != "trace") {
             return 2;
         }
         const auto unit = game.response(Ship::player).value_or(Response{});
         const auto hulls = game.health();
+        if (action == "trace") {
+            if (game.traces().empty() || game.crimes().empty())
+                return 1;
+            const auto &trace = game.traces().front();
+            const auto &crime = game.crimes().front();
+            std::cout << game.crimes().size() << ' ' << game.traces().size() << ' '
+                      << trace.primary.value << ' ' << trace.secondary.value << ' '
+                      << hulls.bystander.hull << ' ' << crime.cause << ' '
+                      << static_cast<unsigned>(crime.actor) << ' '
+                      << static_cast<unsigned>(crime.victim) << '\n'
+                      << std::flush;
+            continue;
+        }
         std::cout << game.crimes().size() << ' ' << unit.dispatched.value << ' '
                   << unit.arrived.value << ' ' << unit.resolved.value << ' ' << hulls.player.hull
                   << ' ' << hulls.rival.hull << ' ' << game.transfer_hold(Ship::player).has_value()

@@ -237,6 +237,11 @@ TEST_CASE("only a prepared destination can republish the vessel, exactly once") 
     const std::array occupied{physics::Box{{1, 1, 1}, {3.025, 0, 0}, 1000, false}};
     const travel::CollisionSite blocked{route.destination, route.collision_revision, occupied};
     CHECK(std::get<Error>(journey->arrive(arrival, 2, &blocked)) == Error::busy);
+    const std::array tight{physics::Box{{1, 1, 1}, {3.06, 0, 0}, 1000, false}};
+    const travel::CollisionSite clipped{route.destination, route.collision_revision, tight};
+    const auto squeezed = journey->arrive(arrival, 2, &clipped);
+    REQUIRE(std::holds_alternative<Error>(squeezed));
+    CHECK(std::get<Error>(squeezed) == Error::busy);
     auto dynamic = obstacles;
     dynamic[0].dynamic = true;
     const travel::CollisionSite malformed{route.destination, route.collision_revision, dynamic};

@@ -25,14 +25,34 @@ struct Response {
     Tick dispatched{}, arrived{}, resolved{};
     bool operator==(const Response &) const = default;
 };
+enum class Source : std::uint8_t { direct, drone, projectile, tractor };
+enum class Spread : std::uint8_t { none, splash, chain };
+struct Action {
+    Source source{};
+    combat::Ship target{};
+    Spread spread{};
+};
+struct Trace {
+    Boundary when;
+    std::uint32_t system{};
+    combat::Ship actor{};
+    Action action{};
+    Verdict verdict{};
+    Tick primary{}; // Tick of actual harm; zero for no harm.
+    combat::Ship collateral{};
+    std::optional<Verdict> collateral_verdict{};
+    Tick secondary{};
+    bool reserved{}; // Holds a case slot until the possible collateral harm resolves.
+};
 struct Crime {
     Boundary when;
     std::uint32_t system{};
     combat::Ship actor{}, victim{};
+    std::size_t cause{}; // One-based trace number; zero for a direct strike.
     bool operator==(const Crime &) const = default;
 };
 
-// One authority owns the fixed pair. Control comes from the authenticated
+// One authority owns three fixed seats. Control comes from the authenticated
 // session binding, never the player's command. Only the owner issues bindings.
 class Encounter {
   public:
@@ -41,26 +61,32 @@ class Encounter {
     Encounter &operator=(const Encounter &) = delete;
 
     // Owner operations. Rebinding a seat replaces its admission, not its pilot.
-    // advance resolves due police work before input on the new tick. Neither
-    // disconnect nor end removes a ship or cancels a dispatched response.
+    // At each due tick, police precede indirect effects, then new input.
+    // Disconnect and end cancel neither admitted work nor dispatched responses.
     [[nodiscard]] Result<Control> connect(combat::Ship ship);
     [[nodiscard]] bool disconnect(Control control);
     [[nodiscard]] Boundary boundary() const { return boundary_; }
     [[nodiscard]] Result<Boundary> advance(Tick tick);
     [[nodiscard]] Result<Boundary> end();
     [[nodiscard]] Result<Boundary> permit(bool enabled);
+    // Owner-only handoff of the fixture drone, not a ship title transfer.
+    [[nodiscard]] Result<Boundary> assign_drone(combat::Ship owner);
 
-    // One accepted action per pilot per tick, in owner order. Only the expected
-    // boundary and (for crossing) destination are pilot input. Every accepted
-    // direct strike prevents its actor from crossing for 60 simulation seconds.
+    // One accepted action per pilot per tick. strike addresses the original
+    // pair; act takes a host-validated action, never a caller-supplied actor,
+    // damage amount or collateral list. An action and each actual harm restart
+    // the actor's 60-second travel restriction.
     [[nodiscard]] Result<Verdict> strike(Control control, Boundary expected);
+    [[nodiscard]] Result<Verdict> act(Control control, Boundary expected, Action action);
     [[nodiscard]] Result<Boundary> cross(Control control, Boundary expected,
                                          std::uint32_t destination);
     [[nodiscard]] std::optional<Response> response(combat::Ship ship) const;
     // Recheck before a title change. No hold is not proof of ownership.
     [[nodiscard]] std::optional<Error> transfer_hold(combat::Ship ship) const;
     [[nodiscard]] combat::Snapshot health() const { return arena_->snapshot(); }
-    // Append-only direct offenses. The borrowed prefix lives with this owner.
+    // Both borrowed prefixes live with this owner. Cases are append-only;
+    // trace outcomes and reservations change as scheduled effects resolve.
+    [[nodiscard]] std::span<const Trace> traces() const { return {history_.data(), used_}; }
     [[nodiscard]] std::span<const Crime> crimes() const { return {cases_.data(), count_}; }
 
   private:
@@ -70,17 +96,30 @@ class Encounter {
         Control control{};
         Tick action{}, aggression{};
         std::optional<Response> response{};
+        std::uint64_t entered{1};
     };
     [[nodiscard]] Pilot *lookup(Control control);
+    [[nodiscard]] Pilot *seat(combat::Ship ship);
+    [[nodiscard]] bool alive(combat::Ship ship) const;
     void enforce(Pilot &pilot, Tick until);
-    [[nodiscard]] Verdict classify(travel::Security security, combat::Ship actor) const;
+    void step_to(Tick tick);
+    [[nodiscard]] Tick harm(const Trace &trace, combat::Ship victim);
+    void record(Pilot &actor, combat::Ship victim, std::size_t cause);
+    [[nodiscard]] Result<Verdict> admit(Pilot &actor, Action action);
+    [[nodiscard]] Verdict classify(travel::Security security, const Pilot &actor,
+                                   const Pilot &victim) const;
+    std::uint64_t defense_since_{1};
     bool permitted_{};
+    combat::Ship drone_owner_{combat::Ship::player};
     std::uint64_t admission_{};
     const travel::ConnectedSystems systems_ = travel::streaming_fixture(404);
-    Pilot player_{combat::Ship::player, systems_.starter_system};
-    Pilot rival_{combat::Ship::rival, systems_.starter_system};
+    std::array<Pilot, 3> pilots_{Pilot{combat::Ship::player, systems_.starter_system},
+                                 Pilot{combat::Ship::rival, systems_.starter_system},
+                                 Pilot{combat::Ship::bystander, systems_.starter_system}};
     std::unique_ptr<combat::Arena> arena_ = combat::Arena::create({});
     Boundary boundary_{{1}, 1, 1};
+    std::array<Trace, 8> history_{};
+    std::size_t used_{};
     std::array<Crime, 8> cases_{};
     std::size_t count_{};
 };

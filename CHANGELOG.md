@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.45.0](https://github.com/kyaulabs/ngen/releases/tag/v0.45.0)
+
+#### 🚀 Features
+
+- **security:** Attribute delayed harm and deflect ship contacts ([a3c4f42](https://github.com/kyaulabs/ngen/commit/a3c4f429668e2e27fd10d2a5d060b27d744fed08))
+
+- **security:** Attribute delayed harm and deflect ship contacts (#270) ([7ecff47](https://github.com/kyaulabs/ngen/commit/7ecff477039ec2831c5e7e05c0a61b158eacef07))
+
 ### [0.44.0](https://github.com/kyaulabs/ngen/releases/tag/v0.44.0)
 
 #### 🚀 Features
