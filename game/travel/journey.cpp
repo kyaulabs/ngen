@@ -37,24 +37,6 @@ bool at_berth(const ngen::flight::Snapshot &local, const ngen::flight::ShipDefin
                       local.torque_newton_metres[2]) <=
                .05F * std::ranges::min(ship.maximum_torque_newton_metres);
 }
-// Only stationary axis-aligned proxy boxes are admitted by Flight. Test the
-// authored arrival berth before constructing or publishing the destination.
-ngen::Result<std::monostate> clear_berth(const ngen::physics::Box &hull,
-                                         std::span<const ngen::physics::Box> obstacles) {
-    if (obstacles.size() >= ngen::physics::World::body_capacity)
-        return ngen::Error::capacity;
-    for (const auto &box : obstacles) {
-        bool separated = false;
-        for (std::size_t i = 0; i < hull.half_extent_metres.size(); ++i) {
-            const auto reach =
-                static_cast<double>(hull.half_extent_metres[i]) + box.half_extent_metres[i] + .05;
-            separated |= std::abs(box.position_metres[i]) > reach;
-        }
-        if (!separated)
-            return ngen::Error::busy;
-    }
-    return std::monostate{};
-}
 } // namespace
 
 namespace ngen::travel {
@@ -71,9 +53,6 @@ Result<std::unique_ptr<Journey>> Journey::create(const Route &route,
                                                  Tick initial_tick) {
     if (!route.collision_revision || ship.hull.position_metres != std::array<double, 3>{})
         return Error::invalid;
-    const auto clear = clear_berth(ship.hull, obstacles);
-    if (const auto *error = std::get_if<Error>(&clear))
-        return *error;
     const auto path = Trajectory::create(route.source, route.destination, route.duration_ticks);
     if (const auto *error = std::get_if<Error>(&path))
         return *error;
@@ -205,9 +184,6 @@ Result<Snapshot> Journey::arrive(const Command &command, std::uint64_t trip,
     if (trip != state_.trip || site->revision != route_.collision_revision ||
         site->origin != route_.destination)
         return Error::stale;
-    const auto clear = clear_berth(ship_.hull, site->obstacles);
-    if (const auto *error = std::get_if<Error>(&clear))
-        return *error;
     try {
         auto prepared = flight::Flight::create(ship_, site->obstacles, site->origin, state_.tick);
         if (const auto *error = std::get_if<Error>(&prepared))

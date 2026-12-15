@@ -77,8 +77,8 @@ struct Snapshot {
 class Flight {
   public:
     static constexpr std::size_t command_capacity = 64;
-    // Copy at most127 static contact proxies into the same bounded domain.
-    // Failed preparation publishes no Flight; reset preserves the copied preset.
+    // Copy at most 127 static proxies. Buffered contact deflects the hull;
+    // an occupied starting field returns busy. Reset retains the preset.
     [[nodiscard]] static Result<std::unique_ptr<Flight>>
     create(const ShipDefinition &definition, std::span<const physics::Box> static_obstacles = {},
            coordinates::Position authored_origin = {}, Tick initial_tick = {});
@@ -99,8 +99,8 @@ class Flight {
     // Navigation and positional commands remain in the initial authored basis.
     [[nodiscard]] Result<Snapshot> rebase(coordinates::FrameStamp expected,
                                           coordinates::Position origin);
-    // Replace the physical scene only after successful preparation, advance the
-    // entity generation and discard queued intents and prior pilot input.
+    // Rebuild at tick zero with the original placement and initial motion.
+    // On success advance the generation and discard pending and prior input.
     [[nodiscard]] Result<Snapshot> reset();
     [[nodiscard]] Snapshot snapshot() const;
 

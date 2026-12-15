@@ -94,12 +94,21 @@ struct World::Impl {
     std::array<JPH::Ref<JPH::TwoBodyConstraint>, body_capacity> constraints{};
     std::size_t constraint_count{};
     bool failed{};
+    const Contact contact;
     // Destroy the system before its borrowed filters, scratch and job owner.
     JPH::PhysicsSystem physics;
-    Impl(std::uint64_t id, const coordinates::Position &origin, Tick initial_tick)
-        : frame{.stamp = {id, 1, initial_tick}, .origin = origin} {
+    Impl(std::uint64_t id, const coordinates::Position &origin, Tick initial_tick, Contact mode)
+        : frame{.stamp = {id, 1, initial_tick}, .origin = origin}, contact(mode) {
         physics.Init(body_capacity, 0, 8192, 4096, broadphase, object_broadphase, object_pair);
         physics.SetGravity(JPH::Vec3::sZero());
+        if (contact == Contact::buffered) {
+            auto settings = physics.GetPhysicsSettings();
+            // Keep translation before a sweep and allowed penetration inside
+            // the shell even for the largest admitted box (256 m half extent).
+            settings.mLinearCastThreshold = .0001F;
+            settings.mLinearCastMaxPenetration = .0001F;
+            physics.SetPhysicsSettings(settings);
+        }
     }
     ~Impl() {
         for (std::size_t i = 0; i < constraint_count; ++i) {
@@ -121,7 +130,10 @@ struct World::Impl {
 };
 World::World(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 World::~World() = default;
-Result<std::unique_ptr<World>> World::create(coordinates::Position origin, Tick initial_tick) {
+Result<std::unique_ptr<World>> World::create(coordinates::Position origin, Tick initial_tick,
+                                             Contact contact) {
+    if (contact != Contact::solid && contact != Contact::buffered)
+        return Error::invalid;
     const auto canonical = coordinates::normalize(origin);
     if (const auto *error = std::get_if<Error>(&canonical))
         return *error;
@@ -136,7 +148,7 @@ Result<std::unique_ptr<World>> World::create(coordinates::Position origin, Tick 
                 return Error::overflow;
         } while (!domains.compare_exchange_weak(domain, domain + 1));
         return std::unique_ptr<World>(
-            new World(std::make_unique<Impl>(domain + 1, origin, initial_tick)));
+            new World(std::make_unique<Impl>(domain + 1, origin, initial_tick, contact)));
     } catch (const std::bad_alloc &) {
         return Error::capacity;
     }
@@ -199,7 +211,8 @@ Result<BodyId> World::add_shape(const Box &description, bool two_sections,
                                                         : authored_position_limit;
     if (!std::all_of(description.half_extent_metres.begin(), description.half_extent_metres.end(),
                      [](float v) { return v >= .1F && v <= 256; }) ||
-        (two_sections && description.half_extent_metres[0] > 250) ||
+        (two_sections &&
+         (description.half_extent_metres[0] > 250 || impl_->contact == Contact::buffered)) ||
         (placement == Placement::restored && !description.dynamic) ||
         !position_fits(description.position_metres, limit) || !std::isfinite(description.mass_kg) ||
         description.mass_kg < 1 || description.mass_kg > 1e12)
@@ -228,6 +241,8 @@ Result<BodyId> World::add_shape(const Box &description, bool two_sections,
     settings.mObjectLayer = description.dynamic ? 1 : 0;
     // The native body settings own the shape from construction to admission.
     // The compound's children are colliders of that one body, not separate bodies.
+    settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+    settings.mMassPropertiesOverride.mMass = static_cast<float>(description.mass_kg);
     if (two_sections) {
         const auto x = half.GetX();
         auto *sections = new JPH::StaticCompoundShapeSettings;
@@ -236,14 +251,18 @@ Result<BodyId> World::add_shape(const Box &description, bool two_sections,
         sections->AddShape({x, 0, 0}, JPH::Quat::sIdentity(), new JPH::BoxShape(half));
         if (!settings.ConvertShapeSettings().IsValid())
             return Error::invalid;
+    } else if (description.dynamic && impl_->contact == Contact::buffered) {
+        settings.SetShape(new JPH::BoxShape(half + JPH::Vec3::sReplicate(buffer_metres)));
+        settings.mRestitution = .25F;
+        settings.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
+        settings.mMassPropertiesOverride.SetMassAndInertiaOfSolidBox(half * 2, 1000);
+        settings.mMassPropertiesOverride.ScaleToMass(static_cast<float>(description.mass_kg));
     } else {
         settings.SetShape(new JPH::BoxShape(half));
     }
-    settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
-    settings.mMassPropertiesOverride.mMass = static_cast<float>(description.mass_kg);
     settings.mLinearDamping = settings.mAngularDamping = 0;
     settings.mAllowSleeping = false;
-    settings.mFriction = settings.mRestitution = 0;
+    settings.mFriction = 0;
     settings.mMotionQuality = JPH::EMotionQuality::LinearCast;
     const auto native = impl_->physics.GetBodyInterface().CreateAndAddBody(
         settings,

@@ -10,6 +10,35 @@
 using namespace ngen;
 using namespace ngen::physics;
 
+TEST_CASE("opposed ship fields rebound and a forced ship cannot crush another into debris") {
+    auto world = std::get<std::unique_ptr<World>>(World::create({}, {}, World::Contact::buffered));
+    const auto a = std::get<BodyId>(
+        world->add_box({.position_metres = {-5, 0, 0}}, {.velocity_mps = {100, 0, 0}}));
+    const auto b = std::get<BodyId>(
+        world->add_box({.position_metres = {5, 0, 0}}, {.velocity_mps = {-100, 0, 0}}));
+    const auto position = [&](BodyId id) { return std::get<BodyState>(world->state(id)); };
+    for (unsigned step = 0; step < 6; ++step) {
+        REQUIRE(std::holds_alternative<Tick>(world->step()));
+        REQUIRE(position(b).position_metres[0] - position(a).position_metres[0] > 2);
+    }
+    CHECK(position(a).velocity_mps[0] < 0);
+    CHECK(position(b).velocity_mps[0] > 0);
+    world = std::get<std::unique_ptr<World>>(World::create({}, {}, World::Contact::buffered));
+    const auto pushed = std::get<BodyId>(world->add_box({}));
+    const auto other = std::get<BodyId>(world->add_box({.position_metres = {3, 0, 0}}));
+    REQUIRE(std::holds_alternative<BodyId>(
+        world->add_box({.position_metres = {6, 0, 0}, .dynamic = false})));
+    for (unsigned step = 0; step < 180; ++step) {
+        REQUIRE(std::holds_alternative<std::monostate>(world->apply(pushed, {6000, 0, 0})));
+        REQUIRE(std::holds_alternative<Tick>(world->step()));
+        CAPTURE(step);
+        REQUIRE(position(other).position_metres[0] - position(pushed).position_metres[0] > 2);
+        REQUIRE(position(other).position_metres[0] < 4);
+    }
+    CHECK(position(other).position_metres[0] > 3.8);
+    CHECK(std::abs(position(pushed).velocity_mps[0]) < .3F);
+}
+
 TEST_CASE("cosmetic particles follow a live physics frame without changing the hull trajectory",
           "[particles]") {
     auto world = std::get<std::unique_ptr<World>>(World::create());

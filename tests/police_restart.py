@@ -22,7 +22,7 @@ def recover(db, owner):
 
 
 def commit(db, owner, seq, tick, action):
-    if action not in ('strike', 'flee', 'logout', 'clock'):
+    if action not in ('strike', 'flee', 'logout', 'clock', 'chain', 'handoff', 'trace'):
         raise ValueError('unknown encounter event')
     seq, tick = int(seq), int(tick)
     key = (tick, action)
@@ -50,7 +50,8 @@ def verify(db, probe):
     db.query('''CREATE TABLE police_v1 (
         seq integer PRIMARY KEY CHECK (seq BETWEEN 1 AND 16),
         tick bigint NOT NULL CHECK (tick > 0),
-        action text NOT NULL CHECK (action IN ('strike', 'flee', 'logout', 'clock')),
+        action text NOT NULL CHECK (action IN ('strike', 'flee', 'logout', 'clock',
+                                               'chain', 'handoff', 'trace')),
         receipt text NOT NULL CHECK (length(receipt) BETWEEN 1 AND 256))''')
     # Cases, dispatch/arrival/closure ticks, both hulls, offender hold, encounter.
     with session((probe,)) as owner:
@@ -80,6 +81,31 @@ def verify(db, probe):
         expect(commit(db, owner, 9, 5000, 'clock'), closed)
         expect(db.query('SELECT count(*) FROM police_v1'), '9')
     print('Three process/database restarts, one offense at 41, arrival 341, loss 641')
+
+    # Independent scenario. Retry after a handoff, then replay the committed
+    # primary while discarding speculative collateral from the previous owner.
+    db.query('TRUNCATE police_v1')
+    with session((probe,)) as owner:
+        order = commit(db, owner, 1, 91, 'chain')
+        expect(order, (0, 0, 0, 0, 100, 100, 1, 1))
+        commit(db, owner, 2, 91, 'handoff')
+        commit(db, owner, 3, 91, 'logout')
+        expect(commit(db, owner, 4, 92, 'clock'), (0, 0, 0, 0, 100, 80, 1, 1))
+        # Cases, trace count, primary, secondary, third hull, cause, actor and victim.
+        result = (1, 1, 92, 93, 80, 1, 1, 3)
+        expect(apply(owner, 93, 'trace'), result)
+        interrupt(db, owner)
+    with session((probe,)) as owner:
+        recover(db, owner)
+        expect(commit(db, owner, 1, 91, 'chain'), order)
+        expect(commit(db, owner, 5, 93, 'trace'), result)
+        interrupt(db, owner)
+    with session((probe,)) as owner:
+        recover(db, owner)
+        expect(commit(db, owner, 5, 93, 'trace'), result)
+        expect(commit(db, owner, 6, 693, 'clock'), (1, 93, 393, 693, 0, 80, 1, 1))
+        expect(commit(db, owner, 7, 693, 'trace'), result)
+    print('Two chain restarts, handoff at 91, primary 92, collateral 93, original actor lost 693')
 
 
 if __name__ == '__main__':
