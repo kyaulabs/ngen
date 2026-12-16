@@ -225,6 +225,10 @@ jobs:
             "$(command -v python3)" -B tests/police_restart.py build/flight-release/police_probe \
               "$RUNNER_TEMP/ngen-postgres/prefix/bin"
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
+            "$(command -v python3)" -B tests/security_replay.py build/flight-release/police_probe \
+              build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
+              server/persistence/migrations
+          sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
             "$(command -v python3)" -B tests/faction_outpost.py build/quest-release/faction_rule_probe \
               build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
               server/persistence/migrations
