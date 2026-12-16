@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **40 — [M8-E #38](https://github.com/kyaulabs/ngen/issues/38)**: [security and sovereignty replay](../evidence/M8/security-replay.md) across three forced restarts. |
-| Next numbered step | **41 — [M9-A #39](https://github.com/kyaulabs/ngen/issues/39)**: pin the seeded fleet workload and its expected activity before measuring it. |
+| Last verified step | **41 — [M9-A #39](https://github.com/kyaulabs/ngen/issues/39)**: [seeded fleet activity](../evidence/M9/seeded-fleet.md) in sparse and dense traffic. |
+| Next numbered step | **42 — [M9-B #40](https://github.com/kyaulabs/ngen/issues/40)**: verify explicit admission and saturation policy at each bounded fleet resource. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -200,7 +200,7 @@ forged commands or economic duplication. Starter NPC jurisdiction remains bindin
 
 | Step | Done | Issue | Outcome |
 |---|---|---|---|
-| 41 | [ ] | [M9-A #39](https://github.com/kyaulabs/ngen/issues/39) | Encode the complete fleet workload as a seeded scenario. |
+| 41 | [x] | [M9-A #39](https://github.com/kyaulabs/ngen/issues/39) | Encode the complete fleet workload as a seeded scenario. |
 | 42 | [ ] | [M9-B #40](https://github.com/kyaulabs/ngen/issues/40) | Apply explicit admission and saturation policy at every bounded fleet resource. |
 | 43 | [ ] | [M9-C #41](https://github.com/kyaulabs/ngen/issues/41) | Deploy one controllable fighter and transfer pilot control through a versioned lease. |
 | 44 | [ ] | [M9-D #42](https://github.com/kyaulabs/ngen/issues/42) | Remove the largest measured fleet bottleneck without changing semantics. |
@@ -366,6 +366,8 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 40 — M8-E | [Replay](../../tests/security_replay.py) and [evidence](../evidence/M8/security-replay.md) | Three restarts retained five cases, two wrecks, one title change, one extraction and one commendation. Missing the last acknowledged crime failed recovery. This is not the integrated timing gate. |
 
 | After 40 — M8 | [Integrated evidence](../evidence/M8/acceptance.md) and [peer results](../evidence/M8/security-peers.csv) | All 32 clients converged. No late finishes in 108,000 steps. The protected instances delivered 48,000 police views; the lawless instances delivered none. This is not a shared fleet or production service. |
+
+| 41 — M9-A | [Seeded scenario](../../benchmarks/fleet/scenario.cpp) and [activity checks](../evidence/M9/seeded-fleet.md) | Both densities kept 200 primary ships, 800 additional fighters and 10,000 damaging pulses active. Each resolved 120,000 pulses and published 1,536 views. Dense traffic slowed travel without contact damage. No B7 timing or capacity claim. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
