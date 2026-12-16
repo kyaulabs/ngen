@@ -426,6 +426,75 @@ TEST_CASE(
             Catch::Approx(.1).margin(1e-6));
 }
 
+TEST_CASE("one buffered domain keeps a thousand hulls and five thousand obstructions live",
+          "[fleet]") {
+    constexpr auto field = World::Contact::buffered;
+    REQUIRE(std::get<Error>(World::create({}, {}, field, 0)) == Error::invalid);
+    REQUIRE(std::get<Error>(World::create({}, {}, field, 6001)) == Error::invalid);
+    auto world = std::get<std::unique_ptr<World>>(World::create({}, {}, field, 6000));
+    BodyId first{}, last{};
+    for (unsigned i = 0; i < 6000; ++i) {
+        CAPTURE(i);
+        const auto row = i / 100;
+        const auto body = world->add_box(
+            {.position_metres = {4.0 * (i % 100), 4.0 * row, 0}, .dynamic = i < 1000});
+        REQUIRE(std::holds_alternative<BodyId>(body));
+        if (!i)
+            first = std::get<BodyId>(body);
+        last = std::get<BodyId>(body);
+    }
+    REQUIRE(world->add_box({}) == Result<BodyId>{Error::capacity});
+    REQUIRE(world->step() == Result<Tick>{Tick{1}});
+    const auto frame = std::get<coordinates::Frame>(world->frame());
+    REQUIRE(
+        std::holds_alternative<coordinates::Frame>(world->rebase(frame.stamp, {{{0, 8}, {}, {}}})));
+    CHECK(std::get<BodyState>(world->state(first)).position_metres[0] == -8);
+    CHECK(std::get<BodyState>(world->state(last)).position_metres[0] == 388);
+}
+
+TEST_CASE("a lost hull gives its slot but not its identity to the next ship", "[fleet]") {
+    auto world =
+        std::get<std::unique_ptr<World>>(World::create({}, {}, World::Contact::buffered, 2));
+    const auto wall =
+        std::get<BodyId>(world->add_box({.position_metres = {10, 0, 0}, .dynamic = false}));
+    const auto lost = std::get<BodyId>(world->add_box({}));
+    REQUIRE(std::holds_alternative<std::monostate>(world->apply(lost, {1000, 0, 0})));
+    CHECK(world->retire(wall) == Result<std::monostate>{Error::invalid});
+    REQUIRE(world->retire(lost) == Result<std::monostate>{std::monostate{}});
+    REQUIRE(world->retire(lost) == Result<std::monostate>{Error::stale});
+    const auto entry = world->add_box({.position_metres = {-10, 0, 0}});
+    REQUIRE(std::holds_alternative<BodyId>(entry));
+    const auto fresh = std::get<BodyId>(entry);
+    CHECK(fresh.slot == lost.slot);
+    CHECK(fresh.generation > lost.generation);
+    CHECK(world->apply(lost, {500, 0, 0}) == Result<std::monostate>{Error::stale});
+    REQUIRE(world->step() == Result<Tick>{Tick{1}});
+    CHECK(std::get<BodyState>(world->state(fresh)).velocity_mps[0] == 0);
+    CHECK(std::get<BodyState>(world->state(wall)).position_metres[0] == 10);
+    REQUIRE(std::holds_alternative<std::monostate>(world->constrain_distance(fresh, wall, 20)));
+    CHECK(world->retire(fresh) == Result<std::monostate>{Error::busy});
+}
+
+TEST_CASE("a one-sided replacement cannot enter a rotated neighbour's buffered hull", "[fleet]") {
+    auto world =
+        std::get<std::unique_ptr<World>>(World::create({}, {}, World::Contact::buffered, 3));
+    const Box entry{{6, 3, 3}, {}, 12000};
+    REQUIRE(std::holds_alternative<BodyId>(
+        world->add_box({.position_metres = {-12, 0, 0}, .dynamic = false})));
+    const auto lost = std::get<BodyId>(world->add_box({{6, 3, 3}, {-4, 0, 0}, 12000}));
+    // The centers clear 12.16 m, but rotation brings the survivor's corner inside the entry.
+    const auto survivor = std::get<BodyId>(
+        world->add_box({{6, 3, 3}, {12.5, 0, 0}, 12000}, {{0, 0, .258819F, .965926F}}));
+    REQUIRE(world->step() == Result<Tick>{Tick{1}});
+    REQUIRE(world->retire(lost) == Result<std::monostate>{std::monostate{}});
+    REQUIRE(world->add_clear_box(entry) == Result<BodyId>{Error::busy});
+    REQUIRE(std::holds_alternative<BodyState>(world->state(survivor)));
+    CHECK(world->add_clear_box({{6, 3, 3}, {-4.95, 0, 0}, 12000}) == Result<BodyId>{Error::busy});
+    const auto fresh = std::get<BodyId>(world->add_clear_box({{6, 3, 3}, {-2, 0, 0}, 12000}));
+    CHECK(fresh.slot == lost.slot);
+    CHECK(fresh.generation == lost.generation + 1);
+}
+
 TEST_CASE("local body capacity rejects excess admission without replacing existing bodies") {
     auto world = std::get<std::unique_ptr<World>>(World::create());
     std::array<BodyId, World::body_capacity> ids{};
