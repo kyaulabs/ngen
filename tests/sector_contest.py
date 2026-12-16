@@ -13,7 +13,7 @@ from economy_pitr import provision
 from portable_recovery import json_arg, refuses
 
 
-def verify(db, migrations):
+def setup(db, migrations):
     fleet = provision(db, migrations)
     run(*db.prefix, '-f', migrations / '009_sovereignty.sql')
     db.query(f'''
@@ -37,6 +37,11 @@ def verify(db, migrations):
     ''')
     worker = (*db.prefix[:-3], 'title_worker', '-d', 'postgres')
     arbiter = (*db.prefix[:-3], 'arbiter', '-d', 'postgres')
+    return fleet, worker, arbiter
+
+
+def verify(db, migrations):
+    fleet, worker, arbiter = setup(db, migrations)
 
     def resolve(op, version, contest, winner, *, sector=12, registrar=1):
         sql = f'SELECT {SCHEMA}.resolve({op},{registrar},{sector},{version},{contest},{winner})'

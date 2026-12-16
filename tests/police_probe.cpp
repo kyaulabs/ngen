@@ -64,16 +64,29 @@ int main(int argc, char **argv) try {
         if (tick != game.boundary().tick && !std::holds_alternative<Boundary>(game.advance(tick)))
             return 1;
         const auto at = game.boundary();
-        if (action == "strike") {
-            if (game.strike(actor, at) != Result<Verdict>{Verdict::crime})
+        if (action == "strike" || action == "duel") {
+            const auto expected = action == "strike" ? Verdict::crime : Verdict::lawless;
+            if (game.strike(actor, at) != Result<Verdict>{expected})
                 return 1;
-        } else if (action == "chain") {
-            const auto grant = std::get<Boundary>(game.permit(true));
+        } else if (action == "defend") {
+            if (game.strike(victim, at) != Result<Verdict>{Verdict::defense})
+                return 1;
+        } else if (action == "chain" || action == "drone") {
+            const bool legal = action == "chain";
+            const auto grant = legal ? std::get<Boundary>(game.permit(true)) : at;
             if (game.act(actor, grant, {Source::drone, Ship::rival, Spread::chain}) !=
-                Result<Verdict>{Verdict::permitted})
+                Result<Verdict>{legal ? Verdict::permitted : Verdict::crime})
                 return 1;
         } else if (action == "handoff") {
             if (!std::holds_alternative<Boundary>(game.assign_drone(Ship::bystander)))
+                return 1;
+        } else if (action == "out" || action == "home") {
+            const auto system = action == "out" ? 2U : 1U;
+            if (!std::holds_alternative<Boundary>(game.cross(actor, at, system)) ||
+                !std::holds_alternative<Boundary>(game.cross(victim, game.boundary(), system)))
+                return 1;
+        } else if (action == "blocked") {
+            if (game.cross(actor, at, 1) != Result<Boundary>{Error::busy})
                 return 1;
         } else if (action == "flee") {
             if (!std::holds_alternative<Boundary>(game.cross(victim, at, 2)))
@@ -81,22 +94,28 @@ int main(int argc, char **argv) try {
         } else if (action == "logout") {
             if (!game.disconnect(actor))
                 return 1;
+        } else if (action == "retired") {
+            for (const auto binding : {actor, Control{UINT64_MAX}})
+                if (game.act(binding, at, {Source::direct, Ship::bystander}) !=
+                    Result<Verdict>{Error::stale})
+                    return 1;
         } else if (action != "clock" && action != "trace") {
             return 2;
         }
+        // No scripted action in this probe authorizes pursuing either victim.
+        if (game.response(Ship::rival) || game.response(Ship::bystander))
+            return 1;
         const auto unit = game.response(Ship::player).value_or(Response{});
         const auto hulls = game.health();
         if (action == "trace") {
-            if (game.traces().empty() || game.crimes().empty())
-                return 1;
-            const auto &trace = game.traces().front();
-            const auto &crime = game.crimes().front();
-            std::cout << game.crimes().size() << ' ' << game.traces().size() << ' '
-                      << trace.primary.value << ' ' << trace.secondary.value << ' '
-                      << hulls.bystander.hull << ' ' << crime.cause << ' '
-                      << static_cast<unsigned>(crime.actor) << ' '
-                      << static_cast<unsigned>(crime.victim) << '\n'
-                      << std::flush;
+            std::cout << hulls.bystander.hull << ' ' << game.traces().size();
+            for (const auto &trace : game.traces())
+                std::cout << ' ' << trace.primary.value << ' ' << trace.secondary.value;
+            for (const auto &crime : game.crimes())
+                std::cout << ' ' << crime.when.tick.value << ' ' << crime.system << ' '
+                          << static_cast<unsigned>(crime.actor) << ' '
+                          << static_cast<unsigned>(crime.victim) << ' ' << crime.cause;
+            std::cout << '\n' << std::flush;
             continue;
         }
         std::cout << game.crimes().size() << ' ' << unit.dispatched.value << ' '

@@ -1,4 +1,21 @@
 ## 📜 Changelog
+### [0.46.1](https://github.com/kyaulabs/ngen/releases/tag/v0.46.1)
+
+#### 📝 Documentation
+
+- **security:** Record bounded m8 acceptance and peer results ([004966c](https://github.com/kyaulabs/ngen/commit/004966c24d46c6d87c0ebd33a027d66c39bca064))
+
+
+#### 🧪 Tests
+
+- **security:** Replay protected losses alongside contested titles ([dcfec28](https://github.com/kyaulabs/ngen/commit/dcfec28af09f8237e490a262b761117270917494))
+
+- **security:** Replay protected losses alongside contested titles (#276) ([c013ce3](https://github.com/kyaulabs/ngen/commit/c013ce32724f7e066a8f2b4ddcc74226f70ba306))
+
+- **net:** Measure saturated security rules with replicated flight ([afbc837](https://github.com/kyaulabs/ngen/commit/afbc837afcdc3785c7084ead6a2b631ed52af48d))
+
+- **net:** Verify m8 security cadence and police replication (#277) ([a02ad5a](https://github.com/kyaulabs/ngen/commit/a02ad5affe839b10c8860c08e62a8b520e7d1abc))
+
 ### [0.46.0](https://github.com/kyaulabs/ngen/releases/tag/v0.46.0)
 
 #### 🚀 Features
