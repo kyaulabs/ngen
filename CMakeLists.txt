@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(NGEN VERSION 0.45.0 LANGUAGES CXX)
+project(NGEN VERSION 0.46.0 LANGUAGES CXX)
 include(CTest)
 find_package(enkiTS CONFIG REQUIRED)
 find_package(Threads REQUIRED)
@@ -78,6 +78,9 @@ if(NGEN_BUILD_PERSISTENCE)
     add_test(NAME durable_property COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/durable_property.py
       "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
       "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
+    add_test(NAME sector_contest COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/sector_contest.py
+      "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
     add_test(NAME durable_market COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/durable_market.py
       "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
       "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
@@ -99,7 +102,7 @@ if(NGEN_BUILD_PERSISTENCE)
     add_test(NAME economy_faults COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/economy_faults.py
       "$<TARGET_FILE:durable_transfer_probe>" "${NGEN_POSTGRES_BIN}"
       "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
-    set_tests_properties(durable_transfer portable_recovery durable_property durable_market offline_manufacturing
+    set_tests_properties(durable_transfer portable_recovery durable_property sector_contest durable_market offline_manufacturing
       market_recovery durable_wrecks economy_pitr economy_corpus_smoke economy_faults PROPERTIES TIMEOUT 90)
   endif()
 endif()

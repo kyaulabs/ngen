@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **38 — [M8-C #36](https://github.com/kyaulabs/ngen/issues/36)**: [indirect aggression and ship separation](../evidence/M8/indirect-aggression.md) in bounded fixtures. |
-| Next numbered step | **39 — [M8-D #37](https://github.com/kyaulabs/ngen/issues/37)**: resolve property and child rights before implementing player sovereignty. |
+| Last verified step | **39 — [M8-D #37](https://github.com/kyaulabs/ngen/issues/37)**: [lawless sector contests](../evidence/M8/sector-contests.md) with independent child titles and grants. |
+| Next numbered step | **40 — [M8-E #38](https://github.com/kyaulabs/ngen/issues/38)**: run an adversarial security and sovereignty replay. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -191,10 +191,10 @@ forged commands or economic duplication. Starter NPC jurisdiction remains bindin
 | 36 | [x] | [M8-A #34](https://github.com/kyaulabs/ngen/issues/34) | Classify direct aggression and lock the acting pilot's inter-system travel for 60 simulation seconds. |
 | 37 | [x] | [M8-B #35](https://github.com/kyaulabs/ngen/issues/35) | Dispatch on the first offense, arrive after five simulation seconds and resolve by ten or earlier ship loss. |
 | 38 | [x] | [M8-C #36](https://github.com/kyaulabs/ngen/issues/36) | Attribute indirect aggression and enforce explicit anti-exploit rules. |
-| 39 | [ ] | [M8-D #37](https://github.com/kyaulabs/ngen/issues/37) | Commit one player claim/capture/transfer through property and sovereignty rules. |
+| 39 | [x] | [M8-D #37](https://github.com/kyaulabs/ngen/issues/37) | Commit one player claim/capture/transfer through property and sovereignty rules. |
 | 40 | [ ] | [M8-E #38](https://github.com/kyaulabs/ngen/issues/38) | Run an adversarial security/sovereignty replay. |
 
-**Before 39:** resolve the property and child-rights policy questions. **After 40:** accept the complete protected/lawless,
+**After 40:** accept the complete protected/lawless,
 police, causal attribution and durable-title replay with security/game-rule review.
 Zero unauthorized state mutation is required; zero victim damage is not the policy.
 
@@ -362,6 +362,8 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 37 — M8-B | [Encounter source](../../game/security/encounter.cpp) and [response drill](../evidence/M8/police-response.md) | The offense at tick 41, arrival at 341 and loss at 641 survived three process and PostgreSQL restarts. Two bounded responses drained with a full case log. This is not live game persistence. |
 
 | 38 — M8-C | [Attribution](../../game/security/encounter.cpp), [flight](../../game/flight/flight.cpp) and [evidence](../evidence/M8/indirect-aggression.md) | Permission stayed with each original opponent. Drone handoff and restart preserved one collateral case against the original pilot. Buffered box contacts deflected ships without collision damage. |
+
+| 39 — M8-D | [Sector contests](../../server/persistence/migrations/009_sovereignty.sql) and [evidence](../evidence/M8/sector-contests.md) | Only a lawless sector can be captured. The verified outcome, surrender and voluntary transfer raced for one title change. Eight restarts and staging replay retained grants, child rights and resource accounting. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
