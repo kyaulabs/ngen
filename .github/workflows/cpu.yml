@@ -200,7 +200,7 @@ jobs:
             net_sessions_tests dev_issuer_tests flight_protocol_tests pilot_authority_tests pilot_prediction_tests replication_tests
           sudo unshare --net -- sh -eu -c '
             ip link set lo up
-            runuser -u "$1" -- "$2" --preset transport-release -R "^(net_sessions|net_adverse_smoke|dev_issuer|flight_protocol|pilot_authority|pilot_prediction|replication)$" --output-on-failure --no-tests=error
+            runuser -u "$1" -- "$2" --preset transport-release -R "^(net_sessions|net_adverse_smoke|net_security_smoke|dev_issuer|flight_protocol|pilot_authority|pilot_prediction|replication)$" --output-on-failure --no-tests=error
             exec runuser -u "$1" -- env "PATH=$3" python3 tests/sdk_consumer.py build/transport-release release --flight --multiplayer
           ' sh "$(id -un)" "$(command -v ctest)" "$PATH"
           clang-tidy-18 '-header-filter=.*/(engine/net|apps/server|game/client|sdk/net)/.*' -p build/transport-release engine/net/transport/session.cpp engine/net/dev/issuer.cpp engine/net/protocol/pilot.cpp engine/net/replication/interest.cpp engine/net/replication/channel.cpp apps/server/pilot_authority.cpp apps/server/pilot_server.cpp game/client/prediction/pilot.cpp sdk/net/pilot_session.cpp tests/net_sessions.cpp tests/dev_issuer.cpp tests/flight_protocol.cpp tests/pilot_authority.cpp tests/pilot_prediction.cpp tests/replication.cpp

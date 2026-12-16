@@ -3,6 +3,7 @@
 #include "sdk_consumer/loopback_fixture.hpp"
 #if defined(NGEN_NET_PILOT_TEST)
 #include "client/prediction/pilot.hpp"
+#include "security/encounter.hpp"
 #include "server/pilot_server.hpp"
 #endif
 #include <algorithm>
@@ -13,6 +14,7 @@
 #include <cstring>
 #include <memory>
 #include <openssl/rand.h>
+#include <optional>
 #include <stdexcept>
 #include <steam/isteamnetworkingutils.h>
 #include <steam/steamnetworkingsockets.h>
@@ -547,8 +549,84 @@ ngen::flight::Pilot bench_intent(std::size_t slot, ngen::Tick tick) {
     return {{forces.at(phase), 0, 0}, {}, phase % 3 == 2};
 }
 
+// Balance wall contacts (every eighth slot) across both jurisdictions.
+bool protected_slot(std::size_t slot) { return slot % 2 == slot / 8 % 2; }
+
+// Independent three-seat encounters share the owner thread, not the lifetime
+// of a pilot's flight lease. A new fixture begins every twelve seconds.
+constexpr auto security_cycle = 12 * bench_hz;
+struct SecurityLoad {
+    std::optional<ngen::security::Encounter> game;
+    ngen::security::Control actor{};
+    bool arrived{};
+    std::size_t rules{}, refused{};
+
+    // The periodic owner attempts one more hostile action against a full
+    // record set. Lost ships may not act even when history is full.
+    void periodic(bool guarded) {
+        using namespace ngen::security;
+        using ngen::combat::Ship;
+        if (!game)
+            throw std::logic_error("rule without a security encounter");
+        const bool lost = guarded && game->boundary().tick.value >= 602;
+        const auto result = game->act(actor, game->boundary(), {Source::tractor, Ship::rival});
+        const auto reason = lost ? ngen::Error::invalid : ngen::Error::capacity;
+        check(result == ngen::Result<Verdict>{reason}, "security overload accepted work");
+        check(game->crimes().size() == (guarded ? 8U : 0U) &&
+                  game->traces().size() == (guarded ? 7U : 8U),
+              "saturated history changed");
+        ++rules;
+        refused += !lost;
+    }
+
+    void advance(std::uint64_t step, bool guarded) {
+        using namespace ngen::security;
+        using ngen::combat::Ship;
+        const auto tick = (step - 1) % security_cycle + 1;
+        if (tick == 1) {
+            game.emplace();
+            actor = std::get<Control>(game->connect(Ship::player));
+            if (!guarded) {
+                const auto rival = std::get<Control>(game->connect(Ship::rival));
+                const auto third = std::get<Control>(game->connect(Ship::bystander));
+                for (const auto pilot : {actor, rival, third})
+                    check(std::holds_alternative<Boundary>(game->cross(pilot, game->boundary(), 2)),
+                          "lawless admission failed");
+            }
+            arrived = false;
+            return;
+        }
+        if (!game)
+            throw std::logic_error("missing security encounter");
+        check(std::holds_alternative<Boundary>(game->advance({tick})), "security clock failed");
+        if (tick == 2) {
+            const auto order =
+                game->act(actor, game->boundary(), {Source::drone, Ship::rival, Spread::chain});
+            check(order == ngen::Result<Verdict>{guarded ? Verdict::crime : Verdict::lawless},
+                  "unexpected chain verdict");
+        } else if (tick >= 3 && tick <= (guarded ? 8U : 9U)) {
+            // The protected chain needs two cases, but only one trace.
+            const auto tug = game->act(actor, game->boundary(), {Source::tractor, Ship::rival});
+            check(tug == ngen::Result<Verdict>{guarded ? Verdict::crime : Verdict::lawless},
+                  "unexpected tractor verdict");
+        }
+        const auto police = game->response(Ship::player);
+        arrived = police && police->arrived.value && !police->resolved.value;
+        if (tick == security_cycle) {
+            const auto health = game->health();
+            check(health.rival.hull == 80 && health.bystander.hull == 80 &&
+                      health.player.hull == (guarded ? 0U : 100U) && !game->response(Ship::rival) &&
+                      !game->response(Ship::bystander),
+                  "unexpected security losses");
+            check(guarded ? police == Response{{2}, {302}, {602}} : !police,
+                  "wrong enforcement timeline");
+        }
+    }
+};
+
 struct BenchSeat {
     std::unique_ptr<ngen::server::PilotAuthority> authority;
+    SecurityLoad load;
     std::optional<bench_rep::Sender> replication;
     ngen::net::Peer peer{};
     std::uint64_t applied{}, rejected{}, stale{}, sent_bytes{}, received_bytes{}, last{};
@@ -626,6 +704,7 @@ struct BenchEvents final : ngen::net::ListenerEvents {
 struct BenchReport {
     bench_pilot::Snapshot state;
     std::size_t samples{}, corrections{}, replication{}, refreshes{}, admissions{}, peak_pending{};
+    std::size_t police_views{};
     double correction_p95{}, correction_p99{}, correction_max{};
     std::uint64_t issued{}, sent_bytes{}, received_bytes{};
     unsigned rtt_p50{}, rtt_p95{}, rtt_p99{}, reconnect_ms{};
@@ -633,7 +712,7 @@ struct BenchReport {
 };
 
 void bench_client(int fd, const Fixture &fixture, std::uint16_t port, BenchClock::time_point start,
-                  std::size_t slot, std::chrono::seconds duration) {
+                  std::size_t slot, std::chrono::seconds duration, bool security) {
     using ngen::client::PilotPrediction;
     const auto seconds = static_cast<std::uint64_t>(duration.count());
     const auto stop = start + duration;
@@ -745,7 +824,23 @@ void bench_client(int fd, const Fixture &fixture, std::uint16_t port, BenchClock
             } else if (replica) {
                 const auto feedback = replica->apply(frame);
                 if (const auto *value = std::get_if<bench_rep::Feedback>(&feedback)) {
-                    report.replication += value->response == bench_rep::Response::applied;
+                    if (value->response == bench_rep::Response::applied) {
+                        ++report.replication;
+                        if (security) {
+                            const auto view = replica->view();
+                            const auto items = std::span{view.items}.first(view.count);
+                            const auto police =
+                                std::ranges::find(items, 1002, &bench_rep::EntityState::id);
+                            // The pilot started at tick 1 before the first measured step.
+                            const auto phase = (value->tick.value - 2) % security_cycle + 1;
+                            const bool due = protected_slot(slot) && phase >= 302 && phase < 602;
+                            check(due ? police != items.end() &&
+                                            police->priority == bench_rep::Priority::threat
+                                      : police == items.end(),
+                                  "wrong police interest window");
+                            report.police_views += due;
+                        }
+                    }
                     report.refreshes += value->response == bench_rep::Response::refresh;
                     static_cast<void>(send(bench_rep::encode(*value)));
                 }
@@ -791,7 +886,26 @@ void bench_client(int fd, const Fixture &fixture, std::uint16_t port, BenchClock
     check(receive_value<char>(fd) == 'q', "benchmark client stop command failed");
 }
 
-int adverse(unsigned seconds, unsigned clients, unsigned rotate) {
+struct Samples {
+    explicit Samples(std::size_t count) { times.reserve(count); }
+    std::vector<long long> times;
+
+    void record(BenchClock::duration duration) {
+        times.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(duration).count());
+    }
+    void report(const char *name) {
+        std::ranges::sort(times);
+        const auto quantile = [&](std::size_t percentile) {
+            return times.at((times.size() * percentile + 99) / 100 - 1);
+        };
+        std::printf("work=%s samples=%zu p50_ns=%lld p95_ns=%lld p99_ns=%lld peak_ns=%lld\n", name,
+                    times.size(), quantile(50), quantile(95), quantile(99), times.back());
+    }
+};
+
+int adverse(unsigned seconds, unsigned clients, unsigned rotate, bool security) {
+    check(!security || (seconds % 12 == 0 && clients % 2 == 0),
+          "security requires complete 12-second cycles and paired domains");
     check(seconds >= 3 && seconds <= 1800 && clients > 1 && rotate >= 3 && rotate <= 240 &&
               clients <= ngen::net::connection_capacity,
           "benchmark bounds: 3–1800 seconds, 2–32 clients");
@@ -805,7 +919,7 @@ int adverse(unsigned seconds, unsigned clients, unsigned rotate) {
     for (std::size_t index = 0; index < identities.size(); ++index) {
         identities[index] = bench_first_id + index;
         children.push_back(std::make_unique<Child>([&, index](int fd) {
-            bench_client(fd, fixture, port, start, index, std::chrono::seconds(seconds));
+            bench_client(fd, fixture, port, start, index, std::chrono::seconds(seconds), security);
         }));
     }
     BenchEvents events;
@@ -831,7 +945,11 @@ int adverse(unsigned seconds, unsigned clients, unsigned rotate) {
     auto due = start;
     std::uint64_t peak_tick_us{}, peak_late_us{};
     unsigned net_rotations{};
-    const std::uint64_t end = seconds * bench_hz + ngen::server::InputWindow::capacity;
+    const auto steps = seconds * bench_hz;
+    const auto end = steps + ngen::server::InputWindow::capacity;
+    Samples flight{security ? steps : 0}, encounters{security ? steps : 0};
+    Samples periodic{security ? seconds : 0}, coincident{security ? seconds : 0};
+    std::size_t over_budget{}, late_finish{};
     std::vector<std::uint64_t> tick_work;
     tick_work.reserve(end);
     for (std::uint64_t step = 1; step <= end; ++step, due += bench_interval) {
@@ -862,6 +980,12 @@ int adverse(unsigned seconds, unsigned clients, unsigned rotate) {
             }
         }
         static_cast<void>(listener->poll());
+        const bool measured = security && step <= steps;
+        const auto before_security = measured ? BenchClock::now() : tick_start;
+        if (measured)
+            for (std::size_t index = 0; index < identities.size(); ++index)
+                events.seats[index].load.advance(step, protected_slot(index));
+        const auto after_security = measured ? BenchClock::now() : tick_start;
         for (std::size_t index = 0; index < identities.size(); ++index) {
             auto &seat = events.seats[index];
             const auto advanced = std::get<ngen::server::PilotTick>(seat.authority->step());
@@ -885,17 +1009,37 @@ int adverse(unsigned seconds, unsigned clients, unsigned rotate) {
                 const auto marker = static_cast<std::int32_t>(step % 100 < 50 ? 300 : 3000);
                 const std::array world{bench_rep::Candidate{own, {}},
                                        bench_rep::Candidate{1000, {2000, 0, 0}, true},
-                                       bench_rep::Candidate{1001, {marker, 0, 0}}};
+                                       bench_rep::Candidate{1001, {marker, 0, 0}},
+                                       bench_rep::Candidate{1002, {4000, 0, 0}, true}};
+                const auto visible = std::span{world}.first(seat.load.arrived ? 4U : 3U);
                 const auto published = std::get<bench_rep::Frame>(
-                    seat.replication->publish(advanced.snapshot->tick, world));
+                    seat.replication->publish(advanced.snapshot->tick, visible));
                 events.send(seat, published.bytes());
             }
             if (step == end)
                 seat.final = advanced.snapshot;
         }
+        const bool rule_tick = measured && step % bench_hz == 0;
+        const auto before_rules = rule_tick ? BenchClock::now() : tick_start;
+        if (rule_tick)
+            for (std::size_t index = 0; index < identities.size(); ++index)
+                events.seats[index].load.periodic(protected_slot(index));
+        const auto finished = BenchClock::now();
+        const auto work = finished - tick_start;
+        if (measured) {
+            const auto security_work = after_security - before_security;
+            const auto rule_work = rule_tick ? finished - before_rules : BenchClock::duration{};
+            flight.record(work - security_work - rule_work);
+            encounters.record(security_work);
+            if (rule_tick) {
+                periodic.record(rule_work);
+                coincident.record(work);
+            }
+            over_budget += work > bench_interval;
+            late_finish += finished > due + bench_interval;
+        }
         const auto work_us = static_cast<std::uint64_t>(
-            std::chrono::duration_cast<std::chrono::microseconds>(BenchClock::now() - tick_start)
-                .count());
+            std::chrono::duration_cast<std::chrono::microseconds>(work).count());
         peak_tick_us = std::max(peak_tick_us, work_us);
         tick_work.push_back(work_us);
         check(!events.failed, "benchmark output could not be queued");
@@ -918,6 +1062,15 @@ int adverse(unsigned seconds, unsigned clients, unsigned rotate) {
               "benchmark did not exercise enough applied flight and replication");
         check(client.admissions >= net_rotations + 1 && seat.stale >= net_rotations,
               "benchmark did not complete renewed admissions and reject old leases");
+        if (security) {
+            check(protected_slot(index) ? client.police_views >= seconds : client.police_views == 0,
+                  "missing protected response or police seen in lawless space");
+            const auto expected = protected_slot(index) ? seconds / 12 * 10 : seconds;
+            check(seat.load.rules == seconds && seat.load.refused == expected,
+                  "missing periodic checks or capacity refusals");
+            std::printf("security_peer=%zu police_views=%zu rules=%zu full=%zu\n", index,
+                        client.police_views, seat.load.rules, seat.load.refused);
+        }
         if (bench_obstacles(index).empty())
             check(client.correction_p95 < .5, "free-flight p95 correction exceeds 0.5 metres");
         std::printf("peer=%zu fixture=%s issued=%llu applied=%llu rejected=%llu stale=%llu "
@@ -941,6 +1094,16 @@ int adverse(unsigned seconds, unsigned clients, unsigned rotate) {
                     seat.max_unacknowledged, client.max_pending, client.max_unacknowledged,
                     client.rtt_p50, client.rtt_p95, client.rtt_p99, client.reconnect_ms);
         children[index]->finish();
+    }
+    if (security) {
+        flight.report("flight_net");
+        encounters.report("encounters");
+        periodic.report("rules");
+        coincident.report("coincident");
+        std::printf("security_steps=%llu over_budget=%zu late_finish=%zu encounter_bytes=%zu\n",
+                    static_cast<unsigned long long>(steps), over_budget, late_finish,
+                    sizeof(ngen::security::Encounter));
+        check(over_budget * 100 <= steps, "security work missed the 60 Hz p99 budget");
     }
     std::ranges::sort(tick_work);
     const auto tick_p99 = tick_work.at((tick_work.size() * 99 + 99) / 100 - 1);
@@ -966,9 +1129,12 @@ unsigned parse_number(std::string_view text) {
 
 int main(int argc, char **argv) try {
 #if defined(NGEN_NET_PILOT_TEST)
-    if ((argc == 4 || argc == 5) && std::string_view(argv[1]) == "--adverse")
-        return adverse(parse_number(argv[2]), parse_number(argv[3]),
-                       argc == 5 ? parse_number(argv[4]) : 240);
+    if (argc == 4 || argc == 5) {
+        const std::string_view mode{argv[1]};
+        if (mode == "--adverse" || mode == "--security")
+            return adverse(parse_number(argv[2]), parse_number(argv[3]),
+                           argc == 5 ? parse_number(argv[4]) : 240, mode == "--security");
+    }
 #else
     static_cast<void>(argv);
 #endif
