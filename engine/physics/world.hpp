@@ -35,20 +35,28 @@ struct BodyState {
 // their values; native handles and mutable body storage never escape.
 class World {
   public:
-    static constexpr std::size_t body_capacity = 128;
+    static constexpr std::size_t body_capacity = 128; // Default, including ordinary Flight.
+    static constexpr std::size_t max_body_capacity = 6000;
     static constexpr unsigned ticks_per_second = 60;
     // Buffered domains put a rebounding shell around each dynamic box. Its
     // dimensions do not contribute to mass or inertia. No compound hulls.
     enum class Contact : std::uint8_t { solid, buffered };
     static constexpr float buffer_metres = .08F;
-    [[nodiscard]] static Result<std::unique_ptr<World>> create(coordinates::Position origin = {},
-                                                               Tick initial_tick = {},
-                                                               Contact contact = Contact::solid);
+    [[nodiscard]] static Result<std::unique_ptr<World>>
+    create(coordinates::Position origin = {}, Tick initial_tick = {},
+           Contact contact = Contact::solid, std::size_t body_limit = body_capacity);
     ~World();
     World(const World &) = delete;
     World &operator=(const World &) = delete;
     // Initial motion affects only the newly created body, never an existing one.
     [[nodiscard]] Result<BodyId> add_box(const Box &description, const InitialMotion &motion = {});
+    // Admit a stationary, axis-aligned dynamic box only if its entire shell
+    // clears the world-space bounds of every live body. Conservative: busy
+    // can include empty corners of a rotated neighbour's bounds.
+    [[nodiscard]] Result<BodyId> add_clear_box(const Box &description);
+    // Retire an unconstrained dynamic body at the owner barrier. Reusing its
+    // slot creates a new generation; no pending impulse survives retirement.
+    [[nodiscard]] Result<std::monostate> retire(BodyId id);
     // Restore a dynamic body from motion in the wider local coordinate envelope.
     // This does not widen authored box admission or World::rebase.
     [[nodiscard]] Result<BodyId> restore_box(const Box &description, const InitialMotion &motion);
@@ -79,7 +87,7 @@ class World {
   private:
     struct Impl;
     explicit World(std::unique_ptr<Impl> impl);
-    enum class Placement : std::uint8_t { authored, restored };
+    enum class Placement : std::uint8_t { authored, restored, clear };
     [[nodiscard]] Result<BodyId> add_shape(const Box &description, bool two_sections,
                                            const InitialMotion &motion,
                                            Placement placement = Placement::authored);

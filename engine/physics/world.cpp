@@ -6,6 +6,7 @@
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Constraints/DistanceConstraint.h>
@@ -16,6 +17,7 @@
 #include <cmath>
 #include <limits>
 #include <thread>
+#include <vector>
 
 namespace ngen::physics {
 namespace {
@@ -81,7 +83,7 @@ struct World::Impl {
         JPH::BodyID native;
         std::uint64_t generation{};
         double mass{};
-        bool dynamic{}, live{};
+        bool dynamic{}, live{}, constrained{};
     };
     JPH::JobSystemSingleThreaded jobs{1024};
     Broadphase broadphase;
@@ -89,17 +91,22 @@ struct World::Impl {
     ObjectPair object_pair;
     std::thread::id owner{std::this_thread::get_id()};
     coordinates::Frame frame;
-    JPH::TempAllocatorImpl temporary{std::size_t{8} * 1024 * 1024};
-    std::array<Slot, body_capacity> slots{};
+    JPH::TempAllocatorImpl temporary;
+    std::vector<Slot> slots;
+    std::vector<std::array<double, 3>> positions;
     std::array<JPH::Ref<JPH::TwoBodyConstraint>, body_capacity> constraints{};
     std::size_t constraint_count{};
     bool failed{};
     const Contact contact;
     // Destroy the system before its borrowed filters, scratch and job owner.
     JPH::PhysicsSystem physics;
-    Impl(std::uint64_t id, const coordinates::Position &origin, Tick initial_tick, Contact mode)
-        : frame{.stamp = {id, 1, initial_tick}, .origin = origin}, contact(mode) {
-        physics.Init(body_capacity, 0, 8192, 4096, broadphase, object_broadphase, object_pair);
+    Impl(std::uint64_t id, const coordinates::Position &origin, Tick initial_tick, Contact mode,
+         std::size_t limit)
+        : frame{.stamp = {id, 1, initial_tick}, .origin = origin},
+          temporary(std::size_t{limit > body_capacity ? 32U : 8U} * 1024 * 1024), slots(limit),
+          positions(limit), contact(mode) {
+        physics.Init(static_cast<JPH::uint>(limit), 0, 8192, 4096, broadphase, object_broadphase,
+                     object_pair);
         physics.SetGravity(JPH::Vec3::sZero());
         if (contact == Contact::buffered) {
             auto settings = physics.GetPhysicsSettings();
@@ -131,8 +138,9 @@ struct World::Impl {
 World::World(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 World::~World() = default;
 Result<std::unique_ptr<World>> World::create(coordinates::Position origin, Tick initial_tick,
-                                             Contact contact) {
-    if (contact != Contact::solid && contact != Contact::buffered)
+                                             Contact contact, std::size_t body_limit) {
+    if (body_limit == 0 || body_limit > max_body_capacity ||
+        (contact != Contact::solid && contact != Contact::buffered))
         return Error::invalid;
     const auto canonical = coordinates::normalize(origin);
     if (const auto *error = std::get_if<Error>(&canonical))
@@ -147,8 +155,8 @@ Result<std::unique_ptr<World>> World::create(coordinates::Position origin, Tick 
             if (domain == std::numeric_limits<std::uint64_t>::max())
                 return Error::overflow;
         } while (!domains.compare_exchange_weak(domain, domain + 1));
-        return std::unique_ptr<World>(
-            new World(std::make_unique<Impl>(domain + 1, origin, initial_tick, contact)));
+        return std::unique_ptr<World>(new World(
+            std::make_unique<Impl>(domain + 1, origin, initial_tick, contact, body_limit)));
     } catch (const std::bad_alloc &) {
         return Error::capacity;
     }
@@ -181,6 +189,7 @@ Result<std::monostate> World::constrain_distance(BodyId a, BodyId b, float metre
         return Error::invalid;
     impl_->physics.AddConstraint(constraint.GetPtr());
     impl_->constraints[impl_->constraint_count++] = constraint;
+    impl_->slots[a.slot].constrained = impl_->slots[b.slot].constrained = true;
     return std::monostate{};
 }
 Result<bool> World::in_contact(BodyId a, BodyId b) const {
@@ -195,8 +204,29 @@ Result<bool> World::in_contact(BodyId a, BodyId b) const {
     return impl_->physics.WereBodiesInContact(impl_->slots[a.slot].native,
                                               impl_->slots[b.slot].native);
 }
+Result<std::monostate> World::retire(BodyId id) {
+    if (!impl_->owns_thread())
+        return Error::order;
+    if (impl_->failed)
+        return Error::closed;
+    if (!impl_->valid(id))
+        return Error::stale;
+    auto &slot = impl_->slots[id.slot];
+    if (!slot.dynamic)
+        return Error::invalid;
+    if (slot.constrained)
+        return Error::busy;
+    auto &bodies = impl_->physics.GetBodyInterface();
+    bodies.RemoveBody(slot.native);
+    bodies.DestroyBody(slot.native);
+    slot.live = false;
+    return std::monostate{};
+}
 Result<BodyId> World::add_box(const Box &description, const InitialMotion &motion) {
     return add_shape(description, false, motion);
+}
+Result<BodyId> World::add_clear_box(const Box &description) {
+    return add_shape(description, false, {}, Placement::clear);
 }
 Result<BodyId> World::restore_box(const Box &description, const InitialMotion &motion) {
     return add_shape(description, false, motion, Placement::restored);
@@ -213,18 +243,28 @@ Result<BodyId> World::add_shape(const Box &description, bool two_sections,
                      [](float v) { return v >= .1F && v <= 256; }) ||
         (two_sections &&
          (description.half_extent_metres[0] > 250 || impl_->contact == Contact::buffered)) ||
-        (placement == Placement::restored && !description.dynamic) ||
+        (placement != Placement::authored && !description.dynamic) ||
         !position_fits(description.position_metres, limit) || !std::isfinite(description.mass_kg) ||
         description.mass_kg < 1 || description.mass_kg > 1e12)
         return Error::invalid;
-    auto at = std::find_if(impl_->slots.begin(), impl_->slots.end(),
-                           [](const Impl::Slot &s) { return !s.live; });
+    auto at = std::find_if(impl_->slots.begin(), impl_->slots.end(), [](const Impl::Slot &s) {
+        return !s.live && s.generation != UINT64_MAX;
+    });
     if (at == impl_->slots.end())
         return Error::capacity;
     const auto &p = description.position_metres;
     const auto half = vector(description.half_extent_metres);
     JPH::BodyCreationSettings settings;
     settings.mPosition = {p[0], p[1], p[2]};
+    if (placement == Placement::clear) {
+        const auto margin = impl_->contact == Contact::buffered ? buffer_metres : 0.F;
+        const auto extent = half + JPH::Vec3::sReplicate(margin);
+        JPH::AnyHitCollisionCollector<JPH::CollideShapeBodyCollector> occupied;
+        impl_->physics.GetBroadPhaseQuery().CollideAABox(
+            {settings.mPosition - extent, settings.mPosition + extent}, occupied);
+        if (occupied.HadHit())
+            return Error::busy;
+    }
     const auto &q = motion.rotation_xyzw;
     settings.mRotation = {q[0], q[1], q[2], q[3]};
     settings.mLinearVelocity = vector(motion.velocity_mps);
@@ -371,7 +411,7 @@ Result<coordinates::Frame> World::rebase(coordinates::FrameStamp expected,
 
     // Preflight every live slot before mutating native state. Body identity,
     // velocities, accumulated forces and local constraint anchors stay native.
-    std::array<std::array<double, 3>, body_capacity> positions{};
+    auto &positions = impl_->positions;
     auto &bodies = impl_->physics.GetBodyInterface();
     for (std::size_t index = 0; index < impl_->slots.size(); ++index) {
         const auto &slot = impl_->slots[index];
