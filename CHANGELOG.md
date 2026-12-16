@@ -1,4 +1,17 @@
 ## 📜 Changelog
+### [0.47.0](https://github.com/kyaulabs/ngen/releases/tag/v0.47.0)
+
+#### 📝 Documentation
+
+- **fleet:** Record seeded activity and replacement checks ([28ee8cf](https://github.com/kyaulabs/ngen/commit/28ee8cf3060167a277c4300c7e7400425a36b852))
+
+
+#### 🚀 Features
+
+- **fleet:** Run a seeded mixed fleet in one buffered domain ([f4aff29](https://github.com/kyaulabs/ngen/commit/f4aff293fc5c7103c9a86400328a350cf5c15dc6))
+
+- **fleet:** Establish the seeded fleet workload (#280) ([2cfe38c](https://github.com/kyaulabs/ngen/commit/2cfe38cdd5a07ffa54af53e5618f61b051c7fef4))
+
 ### [0.46.1](https://github.com/kyaulabs/ngen/releases/tag/v0.46.1)
 
 #### 📝 Documentation
