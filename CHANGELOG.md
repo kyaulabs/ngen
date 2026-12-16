@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.46.0](https://github.com/kyaulabs/ngen/releases/tag/v0.46.0)
+
+#### 🚀 Features
+
+- **property:** Settle versioned lawless sector contests ([e07471a](https://github.com/kyaulabs/ngen/commit/e07471ae06d7a0b858df354b4fa263e5f406c29b))
+
+- **property:** Settle versioned lawless sector contests (#273) ([39a0a0c](https://github.com/kyaulabs/ngen/commit/39a0a0cd76e6198575ae86160c1e8c20b3cd5747))
+
 ### [0.45.0](https://github.com/kyaulabs/ngen/releases/tag/v0.45.0)
 
 #### 🚀 Features
