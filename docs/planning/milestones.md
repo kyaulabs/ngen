@@ -1,6 +1,6 @@
 # Milestones and atomic implementation tasks
 
-M1–M7 are accepted at their declared scopes. The [M5 evidence index](../evidence/M5/acceptance.md) covers the one-hour soak, recorded owner playthrough and independent live gameplay and economy review. M3's private preview remains source-bound to `e45ba673`; public source is not a playable bundle.
+M1–M8 are accepted at their declared scopes. The [M5 evidence index](../evidence/M5/acceptance.md) covers the one-hour soak, recorded owner playthrough and independent live gameplay and economy review. M3's private preview remains source-bound to `e45ba673`; public source is not a playable bundle.
 
 | Scope | Current state |
 |---|---|
@@ -12,7 +12,8 @@ M1–M7 are accepted at their declared scopes. The [M5 evidence index](../eviden
 | M5 | [Accepted](../evidence/M5/acceptance.md) for the bounded offline Surveyors charter. |
 | M6 | Accepted for the [single-host loopback scenario](https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658) and Nullfield handoff. |
 | M7 | [Accepted](../evidence/M7/acceptance.md) for bounded transactions, same-storage recovery and local service on the reserved VM. |
-| M8–M10 / M13 | Planned, dependent on preceding integrated acceptance; no delivery or capacity claim. |
+| M8 | [Accepted](../evidence/M8/acceptance.md) for bounded security law, sector sovereignty, restart replay and measured 32-client replication. |
+| M9–M10 / M13 | Planned, dependent on preceding integrated acceptance; no delivery or capacity claim. |
 | M11 | Optional selected graphics; individual benefit/platform/content gates remain. Creator tooling is mandatory C1/C2, not an optional visual feature. |
 | M12 | Optional settlement; separate legal/security/custody and explicit execution/release permission required. |
 | C1 | Source-built SDK, starter, authoring, owned play/reload and both redistributable samples accepted at the documented Linux scope. See the [separate creator walkthrough](../evidence/C1/creator-acceptance.md). |
@@ -223,6 +224,8 @@ Deliver durable economic commands, world recovery, offline industry and resource
 Performance gate: run at least one million generated commands grouped into seeded sequences, with zero unexplained imbalance, duplicate item or double spend. Match B6: proposed P95 durable local-region command latency ≤100 ms at 100 mixed commands/s on the pinned host; report contention scenarios separately. DB latency never blocks simulation. Memory/queues remain bounded during outage. State durability per tested failure domain. Independent transaction/recovery review and a clean restore drill close M7; asynchronous backups alone do not prove zero data loss after host destruction.
 
 ## M8 — Enforce security law and player sovereignty
+
+[Accepted at fixture scope](../evidence/M8/acceptance.md) on 2026-12-16. The forced-restart replay retained five crimes and both losses. In a separate 30-minute run all 32 clients converged, with no late finishes in 108,000 measured steps. The security and flight fixtures share an owner thread and replicate police presence, not a live ship lifecycle or database transaction.
 
 Replace event-only PvP with the owner-selected EVE-inspired legality model. Unprovoked aggression in protected space is criminal and triggers immediate dispatch of overwhelming NPC enforcement. Lawful self-defense and explicitly legal combat remain possible. Protection is punitive, not invulnerability: a victim can suffer damage or loss before the criminal is destroyed. Lawless space allows player combat without police intervention; it does not permit forged commands, economic duplication or server-authority bypass. No exact EVE timing/mechanics are claimed.
 

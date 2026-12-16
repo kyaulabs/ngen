@@ -25,7 +25,7 @@ engine, game or MCP implementation.
 | Field | Value |
 |---|---|
 | Last verified step | **40 — [M8-E #38](https://github.com/kyaulabs/ngen/issues/38)**: [security and sovereignty replay](../evidence/M8/security-replay.md) across three forced restarts. |
-| Next numbered step | **41 — [M9-A #39](https://github.com/kyaulabs/ngen/issues/39)** follows integrated M8 acceptance. First measure security work against M6 tick and replication budgets and review the combined evidence. |
+| Next numbered step | **41 — [M9-A #39](https://github.com/kyaulabs/ngen/issues/39)**: pin the seeded fleet workload and its expected activity before measuring it. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -194,9 +194,7 @@ forged commands or economic duplication. Starter NPC jurisdiction remains bindin
 | 39 | [x] | [M8-D #37](https://github.com/kyaulabs/ngen/issues/37) | Commit one player claim/capture/transfer through property and sovereignty rules. |
 | 40 | [x] | [M8-E #38](https://github.com/kyaulabs/ngen/issues/38) | Run an adversarial security/sovereignty replay. |
 
-**After 40:** accept the complete protected/lawless,
-police, causal attribution and durable-title replay with security/game-rule review.
-Zero unauthorized state mutation is required; zero victim damage is not the policy.
+**After 40:** [M8 accepted](../evidence/M8/acceptance.md) for the bounded replay and 32-client timing fixture. The separate security/game-rule review passed. No tested unauthorized mutation succeeded; the protected victim could still lose a ship.
 
 ## 41–46: Measured fleet scale and time dilation
 
@@ -366,6 +364,8 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 39 — M8-D | [Sector contests](../../server/persistence/migrations/009_sovereignty.sql) and [evidence](../evidence/M8/sector-contests.md) | Only a lawless sector can be captured. The verified outcome, surrender and voluntary transfer raced for one title change. Eight restarts and staging replay retained grants, child rights and resource accounting. |
 
 | 40 — M8-E | [Replay](../../tests/security_replay.py) and [evidence](../evidence/M8/security-replay.md) | Three restarts retained five cases, two wrecks, one title change, one extraction and one commendation. Missing the last acknowledged crime failed recovery. This is not the integrated timing gate. |
+
+| After 40 — M8 | [Integrated evidence](../evidence/M8/acceptance.md) and [peer results](../evidence/M8/security-peers.csv) | All 32 clients converged. No late finishes in 108,000 steps. The protected instances delivered 48,000 police views; the lawless instances delivered none. This is not a shared fleet or production service. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
