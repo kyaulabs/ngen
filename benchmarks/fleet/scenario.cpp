@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <random>
+#include <span>
 #include <stdexcept>
 
 namespace ngen::fleet {
@@ -43,6 +44,8 @@ Scenario::Scenario(Density density, std::uint32_t seed)
         else
             ++totals_.fighters;
     }
+    for (std::size_t view = 0; view < recipients; ++view)
+        (void)std::get<std::monostate>(observe(pilots_[view * ships / recipients].body));
     // Two end stops and eight side panels per pair, all in the same Jolt domain.
     for (std::size_t i = 0; i < craft; i += 2) {
         const auto &model = fit(i);
@@ -68,7 +71,8 @@ Scenario::Scenario(Density density, std::uint32_t seed)
     for (std::size_t i = 0; i < pulses_.size(); ++i) {
         const auto slot = i / effects_per_craft;
         const auto age = static_cast<unsigned>(i % effects_per_craft) * interval_steps;
-        launch(pulses_[i], slot, age + pilots_[slot].phase % interval_steps);
+        const auto &pilot = pilots_[slot];
+        (void)std::get<std::monostate>(launch(pilot.body, age + pilot.phase % interval_steps));
     }
 }
 
@@ -78,20 +82,33 @@ constexpr double stride(std::size_t slot) {
 }
 } // namespace
 
-void Scenario::launch(Pulse &pulse, std::size_t slot, unsigned elapsed) {
+Result<std::monostate> Scenario::launch(BodyId source, unsigned elapsed) {
+    const auto current = world_->state(source);
+    if (const auto *error = std::get_if<Error>(&current))
+        return *error;
+    const auto slot = source.slot;
+    if (slot >= pilots_.size() || pilots_[slot].body != source)
+        return Error::stale;
     auto &pilot = pilots_[slot];
-    pulse = {pilot.body, state(slot).position_metres};
-    pulse.point[1] = pilot.start.position_metres[1] + stride(slot) * elapsed;
+    const auto bank = std::span{pulses_}.subspan(slot * effects_per_craft, effects_per_craft);
+    const auto free = std::ranges::find(bank, BodyId{}, &Pulse::source);
+    if (free == bank.end())
+        return Error::capacity;
+    *free = {source, std::get<BodyState>(current).position_metres};
+    free->point[1] = pilot.start.position_metres[1] + stride(slot) * elapsed;
     ++pilot.activity.launches;
     ++totals_.live_pulses;
+    return std::monostate{};
 }
 
-void Scenario::resolve() {
+void Scenario::resolve(Refill refill) {
     // The fixture's damage proxies are moving X/Z rectangles on the opposing
     // lane's fixed Y plane. A segment crosses it once, at its terminal endpoint.
     static_assert(opposing_distance <= pulse_range);
     for (std::size_t i = 0; i < pulses_.size(); ++i) {
         auto &pulse = pulses_[i];
+        if (!pulse.source.world)
+            continue;
         const auto slot = i / effects_per_craft;
         const auto target = slot ^ 2U;
         auto &other = pilots_[target];
@@ -117,7 +134,9 @@ void Scenario::resolve() {
         } else {
             ++totals_.misses;
         }
-        launch(pulse, slot, 0);
+        pulse.source = {};
+        if (refill == Refill::automatic)
+            (void)std::get<std::monostate>(fire(pilots_[slot].body));
     }
 }
 
@@ -144,22 +163,34 @@ void Scenario::replace_losses() {
     }
 }
 
+Result<std::monostate> Scenario::observe(BodyId primary) {
+    const auto current = world_->state(primary);
+    if (const auto *error = std::get_if<Error>(&current))
+        return *error;
+    if (primary.slot >= craft || pilots_[primary.slot].body != primary)
+        return Error::stale;
+    if (primary.slot >= ships)
+        return Error::invalid;
+    const auto free = std::ranges::find(observers_, craft, &Observer::slot);
+    if (free == observers_.end())
+        return Error::capacity;
+    free->slot = primary.slot;
+    return std::monostate{};
+}
+
 void Scenario::publish() {
     namespace rep = net::replication;
     const auto identity = [&](std::size_t i) {
         const auto body = pilots_[i].body;
         return body.generation * craft + body.slot + 1;
     };
-    for (std::size_t view = 0; view < observers_.size(); ++view) {
-        const auto slot = view * ships / recipients;
-        auto &observer = observers_[view];
+    for (auto &observer : observers_) {
+        const auto slot = observer.slot;
         const auto own = identity(slot);
         if (observer.controlled != own) {
             observer.controlled = own;
             observer.channel.emplace(rep::Interest{own, 90000, view_bytes});
         }
-        if (!observer.channel)
-            throw std::logic_error("missing fleet view");
         // Fixed 64-slot interest cells include both friendly neighbours and
         // opposing craft. Publish a full view; there is no network feedback.
         std::array<rep::Candidate, rep::candidate_capacity> candidates{};
@@ -174,14 +205,16 @@ void Scenario::publish() {
                 candidate.position_mm[axis] =
                     static_cast<std::int32_t>(std::lround(position[axis] * 1000));
         }
-        const auto frame =
-            std::get<rep::Frame>(observer.channel->publish({totals_.steps}, candidates));
+        auto &channel = observer.channel;
+        if (!channel)
+            throw std::logic_error("missing fleet view");
+        const auto frame = std::get<rep::Frame>(channel->publish({totals_.steps}, candidates));
         totals_.bytes += frame.bytes().size();
         ++totals_.views;
     }
 }
 
-void Scenario::step() {
+void Scenario::step(Refill refill) {
     for (unsigned substep = 0; substep < flight_hz / region_hz; ++substep) {
         constexpr float max_acceleration = 16.F;
         std::array<double, craft> prior{};
@@ -207,7 +240,7 @@ void Scenario::step() {
         }
         (void)std::get<Tick>(world_->step());
         ++totals_.steps;
-        resolve();
+        resolve(refill);
         for (std::size_t i = 0; i < craft; ++i) {
             auto &pilot = pilots_[i];
             const auto after = state(i);

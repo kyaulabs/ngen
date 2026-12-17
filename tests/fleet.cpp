@@ -3,6 +3,8 @@
 #include <iomanip>
 #include <iostream>
 #include <memory>
+#include <span>
+#include <thread>
 
 using namespace ngen::fleet;
 
@@ -30,6 +32,121 @@ TEST_CASE("one contact domain contains both mixed fleets and all additional bodi
     CHECK(counts == std::array<unsigned, 4>{120, 60, 20, 800});
 }
 
+TEST_CASE("owner and identity errors take precedence over fleet saturation",
+          "[fleet][saturation][order]") {
+    const auto scene = std::make_unique<Scenario>(Density::sparse);
+    const auto source = scene->state(1).id;
+    using Result = ngen::Result<std::monostate>;
+    Result shot, observer;
+    std::jthread peer([&] {
+        shot = scene->fire(source);
+        observer = scene->observe(source);
+    });
+    peer.join();
+    CHECK(shot == Result{ngen::Error::order});
+    CHECK(observer == Result{ngen::Error::order});
+    auto foreign = source;
+    ++foreign.world;
+    CHECK(scene->fire(foreign) == Result{ngen::Error::stale});
+    CHECK(scene->observe(foreign) == Result{ngen::Error::stale});
+    CHECK(scene->observe(scene->state(ships).id) == Result{ngen::Error::invalid});
+}
+
+TEST_CASE("an oversized cell or threat set cannot consume a fleet view tick",
+          "[fleet][saturation]") {
+    namespace rep = ngen::net::replication;
+    std::array<rep::Candidate, 65> cell{};
+    for (std::size_t i = 0; i < cell.size(); ++i)
+        cell[i].id = i + 1;
+    rep::Sender sender({1, 90000, view_bytes});
+    rep::Receiver receiver(1);
+    const ngen::Tick tick{15};
+    REQUIRE(std::get<ngen::Error>(sender.publish(tick, cell)) == ngen::Error::capacity);
+    const auto admitted = std::span{cell}.first(64);
+    for (auto index : {61U, 62U, 63U})
+        cell[index].immediate_threat = true;
+    REQUIRE(std::get<ngen::Error>(sender.publish(tick, admitted)) == ngen::Error::capacity);
+    cell[61].immediate_threat = false;
+    const auto frame = std::get<rep::Frame>(sender.publish(tick, admitted));
+    REQUIRE(frame.bytes().size() == 92);
+    REQUIRE(std::get<rep::Feedback>(receiver.apply(frame.bytes())).response ==
+            rep::Response::applied);
+    const auto view = receiver.view();
+    REQUIRE(view.count == 3);
+    CHECK(view.items[0].id == 1);
+    CHECK(view.items[1].id == 63);
+    CHECK(view.items[2].id == 64);
+}
+
+TEST_CASE("an unsupported contact pile closes its world without publishing a partial tick",
+          "[fleet][saturation][pile]") {
+    using namespace ngen;
+    using namespace ngen::physics;
+    // Separate destructive probe: more than 8192 candidate pairs and 4096 contacts.
+    auto world = std::get<std::unique_ptr<World>>(
+        World::create({}, {}, World::Contact::buffered, craft + obstacles));
+    for (int i = 0; i < 132; ++i)
+        REQUIRE(std::holds_alternative<BodyId>(world->add_box({})));
+    REQUIRE(world->step() == Result<Tick>{Error::capacity});
+    CHECK(std::get<Error>(world->frame()) == Error::closed);
+    CHECK(world->step() == Result<Tick>{Error::closed});
+    CHECK(world->add_box({}) == Result<BodyId>{Error::closed});
+}
+
+TEST_CASE("a free shot stays with its pilot and the remaining shots drain exactly once",
+          "[fleet][saturation]") {
+    const auto scene = std::make_unique<Scenario>(Density::dense);
+    scene->step(Scenario::Refill::hold);
+    const auto resolved = scene->totals().hits;
+    REQUIRE(resolved > 0);
+    REQUIRE(scene->totals().live_pulses == 10000 - resolved);
+    std::size_t free{}, full{};
+    for (std::size_t slot = 0; slot < craft; ++slot) {
+        if (scene->activity(slot).absorbed)
+            free = slot ^ 2U;
+        else
+            full = slot ^ 2U;
+    }
+    const auto source = scene->state(free).id;
+    CHECK(scene->fire(scene->state(full).id) ==
+          ngen::Result<std::monostate>{ngen::Error::capacity});
+    REQUIRE(std::holds_alternative<std::monostate>(scene->fire(source)));
+    CHECK(scene->fire(source) == ngen::Result<std::monostate>{ngen::Error::capacity});
+    CHECK(scene->activity(free).launches == 11);
+    for (unsigned i = 0; i < region_hz; ++i)
+        scene->step(Scenario::Refill::hold);
+    CHECK(scene->totals().live_pulses == 0);
+    CHECK(scene->totals().hits == 10001);
+    CHECK(scene->totals().misses == 0);
+}
+
+TEST_CASE("excess fire and observers do not change either fleet under pressure",
+          "[fleet][saturation]") {
+    for (auto density : {Density::sparse, Density::dense}) {
+        const auto control = std::make_unique<Scenario>(density);
+        const auto scene = std::make_unique<Scenario>(density);
+        for (unsigned step = 0; step < 2 * region_hz; ++step) {
+            for (std::size_t i = 0; i < craft; ++i) {
+                const auto source = scene->state(i).id;
+                REQUIRE(scene->fire(source) == ngen::Result<std::monostate>{ngen::Error::capacity});
+            }
+            REQUIRE(scene->observe(scene->state(1).id) ==
+                    ngen::Result<std::monostate>{ngen::Error::capacity});
+            control->step();
+            scene->step();
+            REQUIRE(scene->totals() == control->totals());
+        }
+        for (std::size_t i = 0; i < craft; ++i) {
+            REQUIRE(scene->activity(i) == control->activity(i));
+            REQUIRE(scene->state(i).position_metres == control->state(i).position_metres);
+        }
+        for (unsigned step = 0; step < region_hz; ++step)
+            scene->step(Scenario::Refill::hold);
+        CHECK(scene->totals().live_pulses == 0);
+        CHECK(scene->totals().hits + scene->totals().misses == 30000);
+    }
+}
+
 TEST_CASE("active pulse slots resolve once and refill for every fitted craft", "[fleet]") {
     const auto scene = std::make_unique<Scenario>(Density::sparse);
     REQUIRE(scene->totals().live_pulses == 10000);
@@ -47,6 +164,31 @@ TEST_CASE("active pulse slots resolve once and refill for every fitted craft", "
         if (slot < 200)
             REQUIRE(scene->activity(slot).absorbed > 0);
     }
+}
+
+TEST_CASE("the first fighter loss survives pressure and its pending shots drain",
+          "[fleet][saturation][fighter-loss]") {
+    const auto scene = std::make_unique<Scenario>(Density::dense);
+    const auto original = scene->state(ships).id;
+    for (unsigned step = 0; step < 2 * region_hz && scene->state(ships).id == original; ++step) {
+        REQUIRE(scene->fire(original) == ngen::Result<std::monostate>{ngen::Error::capacity});
+        scene->step();
+    }
+    const auto replacement = scene->state(ships);
+    REQUIRE(replacement.id != original);
+    REQUIRE(original.slot == 200);
+    REQUIRE(original.generation == 1);
+    REQUIRE(replacement.tick.value == 80);
+    std::cout << "fighter_loss slot=" << original.slot << " generation=" << original.generation
+              << " observed=" << replacement.tick.value << '\n';
+    CHECK(scene->fire(original) == ngen::Result<std::monostate>{ngen::Error::stale});
+    CHECK(scene->fire(replacement.id) == ngen::Result<std::monostate>{ngen::Error::capacity});
+    const auto before = scene->totals();
+    for (unsigned step = 0; step < region_hz; ++step)
+        scene->step(Scenario::Refill::hold);
+    CHECK(scene->totals().prior_owner_hits >= before.prior_owner_hits + 10);
+    CHECK(scene->totals().live_pulses == 0);
+    CHECK(scene->totals().hits == before.hits + 10000);
 }
 
 TEST_CASE("replacement changes identity without cancelling the lost ship's pending effects",

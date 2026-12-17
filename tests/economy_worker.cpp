@@ -123,11 +123,28 @@ TEST_CASE("generation-bound fills share the worker with transfers", "[market]") 
 
 TEST_CASE("a loss fences cargo until an empty starter recovers a wreck once", "[vessel]") {
     auto worker = open_worker();
+    // Map the observed fighter to the fixture's cargo-bearing actor 3 only.
+    Id operation{}, generation{};
+    REQUIRE(static_cast<bool>(std::cin >> operation >> generation));
+    const VesselCommand lock{3000, VesselAction::lock, generation};
+    const VesselCommand destroy{operation, VesselAction::destroy, generation};
     const StationOrder deposit{3001, MarketAction::deposit, Book::none, {}, 2, {}, 1};
     const VesselCommand take{3005, VesselAction::salvage, 2, 1};
-    REQUIRE_FALSE(worker->submit(3, VesselCommand{3000, VesselAction::lock, 1}));
+    for (std::size_t i = 1; i < EconomyWorker::capacity; ++i)
+        REQUIRE_FALSE(worker->submit(3, lock));
     REQUIRE_FALSE(worker->submit(3, deposit));
-    REQUIRE_FALSE(worker->submit(3, VesselCommand{3002, VesselAction::destroy, 1}));
+    REQUIRE(worker->submit(3, destroy) == Failure::busy);
+    const VesselReceipt pending{1, 0, VesselState::pending};
+    REQUIRE(std::get<VesselReceipt>(next_reply(*worker).result) == pending);
+    REQUIRE_FALSE(worker->submit(3, destroy));
+    REQUIRE(worker->submit(3, destroy) == Failure::busy);
+    for (std::size_t i = 2; i < EconomyWorker::capacity; ++i)
+        REQUIRE(std::get<VesselReceipt>(next_reply(*worker).result) == pending);
+    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::stale);
+    const VesselReceipt loss{1, 2, VesselState::destroyed};
+    const auto reply = next_reply(*worker);
+    REQUIRE(reply.operation == operation);
+    REQUIRE(std::get<VesselReceipt>(reply.result) == loss);
     REQUIRE_FALSE(worker->submit(3, VesselCommand{3003, VesselAction::recover, 1}));
     REQUIRE_FALSE(worker->submit(3, take));
     REQUIRE_FALSE(worker->submit(3, take));
@@ -135,17 +152,17 @@ TEST_CASE("a loss fences cargo until an empty starter recovers a wreck once", "[
     auto current = deposit;
     current.generation = 2;
     REQUIRE_FALSE(worker->submit(3, current));
-    REQUIRE(std::get<VesselReceipt>(next_reply(*worker).result).state == VesselState::pending);
-    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::stale);
-    const VesselReceipt loss{1, 2, VesselState::destroyed};
+    REQUIRE_FALSE(worker->submit(3, destroy)); // Replay after recovery and salvage.
     const VesselReceipt starter{2, 0, VesselState::live};
     const VesselReceipt claimed{2, 2, VesselState::live};
-    for (auto expected : {loss, starter, claimed, claimed})
+    for (auto expected : {starter, claimed, claimed})
         REQUIRE(std::get<VesselReceipt>(next_reply(*worker).result) == expected);
     REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::empty);
     const auto moved = std::get<StationReceipt>(next_reply(*worker).result);
     REQUIRE_FALSE(moved.remaining);
     REQUIRE(moved.units == 2);
+    REQUIRE(std::get<VesselReceipt>(next_reply(*worker).result) == loss);
+    REQUIRE_FALSE(worker->poll());
 }
 
 TEST_CASE("capped production reserves shared stock and issues one part", "[industry]") {
