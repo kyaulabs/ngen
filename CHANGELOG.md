@@ -1,4 +1,16 @@
 ## 📜 Changelog
+### [0.47.1](https://github.com/kyaulabs/ngen/releases/tag/v0.47.1)
+
+#### 🔧 Automation
+
+- Cache native inputs and run revision policy once ([a80ad41](https://github.com/kyaulabs/ngen/commit/a80ad419261bdbc0a468b4bb9b7c0caeac46fb50))
+
+- Schedule independent native suites by affected consumers ([115add0](https://github.com/kyaulabs/ngen/commit/115add0a1140fcacfaa958d4ceb66b28655b3afb))
+
+- Verify native results against the reviewed merge tree ([446b4eb](https://github.com/kyaulabs/ngen/commit/446b4eb9c2f85da5df91128f4068772832acc797))
+
+- Shorten native checks and verify identical-tree evidence (#283) ([3d2cd97](https://github.com/kyaulabs/ngen/commit/3d2cd97f8a17e99b817b7b286ebc264eaadf771c))
+
 ### [0.47.0](https://github.com/kyaulabs/ngen/releases/tag/v0.47.0)
 
 #### 📝 Documentation
