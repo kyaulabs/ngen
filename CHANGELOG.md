@@ -1,4 +1,17 @@
 ## 📜 Changelog
+### [0.49.0](https://github.com/kyaulabs/ngen/releases/tag/v0.49.0)
+
+#### 📝 Documentation
+
+- **flight:** Record fighter handoff and delayed camera checks ([1e5e245](https://github.com/kyaulabs/ngen/commit/1e5e2459b9ef694bc382902e7e353dc5eb9c6d8a))
+
+
+#### 🚀 Features
+
+- **flight:** Transfer one pilot lease between a carrier and fighter ([1c241f3](https://github.com/kyaulabs/ngen/commit/1c241f38975b78019f3d79cc20e8ae1702705772))
+
+- **flight:** Transfer one pilot lease between a carrier and fighter (#289) ([f6c15e1](https://github.com/kyaulabs/ngen/commit/f6c15e1e8147d94f613534e3b46b73d67426d539))
+
 ### [0.48.0](https://github.com/kyaulabs/ngen/releases/tag/v0.48.0)
 
 #### 📝 Documentation
