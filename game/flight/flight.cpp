@@ -365,6 +365,18 @@ Actuation actuate(const ShipDefinition &ship, const physics::BodyState &body,
     return result;
 }
 } // namespace
+Result<std::monostate> apply_direct(physics::World &world, physics::BodyId body,
+                                    const ShipDefinition &ship, const Pilot &pilot) {
+    if (ship.rcs || !valid(ship) || !valid(pilot))
+        return Error::invalid;
+    const auto current = world.state(body);
+    if (const auto *error = std::get_if<Error>(&current))
+        return *error;
+    const auto wrench =
+        control_wrench(ship, std::get<physics::BodyState>(current), pilot, Mode::direct, {});
+    return world.apply(body, wrench.force, wrench.torque);
+}
+
 struct Flight::Impl {
     std::unique_ptr<physics::World> world;
     ShipDefinition ship;
