@@ -1,4 +1,17 @@
 ## 📜 Changelog
+### [0.50.0](https://github.com/kyaulabs/ngen/releases/tag/v0.50.0)
+
+#### 📝 Documentation
+
+- **simulation:** Record regional equivalence and clock boundaries ([75ef4df](https://github.com/kyaulabs/ngen/commit/75ef4df41f5c38be8cbd7fae116be748be219d30))
+
+
+#### 🚀 Features
+
+- **simulation:** Pace fixed region steps and announce scale changes ([c8cf6a1](https://github.com/kyaulabs/ngen/commit/c8cf6a17178354a68a9f6cf1b59066e4fa45812c))
+
+- **simulation:** Advance fixed region steps at an announced scale (#295) ([9ed27a8](https://github.com/kyaulabs/ngen/commit/9ed27a84dfc122211831e24e083e17883abc5cbc))
+
 ### [0.49.1](https://github.com/kyaulabs/ngen/releases/tag/v0.49.1)
 
 #### ⚡ Performance

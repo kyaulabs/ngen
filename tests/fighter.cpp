@@ -1,5 +1,6 @@
 #include "client/prediction/fighter.hpp"
 #include "server/fighter_authority.hpp"
+#include "simulation/region_clock.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <thread>
 
@@ -145,6 +146,41 @@ TEST_CASE_METHOD(Pair, "an input never follows the pilot to another hull", "[fig
     REQUIRE(present(step().snapshot).velocity_mps[0] > 0);
     CHECK(pose(fighter).body.velocity_mps[0] == speed);
     CHECK(pose(fighter).body.position_metres[0] > current.position_metres[0]);
+}
+
+TEST_CASE_METHOD(Pair, "heartbeat expiry and reconnect precede a quarter-speed flight pair",
+                 "[fighter][region]") {
+    using namespace std::chrono_literals;
+    region::Clock clock(region::Scale::quarter);
+    const auto remote = act(deploy(), Action::fighter);
+    const auto wire = thrust(remote);
+    REQUIRE_FALSE(host->submit(peer, wire));
+    // Test heartbeat every 20 wall ms. Stop receiving after 40 ms. The
+    // fixture expires a silent peer after 60 ms, before any flight is due.
+    auto heard = 0ms;
+    unsigned polls{};
+    for (auto now = 20ms; now <= 100ms; now += 20ms) {
+        ++polls;
+        if (now <= 40ms)
+            heard = now;
+        if (now - heard >= 60ms)
+            host->revoke(peer);
+        if (now == 80ms)
+            CHECK(host->grant(reconnect) == busy);
+        REQUIRE(clock.begin(now) == Result<bool>{false});
+    }
+    CHECK(polls == 5);
+    const auto home = std::get<pilot::Snapshot>(host->grant(reconnect));
+    CHECK(home.tick == remote.tick);
+    CHECK(home.lease.version > remote.lease.version);
+    CHECK(home.lease.vessel == carrier);
+    CHECK(present(host->submit(reconnect, wire)).verdict == pilot::Verdict::denied);
+    REQUIRE(clock.begin(134ms) == Result<bool>{true});
+    REQUIRE_FALSE(step().applied);
+    const auto second = step();
+    CHECK_FALSE(second.applied);
+    CHECK(present(second.snapshot).tick == std::get<region::Time>(clock.finish(135ms)).flight);
+    CHECK(pose(fighter).body.velocity_mps[0] == 0);
 }
 
 TEST_CASE_METHOD(Pair, "another thread cannot switch or revoke control", "[fighter][owner]") {

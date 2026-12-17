@@ -89,6 +89,12 @@ def verify(db, migrations, loss):
     check(db, 'industry')
     expect(db.query('SELECT station, vessel FROM ngen_market_v1.inventory WHERE actor=3'), '4|0')
     expect(db.query('SELECT job, parts FROM ngen_industry_v1.output'), '4000|1')
+    check(db, 'regional-industry')
+    expect(db.query('SELECT station FROM ngen_market_v1.inventory WHERE actor=2'), '1')
+    expect(db.query("SELECT count(*) FROM ngen_industry_v1.history WHERE operation_id >= 6000 "
+                    "AND receipt->>'progress_ms'='2001'"), '3')
+    expect(db.query('SELECT job, parts FROM ngen_industry_v1.output WHERE job >= 6000 ORDER BY job'),
+           '6000|1\n6010|1\n6020|1')
     check(db, 'drain')
     expect(db.query('SELECT operation_id FROM ngen_ledger_v1.journal WHERE operation_id >= 5000 '
                     'ORDER BY operation_id'), '5000\n5001')

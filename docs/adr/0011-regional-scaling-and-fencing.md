@@ -25,6 +25,14 @@ Integrity may require a visible pause under failure. Migration recovery differs 
 
 B7 closed-fixture equivalence with identical tick inputs/RNG and controlled external events, plus separate wall-time economy fairness and work/wall-second evidence; B8 10,000 transfers with paused writers, partitions and every crash boundary. New topology requires measured cost/latency and restore evidence, not an aspirational player count.
 
+## M9-E regional clock
+
+The owner selected [separate clocks](0006-commands-and-time.md#m9-e-clock-split) and sustained-load transitions for the single-owner fixture. At 1×, ½× and ¼×, advance 30, 15 and 7.5 region steps per wall second respectively. Never change the integration interval or skip simulation ticks to catch up. Announce the scale for the next interval at a completed boundary. Clients interpolate on this clock, not the factory or lease clock.
+
+Slow by one level only after sustained overload. Require longer sustained headroom at the **faster** rate to recover. At minimum scale, bounded admission still applies. Ships and finished supplies can enter only at destination simulation boundaries with the same capacity and rate per simulated second at every scale. Refuse excess immediately; do not accumulate a wall-time backlog. This does not replace in-flight effects, automatic fixture replacements or existing travel and transfer holds.
+
+This decision is for M9-E only. It neither adopts the full ADR nor selects an M10 ownership protocol.
+
 ## Evidence
 
 See the [detailed specification and primary sources](../planning/simulation-network-persistence.md). This record contains a proposed NGEN decision, not a claim that its tests passed. Record accepted/rejected status, approver, revision and test evidence only after the stated gate.
