@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **42 — [M9-B #40](https://github.com/kyaulabs/ngen/issues/40)**: [fleet admission](../evidence/M9/fleet-admission.md) and one loss replayed under queue pressure. |
-| Next numbered step | **43 — [M9-C #41](https://github.com/kyaulabs/ngen/issues/41)**: deploy one controllable fighter and transfer pilot control through a versioned lease. |
+| Last verified step | **43 — [M9-C #41](https://github.com/kyaulabs/ngen/issues/41)**: [fighter control](../evidence/M9/fighter-lease.md), loss races and camera preview. |
+| Next numbered step | **44 — [M9-D #42](https://github.com/kyaulabs/ngen/issues/42)**: profile the seeded fleet and remove the largest measured bottleneck without changing semantics. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -202,7 +202,7 @@ forged commands or economic duplication. Starter NPC jurisdiction remains bindin
 |---|---|---|---|
 | 41 | [x] | [M9-A #39](https://github.com/kyaulabs/ngen/issues/39) | Encode the complete fleet workload as a seeded scenario. |
 | 42 | [x] | [M9-B #40](https://github.com/kyaulabs/ngen/issues/40) | Apply explicit admission and saturation policy at every bounded fleet resource. |
-| 43 | [ ] | [M9-C #41](https://github.com/kyaulabs/ngen/issues/41) | Deploy one controllable fighter and transfer pilot control through a versioned lease. |
+| 43 | [x] | [M9-C #41](https://github.com/kyaulabs/ngen/issues/41) | Deploy one controllable fighter and transfer pilot control through a versioned lease. |
 | 44 | [ ] | [M9-D #42](https://github.com/kyaulabs/ngen/issues/42) | Remove the largest measured fleet bottleneck without changing semantics. |
 | 45 | [ ] | [M9-E #43](https://github.com/kyaulabs/ngen/issues/43) | Advance fixed simulation steps at an announced regional time scale. |
 | 46 | [ ] | [M9-F #44](https://github.com/kyaulabs/ngen/issues/44) | Execute the integrated fleet and overload soak on recorded hardware. |
@@ -369,6 +369,7 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 
 | 41 — M9-A | [Seeded scenario](../../benchmarks/fleet/scenario.cpp) and [activity checks](../evidence/M9/seeded-fleet.md) | Both densities kept 200 primary ships, 800 additional fighters and 10,000 damaging pulses active. Each resolved 120,000 pulses and published 1,536 views. Dense traffic slowed travel without contact damage. No B7 timing or capacity claim. |
 | 42 — M9-B | [Admission checks](../../tests/fleet.cpp) and [overload evidence](../evidence/M9/fleet-admission.md) | Each density refused 60,000 excess shots and 60 observers without changing the control run. All admitted shots drained. One observed fighter loss produced one wreck through queue saturation and retry. No sustained capacity claim. |
+| 43 — M9-C | [Fighter authority](../../apps/server/fighter_authority.cpp) and [lease checks](../evidence/M9/fighter-lease.md) | One versioned seat controlled a carrier or fighter, never both. Tested loss, recall, disconnect and range fallback. Camera preview does not grant control. No live network or latency claim. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
