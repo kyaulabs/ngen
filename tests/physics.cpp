@@ -426,6 +426,48 @@ TEST_CASE(
             Catch::Approx(.1).margin(1e-6));
 }
 
+TEST_CASE("a sweep chooses the nearest wall regardless of insertion order", "[fleet][sweep]") {
+    for (const bool reverse : {false, true}) {
+        auto world = std::get<std::unique_ptr<World>>(World::create());
+        for (int i = 0; i < 4; ++i) {
+            const auto x = .5 + .3 * (reverse ? 3 - i : i);
+            REQUIRE(std::holds_alternative<BodyId>(
+                world->add_box({{.1F, 1, 1}, {x, 0, 0}, 1000, false})));
+        }
+        const auto hull =
+            std::get<BodyId>(world->add_box({{.1F, .1F, .1F}}, {.velocity_mps = {100, 0, 0}}));
+        REQUIRE(world->step() == Result<Tick>{Tick{1}});
+        const auto stopped = std::get<BodyState>(world->state(hull));
+        CHECK(stopped.position_metres[0] == Catch::Approx(.3).margin(.03));
+        CHECK(std::abs(stopped.velocity_mps[0]) < .01F);
+    }
+}
+
+TEST_CASE("fleet sweeps still stop at a thin wall and a moving neighbour in one tick",
+          "[fleet][sweep]") {
+    for (const auto limit : {World::body_capacity, World::max_body_capacity}) {
+        CAPTURE(limit);
+        auto world = std::get<std::unique_ptr<World>>(
+            World::create({}, {}, World::Contact::buffered, limit));
+        const auto moving = [&](double x, double y, float speed) {
+            return std::get<BodyId>(
+                world->add_box({{.1F, .1F, .1F}, {x, y, 0}}, {.velocity_mps = {speed, 0, 0}}));
+        };
+        const auto first = moving(-1, 0, 100);
+        const auto left = moving(-1, 4, 100);
+        const auto right = moving(1, 4, -100);
+        const auto wall = std::get<BodyId>(world->add_box({{.1F, 1, 1}, {}, 1000, false}));
+        REQUIRE(world->step() == Result<Tick>{Tick{1}});
+        const auto state = [&](BodyId id) { return std::get<BodyState>(world->state(id)); };
+        CHECK(state(first).position_metres[0] < -.2);
+        CHECK(state(first).velocity_mps[0] < 0);
+        CHECK(state(wall).position_metres[0] == 0);
+        CHECK(state(right).position_metres[0] - state(left).position_metres[0] > .2);
+        CHECK(state(left).velocity_mps[0] < 0);
+        CHECK(state(right).velocity_mps[0] > 0);
+    }
+}
+
 TEST_CASE("one buffered domain keeps a thousand hulls and five thousand obstructions live",
           "[fleet]") {
     constexpr auto field = World::Contact::buffered;
