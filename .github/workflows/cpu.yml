@@ -1,4 +1,7 @@
 name: CPU foundation
+run-name: >-
+  ${{ github.event_name == 'pull_request' && format('CPU PR #{0}', github.event.pull_request.number)
+      || format('CPU {0} {1}', github.event_name, github.ref_name) }}
 on:
   pull_request:
   push:
@@ -12,8 +15,14 @@ permissions:
 jobs:
   plan:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
+      proof: ${{ steps.plan.outputs.proof }}
+      host: ${{ steps.plan.outputs.host }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -24,6 +33,11 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           TARGET: ${{ github.base_ref || github.ref_name }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          BACKMERGE: ${{ github.base_ref == 'develop' && github.head_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository }}
+          GH_TOKEN: ${{ (github.event_name == 'push' || (github.head_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository)) && github.token || '' }}
+          INPUTS: ${{ hashFiles('conan*.lock', 'conanfile.py', 'profiles/**', 'recipes/**', 'tools/prepare_postgres.sh', '.github/workflows/cpu.yml') }}
+        shell: bash
         run: python3 -B tools/ci_plan.py | tee -a "$GITHUB_OUTPUT"
 
   policy:
@@ -145,6 +159,7 @@ jobs:
           INPUTS: ${{ hashFiles('conan*.lock', 'conanfile.py', 'profiles/**', 'recipes/**', 'tools/prepare_postgres.sh', '.github/workflows/cpu.yml') }}
         run: |
           test -n "$INPUTS"
+          echo "host=${RUNNER_ARCH}-${ImageVersion}" >> "$GITHUB_OUTPUT"
           echo "key=ubuntu24-${RUNNER_ARCH}-${ImageVersion}-clang18-$SUITE-$PRESET-$INPUTS" >> "$GITHUB_OUTPUT"
       # Cache only package storage, never the Conan home, configuration or accounts.
       - name: Restore locked native dependencies
@@ -167,6 +182,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang-18 clang-tidy-18 ccache
+          ccache --zero-stats
           python3 -m venv "$RUNNER_TEMP/tools"
           "$RUNNER_TEMP/tools/bin/pip" install conan==2.34.0 cmake==4.4.4 ninja==1.13.2
           echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
@@ -363,6 +379,11 @@ jobs:
           if [[ '${{ steps.dependencies.outputs.cache-hit }}' != true ]]; then
             conan cache clean '*' --build --source --download --temp
           fi
+      # Only successful native jobs on the planned image can serve as evidence.
+      # No cache entry, artifact or summary-only run can stand in for execution.
+      - name: Native evidence ${{ needs.plan.outputs.proof }}
+        if: needs.plan.outputs.proof != '' && steps.inputs.outputs.host == needs.plan.outputs.host
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
 
   required:
     if: always()

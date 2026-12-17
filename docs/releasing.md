@@ -57,7 +57,10 @@ GPG-signed. Published assets and tags are never moved or overwritten.
 4. Sign the version/notes/changelog commit normally. Open the templated release PR
    into `main` as `kyaulabs-bot`; review as `kyau` after every Test Plan item and
    applicable workflow passes. Do not infer checks from branch protections alone.
-5. `CPU foundation` now runs on `main` as well as the existing integration paths.
+5. `CPU foundation` runs on PRs and on each push to `main` or `develop`.
+   The [CI policy](ci.md) requires a fresh full matrix for promotion PRs and
+   permits verified native results for identical reviewed merges. Revision
+   policy and the exact `main` push gate always run.
    For release promotion only, the owner explicitly selected commit-message lint
    from the release/develop split, preserving previously accepted immutable history.
    This avoids re-linting the old PR #6 generated merge body's line length; no

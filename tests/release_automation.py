@@ -350,8 +350,18 @@ class ExactCI(unittest.TestCase):
             with self.assertRaises(TimeoutError):
                 RELEASE.wait_ci("a" * 40)
 
+    def test_same_revision_on_another_branch_cannot_authorize_publication(self):
+        run = {"status": "completed", "conclusion": "success", "headSha": "a" * 40,
+               "headBranch": "develop"}
+        with patch.dict(RELEASE.os.environ, {"GITHUB_REPOSITORY": "fixture/ngen"}), \
+                patch.object(RELEASE.subprocess, "run", return_value=subprocess.CompletedProcess(
+                    [], 0, json.dumps([run]), "")):
+            with self.assertRaisesRegex(ValueError, "CI revision mismatch"):
+                RELEASE.wait_ci("a" * 40)
+
     def test_failed_merge_revision_ci_prevents_publication(self):
-        response = json.dumps([{"status": "completed", "conclusion": "failure", "headSha": "a" * 40}])
+        response = json.dumps([{"status": "completed", "conclusion": "failure", "headSha": "a" * 40,
+                                "headBranch": "main"}])
         with patch.dict(RELEASE.os.environ, {"GITHUB_REPOSITORY": "fixture/ngen"}), \
                 patch.object(RELEASE.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, response, "")):
             with self.assertRaisesRegex(ValueError, "CI did not pass"):

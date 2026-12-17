@@ -316,9 +316,9 @@ def wait_ci(commit):
     deadline = time.monotonic() + 75 * 60
     while time.monotonic() < deadline:
         runs = json.loads(command(["gh", "run", "list", "--repo", repo, "--workflow", "cpu.yml",
-                                   "--event", "push", "--commit", commit, "--limit", "20",
-                                   "--json", "status,conclusion,headSha"]))
-        if any(run.get("headSha") != commit for run in runs):
+                                   "--event", "push", "--branch", "main", "--commit", commit, "--limit", "20",
+                                   "--json", "status,conclusion,headSha,headBranch"]))
+        if any(run.get("headSha") != commit or run.get("headBranch") != "main" for run in runs):
             raise ValueError("CI revision mismatch")
         if runs and all(run["status"] == "completed" for run in runs):
             if any(run["conclusion"] != "success" for run in runs):
