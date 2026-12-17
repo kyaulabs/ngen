@@ -1,4 +1,17 @@
 ## 📜 Changelog
+### [0.48.0](https://github.com/kyaulabs/ngen/releases/tag/v0.48.0)
+
+#### 📝 Documentation
+
+- **fleet:** Record admission limits and the fighter loss replay ([2b6c9cc](https://github.com/kyaulabs/ngen/commit/2b6c9cc8a8042328ffb5e9fd31b2f6fbb77896e1))
+
+
+#### 🚀 Features
+
+- **fleet:** Enforce per-pilot shot reservations under overload ([c5b765d](https://github.com/kyaulabs/ngen/commit/c5b765d71d2be09d8fcaa9d47dafad85eb4be78b))
+
+- **fleet:** Protect admitted work under saturation (#286) ([ff4c864](https://github.com/kyaulabs/ngen/commit/ff4c8640099d24edd5196af53ce22c9d06ee6639))
+
 ### [0.47.1](https://github.com/kyaulabs/ngen/releases/tag/v0.47.1)
 
 #### 🔧 Automation
