@@ -443,13 +443,33 @@ TEST_CASE("one buffered domain keeps a thousand hulls and five thousand obstruct
             first = std::get<BodyId>(body);
         last = std::get<BodyId>(body);
     }
-    REQUIRE(world->add_box({}) == Result<BodyId>{Error::capacity});
+    REQUIRE(world->add_clear_box({.position_metres = {500, 0, 0}}) ==
+            Result<BodyId>{Error::capacity});
+    REQUIRE(world->add_box({.dynamic = false}) == Result<BodyId>{Error::capacity});
     REQUIRE(world->step() == Result<Tick>{Tick{1}});
     const auto frame = std::get<coordinates::Frame>(world->frame());
     REQUIRE(
         std::holds_alternative<coordinates::Frame>(world->rebase(frame.stamp, {{{0, 8}, {}, {}}})));
     CHECK(std::get<BodyState>(world->state(first)).position_metres[0] == -8);
     CHECK(std::get<BodyState>(world->state(last)).position_metres[0] == 388);
+}
+
+TEST_CASE("a larger fleet domain does not raise the distance constraint budget", "[fleet]") {
+    auto world = std::get<std::unique_ptr<World>>(
+        World::create({}, {}, World::Contact::buffered, World::max_body_capacity));
+    auto previous = std::get<BodyId>(world->add_box({}));
+    for (unsigned i = 1; i <= 128; ++i) {
+        const auto body = std::get<BodyId>(world->add_box({.position_metres = {4.0 * i, 0, 0}}));
+        REQUIRE(
+            std::holds_alternative<std::monostate>(world->constrain_distance(previous, body, 4)));
+        previous = body;
+    }
+    const auto extra = std::get<BodyId>(world->add_box({.position_metres = {516, 0, 0}}));
+    REQUIRE(world->constrain_distance(previous, extra, 4) ==
+            Result<std::monostate>{Error::capacity});
+    CHECK(world->retire(extra) == Result<std::monostate>{std::monostate{}});
+    CHECK(world->retire(previous) == Result<std::monostate>{Error::busy});
+    CHECK(world->step() == Result<Tick>{Tick{1}});
 }
 
 TEST_CASE("a lost hull gives its slot but not its identity to the next ship", "[fleet]") {
