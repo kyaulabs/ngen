@@ -155,6 +155,8 @@ class Selection(unittest.TestCase):
 
     def test_typical_source_and_regression_pairs_keep_the_same_coverage(self):
         for source, test in [('apps/server/pilot_server.cpp', 'tests/pilot_authority.cpp'),
+                             ('apps/server/fighter_authority.cpp', 'tests/fighter.cpp'),
+                             ('game/client/prediction/fighter.cpp', 'tests/fighter.cpp'),
                              ('engine/physics/world.cpp', 'tests/physics.cpp'),
                              ('engine/render/scene.cpp', 'tests/render_startup.cpp'),
                              ('tools/assetc/cook.cpp', 'tests/asset_cook.cpp'),

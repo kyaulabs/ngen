@@ -45,9 +45,9 @@ case "$suite" in
   transport)
     tidy '--header-filter=.*/(engine/net|apps/server|game/client|sdk/net)/.*' \
       engine/net/transport/session.cpp engine/net/dev/issuer.cpp engine/net/protocol/pilot.cpp \
-      engine/net/replication/{interest,channel}.cpp apps/server/{pilot_authority,pilot_server}.cpp \
-      game/client/prediction/pilot.cpp sdk/net/pilot_session.cpp \
-      tests/{net_sessions,dev_issuer,flight_protocol,pilot_authority,pilot_prediction,replication}.cpp
+      engine/net/replication/{interest,channel}.cpp apps/server/{pilot_authority,pilot_server,fighter_authority}.cpp \
+      game/client/prediction/{pilot,fighter}.cpp sdk/net/pilot_session.cpp \
+      tests/{net_sessions,dev_issuer,flight_protocol,pilot_authority,pilot_prediction,fighter,replication}.cpp
     tidy '--header-filter=.*/benchmarks/fleet/.*' benchmarks/fleet/scenario.cpp tests/fleet.cpp
     ;;
   persistence)

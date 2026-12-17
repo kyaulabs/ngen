@@ -31,6 +31,10 @@ struct Pilot {
     std::array<float, 3> thrust{}, rotation{};
     bool brake{};
 };
+// Owner-side direct control for an ideal (non-RCS) ship sharing a domain.
+// The host supplies its trusted fit and steps the world once for all bodies.
+[[nodiscard]] Result<std::monostate> apply_direct(physics::World &world, physics::BodyId body,
+                                                  const ShipDefinition &ship, const Pilot &pilot);
 struct SetMode {
     Mode mode;
 };

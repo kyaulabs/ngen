@@ -36,6 +36,7 @@ CONSUMERS = (
 FILES = (
     ({'apps/server/pilot_authority.cpp', 'apps/server/pilot_authority.hpp',
       'apps/server/pilot_server.cpp', 'apps/server/pilot_server.hpp', 'tests/fleet.cpp',
+      'apps/server/fighter_authority.cpp', 'apps/server/fighter_authority.hpp', 'tests/fighter.cpp',
       'tests/replication.cpp', 'tests/net_sessions.cpp', 'tests/pilot_authority.cpp',
       'tests/pilot_prediction.cpp', 'tests/flight_protocol.cpp', 'tests/dev_issuer.cpp'}, NETWORK),
     ({'tests/physics.cpp', 'tests/flight.cpp', 'tests/flight_camera.cpp', 'tests/flight_input.cpp',
