@@ -1,4 +1,5 @@
 #include "persistence/economy_worker.hpp"
+#include "fleet/support.hpp"
 #include "simulation/simulation.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -187,6 +188,65 @@ TEST_CASE("capped production reserves shared stock and issues one part", "[indus
     for (auto expected : {gap, backward, partial, done, done})
         REQUIRE(std::get<FactoryReceipt>(next_reply(*worker).result) == expected);
     REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::finished);
+}
+
+TEST_CASE("industry follows durable observations while delivery waits for a destination boundary",
+          "[regional-industry]") {
+    using namespace std::chrono_literals;
+    using ngen::fleet::Arrival;
+    using ngen::region::Scale;
+    auto worker = open_worker();
+    Id job = 6000;
+    for (auto scale : {Scale::full, Scale::half, Scale::quarter}) {
+        ngen::region::Clock clock(scale);
+        ngen::fleet::Destination port;
+        const auto base = (job - 6000) * 2000;
+        const auto sample = [&](FactorySample request) {
+            REQUIRE_FALSE(worker->submit(2, request));
+            return std::get<FactoryReceipt>(next_reply(*worker).result);
+        };
+        REQUIRE(sample({job, {}, base}).reserved == 3);
+        std::int64_t between_steps{};
+        for (auto now = 1ms; now <= 10s; now += 1ms) {
+            const auto before = clock.published();
+            if (std::get<bool>(clock.begin(now))) {
+                const auto stamp = std::get<ngen::region::Time>(clock.finish(now));
+                REQUIRE_FALSE(port.advance(stamp, Arrival::none));
+            }
+            // Observe committed progress outside flight and rule ticks.
+            if (now.count() % 2000 == 0) {
+                const FactorySample request{job + now.count() / 2000, job, base + now.count()};
+                const auto receipt = sample(request);
+                REQUIRE(receipt.progress_ms == now.count());
+                REQUIRE(receipt.issued == (now == 10s ? 1 : 0));
+                REQUIRE(sample(request) == receipt);
+            } else if (now == 2001ms) {
+                between_steps = sample({job + 6, job, base + now.count()}).progress_ms;
+                REQUIRE(clock.published() == before);
+            }
+        }
+        REQUIRE(between_steps == 2001);
+        const auto completed = clock.published().flight.value;
+        CHECK(completed == (scale == Scale::full ? 600U : scale == Scale::half ? 300U : 150U));
+        CHECK(port.state().hull == 80 + completed / 60);
+        // The first offer after commit is refused. Retry explicitly at a rule
+        // boundary. No full-speed delivery or retained request in a slow region.
+        for (auto now = 10001ms; now <= 12s; now += 1ms) {
+            if (!std::get<bool>(clock.begin(now)))
+                continue;
+            const auto stamp = std::get<ngen::region::Time>(clock.finish(now));
+            const auto result = port.advance(stamp, Arrival::supply);
+            if (stamp.flight.value % 60 == 0) {
+                REQUIRE_FALSE(result);
+                break;
+            }
+            REQUIRE(result == ngen::Error::busy);
+            REQUIRE(port.state().parts == 0);
+        }
+        CHECK(port.state().parts == 1);
+        CHECK(clock.published().flight.value == completed - completed % 60 + 60);
+        job += 10;
+    }
 }
 
 TEST_CASE("only the owner admits work and shutdown drains accepted commands", "[drain]") {

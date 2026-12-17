@@ -171,6 +171,8 @@ class Selection(unittest.TestCase):
         net = core | {'transport-release'}
         renderer = core | {'renderer-debug', 'renderer-asan'}
         self.assertEqual(ci.select(['benchmarks/fleet/scenario.cpp', 'docs/x.md']), net)
+        self.assertEqual(ci.select(['benchmarks/fleet/support.hpp']), net | {'persistence-release'})
+        self.assertEqual(ci.select(['tests/region_fleet.cpp']), net)
         self.assertEqual(ci.select(['engine/net/replication/channel.hpp', 'server/persistence/ledger.cpp']),
                          net | {'persistence-release'})
         self.assertEqual(ci.select(['shaders/scene.slang']), renderer)

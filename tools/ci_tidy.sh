@@ -22,6 +22,7 @@ case "$suite" in
       game/mining/site.cpp game/combat/arena.cpp game/lifecycle/session.cpp game/docking/berth.cpp \
       tests/{core,jobs,simulation,coordinates,particles,economy,mining,combat,lifecycle,docking}.cpp \
       apps/sim_harness/main.cpp
+    tidy '--header-filter=.*/engine/simulation/.*' engine/simulation/region_clock.cpp tests/region_clock.cpp
     if [[ $preset == release ]]; then
       build=build/quest-release
       tidy '--header-filter=.*/(engine/script|game/quests)/.*' engine/script/lua_rule.cpp \
@@ -48,7 +49,7 @@ case "$suite" in
       engine/net/replication/{interest,channel}.cpp apps/server/{pilot_authority,pilot_server,fighter_authority}.cpp \
       game/client/prediction/{pilot,fighter}.cpp sdk/net/pilot_session.cpp \
       tests/{net_sessions,dev_issuer,flight_protocol,pilot_authority,pilot_prediction,fighter,replication}.cpp
-    tidy '--header-filter=.*/benchmarks/fleet/.*' benchmarks/fleet/scenario.cpp tests/fleet.cpp
+    tidy '--header-filter=.*/benchmarks/fleet/.*' benchmarks/fleet/scenario.cpp tests/{fleet,region_fleet}.cpp
     ;;
   persistence)
     tidy '--header-filter=.*/server/persistence/.*' server/persistence/{ledger,economy_worker}.cpp \

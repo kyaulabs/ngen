@@ -39,6 +39,12 @@ Start with **10 Hz controlled snapshots** and **4 Hz interest updates**, as in t
 
 The 32-client result verifies the flight/network fixture, not the 1 Hz rules clock. Before accepting M6, verify the rules clock alongside direct flight in the composed headless/client setup, including that rules run once per simulated second and lease revocation still takes effect before the next flight step. Repeat the adverse-network scenario and compare applied-control rate, free-flight and contact corrections, tick work, queue peaks and reconnect recovery with the measured baseline. Document the security/replication review separately; this scoped choice does not change the ADR status.
 
+## M9-E clock split
+
+The owner selected three clocks for the regional fixture. Monotonic elapsed time drives transport, heartbeats and lease expiry even when no simulation work is due. The region advances in fixed pairs of 60 Hz flight quanta. Movement, fire, repair, mining, police, travel locks and periodic rules all follow completed simulation time. One rules boundary still requires 60 completed quanta. Durable industry keeps the [M7 observation and catch-up rules](0010-transactional-persistence.md#m7-d-offline-clock-choice), independent of battle speed.
+
+A slower battle can span more factory work, not more repairs at equal simulated time. See the [regional admission decision](0011-regional-scaling-and-fencing.md#m9-e-regional-clock). This scope does not adopt the broader ADR.
+
 ## Evidence
 
 See the [detailed specification and primary sources](../planning/simulation-network-persistence.md). This record contains a proposed NGEN decision, not a claim that its tests passed. Record accepted/rejected status, approver, revision and test evidence only after the stated gate.
