@@ -1,0 +1,987 @@
+density,build,samples,symbol
+sparse,before,6473,JPH::QuadTree::CastAABox
+sparse,before,2676,JPH::QuadTree::FindCollidingPairs
+sparse,before,1406,__pthread_rwlock_unlock
+sparse,before,1016,__pthread_rwlock_rdlock
+sparse,before,814,JPH::QuadTree::BuildTree
+sparse,before,716,-
+sparse,before,486,JPH::PhysicsSystem::JobFindCCDContacts
+sparse,before,419,ngen::fleet::Scenario::resolve
+sparse,before,309,JPH::PhysicsSystem::JobApplyGravity
+sparse,before,300,JPH::Body::CalculateWorldSpaceBoundsInternal
+sparse,before,293,ngen::physics::
+sparse,before,285,"void JPH::QuickSort<JPH::PhysicsUpdateContext::Step::CCDBody**, JPH::PhysicsSystem::JobResolveCCDContacts"
+sparse,before,280,__pthread_rwlock_wrlock
+sparse,before,229,JPH::QuadTree::NotifyBodiesAABBChanged
+sparse,before,214,JPH::BodyInterface::GetPosition
+sparse,before,211,JPH::Shape::GetWorldSpaceBounds
+sparse,before,196,JPH::PhysicsSystem::JobIntegrateVelocity
+sparse,before,194,JPH::QuadTree::sPartition4
+sparse,before,190,JPH::BodyLockInterfaceLocking::LockRead
+sparse,before,188,JPH::QuadTree::WidenAndMarkNodeAndParentsChanged
+sparse,before,164,ngen::physics::World::state
+sparse,before,131,JPH::QuadTree::Node::Node
+sparse,before,126,JPH::BodyInterface::AddForceAndTorque
+sparse,before,107,unsigned int JPH::FixedSizeFreeList<JPH::QuadTree::Node>::ConstructObject<bool&>
+sparse,before,104,ngen::physics::World::apply
+sparse,before,95,JPH::QuadTree::UpdatePrepare
+sparse,before,93,JPH::PhysicsSystem::JobSolvePositionConstraints
+sparse,before,83,ngen::physics::World::in_contact
+sparse,before,77,JPH::PhysicsSystem::JobResolveCCDContacts
+sparse,before,63,JPH::PhysicsSystem::CheckSleepAndUpdateBounds
+sparse,before,58,JPH::BodyLockInterfaceLocking::UnlockRead
+sparse,before,58,std::_Function_handler<void
+sparse,before,57,JPH::BroadPhaseQuadTree::CastAABoxNoLock
+sparse,before,57,ngen::fleet::Scenario::step
+sparse,before,52,JPH::BodyInterface::GetLinearVelocity
+sparse,before,51,JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged
+sparse,before,50,JPH::IslandBuilder::BuildBodyIslands
+sparse,before,46,JPH::ContactConstraintManager::WereBodiesInContact
+sparse,before,45,JPH::BodyInterface::GetAngularVelocity
+sparse,before,45,JPH::BodyInterface::GetRotation
+sparse,before,28,JPH::BodyLockRead::BodyLockBase
+sparse,before,26,JPH::BoxShape::GetLocalBounds
+sparse,before,22,JPH::QuadTree::CollideAABox
+sparse,before,21,JPH::Shape::GetCenterOfMass
+sparse,before,18,ngen::fleet::Scenario::replace_losses
+sparse,before,17,JPH::IslandBuilder::GetBodiesInIsland
+sparse,before,17,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::FindCollidingPairs"
+sparse,before,16,ngen::physics::World::add_shape
+sparse,before,16,ngen::fleet::Scenario::launch
+sparse,before,15,"void std::ranges::__detail::__final_insertion_sort<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+sparse,before,14,JPH::BodyLockInterfaceLocking::LockWrite
+sparse,before,13,JPH::PhysicsSystem::JobFindCollisions
+sparse,before,12,JPH::QuadTree::AddBodiesFinalize
+sparse,before,12,JPH::BoxShape::GetInnerRadius
+sparse,before,11,JPH::PhysicsSystem::Update
+sparse,before,10,JPH::Body::UpdateSleepStateInternal
+sparse,before,10,JPH::IslandBuilder::GetContactsInIsland
+sparse,before,9,JPH::DefaultBroadPhaseLayerFilter::ShouldCollide
+sparse,before,9,JPH::BroadPhaseQuadTree::FindCollidingPairs
+sparse,before,8,ngen::net::replication::select
+sparse,before,7,JPH::BodyLockInterfaceLocking::UnlockWrite
+sparse,before,6,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged"
+sparse,before,5,JPH::JobSystemSingleThreaded::CreateJob
+sparse,before,5,JPH::ContactConstraintManager::FinalizeContactCacheAndCallContactPointRemovedCallbacks
+sparse,before,4,JPH::IslandBuilder::GetConstraintsInIsland
+sparse,before,4,JPH::JobSystemSingleThreaded::FreeJob
+sparse,before,4,lroundf32x
+sparse,before,4,JPH::QuadTree::RemoveBodies
+sparse,before,4,ngen::physics::World::step
+sparse,before,4,JPH::JobSystemSingleThreaded::QueueJob
+sparse,before,3,JPH::MotionProperties::SetMassProperties
+sparse,before,3,malloc
+sparse,before,3,JPH::BroadPhaseQuadTree::AddBodiesPrepare
+sparse,before,3,JPH::TempAllocatorImpl::Allocate
+sparse,before,3,JPH::BodyManager::ActivateBodies
+sparse,before,2,_ZNKSt6ranges9__sort_fnclITkNS_19random_access_rangeERKSt4spanIN4ngen3net11replication12_GLOBAL__N_16RankedELm18446744073709551615EEZNS5_6selectENS5_8InterestES2_IKNS5_9CandidateELm18446744073709551615EEE3$_1St8identityQ8sortableIDTclsr6ranges8__accessE7__beginclsr3stdE7declvalIRT_EEEET0_T1_EEENSt13__conditionalIX14borrowed_rangeISH_EEE4typeISJ_NS_8danglingEEEOSH_SK_SL_
+sparse,before,2,JPH::PhysicsSystem::JobSoftBodyPrepare
+sparse,before,2,JPH::JobSystemSingleThreaded::QueueJobs
+sparse,before,2,JPH::TempAllocatorImpl::Free
+sparse,before,2,"void std::ranges::__detail::__introsort_loop<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+sparse,before,2,JPH::Body::ApplyBodyCreationSettings
+sparse,before,2,ngen::fleet::Scenario::publish
+sparse,before,2,JPH::QuadTree::TryCreateNewRoot
+sparse,before,2,JPH::DefaultObjectLayerFilter::ShouldCollide
+sparse,before,2,JPH::AABox::AABox
+sparse,before,1,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::RemoveBodies"
+sparse,before,1,JPH::QuadTree::DiscardOldTree
+sparse,before,1,JPH::PhysicsSystem::JobSolveVelocityConstraints
+sparse,before,1,JPH::BodyManager::sDeleteBody
+sparse,before,1,JPH::QuadTree::UpdateFinalize
+sparse,before,1,JPH::BodyManager::DeactivateBodies
+sparse,before,1,JPH::LargeIslandSplitter::Reset
+sparse,before,1,main
+sparse,before,1,JPH::BroadPhaseQuadTree::UpdateFinalize
+sparse,before,1,"void std::ranges::__detail::__final_insertion_sort<__gnu_cxx::__normal_iterator<ngen::net::replication::EntityState*, std::span<ngen::net::replication::EntityState, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::EntityState::*> >"
+sparse,before,1,ngen::physics::World::retire
+sparse,before,1,pthread_self
+sparse,before,1,ngen::net::replication::Sender::publish
+sparse,before,1,JPH::IslandBuilder::SortIslands
+sparse,before,1,JPH::LargeIslandSplitter::Prepare
+sparse,before,1,JPH::BodyManager::LockAllBodies
+sparse,before,1,JPH::ConstraintManager::sBuildIslands
+sparse,before,1,JPH::Body::SetPositionAndRotationInternal
+sparse,balance,3501,JPH::QuadTree::CastAABox
+sparse,balance,1276,JPH::QuadTree::FindCollidingPairs
+sparse,balance,828,__pthread_rwlock_unlock
+sparse,balance,555,__pthread_rwlock_rdlock
+sparse,balance,468,JPH::QuadTree::BuildTree
+sparse,balance,377,-
+sparse,balance,337,JPH::PhysicsSystem::JobFindCCDContacts
+sparse,balance,256,ngen::fleet::Scenario::resolve
+sparse,balance,173,ngen::physics::
+sparse,balance,171,"void JPH::QuickSort<JPH::PhysicsUpdateContext::Step::CCDBody**, JPH::PhysicsSystem::JobResolveCCDContacts"
+sparse,balance,161,JPH::Body::CalculateWorldSpaceBoundsInternal
+sparse,balance,150,__pthread_rwlock_wrlock
+sparse,balance,148,JPH::PhysicsSystem::JobApplyGravity
+sparse,balance,141,JPH::QuadTree::NotifyBodiesAABBChanged
+sparse,balance,139,JPH::Shape::GetWorldSpaceBounds
+sparse,balance,133,JPH::QuadTree::WidenAndMarkNodeAndParentsChanged
+sparse,balance,130,JPH::BodyLockInterfaceLocking::LockRead
+sparse,balance,129,JPH::PhysicsSystem::JobIntegrateVelocity
+sparse,balance,114,JPH::QuadTree::sPartition4
+sparse,balance,114,JPH::BodyInterface::GetPosition
+sparse,balance,91,ngen::physics::World::state
+sparse,balance,71,JPH::QuadTree::UpdatePrepare
+sparse,balance,66,JPH::QuadTree::Node::Node
+sparse,balance,60,unsigned int JPH::FixedSizeFreeList<JPH::QuadTree::Node>::ConstructObject<bool&>
+sparse,balance,55,JPH::BodyInterface::AddForceAndTorque
+sparse,balance,53,ngen::physics::World::apply
+sparse,balance,52,ngen::physics::World::in_contact
+sparse,balance,50,JPH::PhysicsSystem::JobResolveCCDContacts
+sparse,balance,44,ngen::fleet::Scenario::step
+sparse,balance,43,JPH::BodyInterface::GetLinearVelocity
+sparse,balance,42,JPH::PhysicsSystem::JobSolvePositionConstraints
+sparse,balance,40,JPH::BodyInterface::GetRotation
+sparse,balance,39,JPH::ContactConstraintManager::WereBodiesInContact
+sparse,balance,38,JPH::BodyInterface::GetAngularVelocity
+sparse,balance,33,JPH::BodyLockInterfaceLocking::UnlockRead
+sparse,balance,31,JPH::PhysicsSystem::CheckSleepAndUpdateBounds
+sparse,balance,27,JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged
+sparse,balance,26,std::_Function_handler<void
+sparse,balance,21,JPH::BroadPhaseQuadTree::CastAABoxNoLock
+sparse,balance,18,JPH::IslandBuilder::BuildBodyIslands
+sparse,balance,15,JPH::QuadTree::CollideAABox
+sparse,balance,14,JPH::Shape::GetCenterOfMass
+sparse,balance,12,JPH::BroadPhaseQuadTree::FindCollidingPairs
+sparse,balance,11,ngen::fleet::Scenario::replace_losses
+sparse,balance,11,ngen::physics::World::add_shape
+sparse,balance,11,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::FindCollidingPairs"
+sparse,balance,10,JPH::BodyLockRead::BodyLockBase
+sparse,balance,10,JPH::BodyLockInterfaceLocking::LockWrite
+sparse,balance,9,JPH::BoxShape::GetLocalBounds
+sparse,balance,8,"void std::ranges::__detail::__final_insertion_sort<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+sparse,balance,8,JPH::DefaultBroadPhaseLayerFilter::ShouldCollide
+sparse,balance,7,ngen::fleet::Scenario::launch
+sparse,balance,7,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged"
+sparse,balance,7,JPH::Body::UpdateSleepStateInternal
+sparse,balance,6,JPH::IslandBuilder::GetBodiesInIsland
+sparse,balance,6,JPH::DefaultObjectLayerFilter::ShouldCollide
+sparse,balance,6,JPH::PhysicsSystem::Update
+sparse,balance,5,JPH::PhysicsSystem::JobFindCollisions
+sparse,balance,4,ngen::net::replication::select
+sparse,balance,3,JPH::IslandBuilder::GetContactsInIsland
+sparse,balance,3,ngen::fleet::Scenario::publish
+sparse,balance,3,"void std::ranges::__detail::__introsort_loop<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+sparse,balance,3,JPH::BroadPhaseQuadTree::AddBodiesPrepare
+sparse,balance,3,JPH::BoxShape::GetInnerRadius
+sparse,balance,2,JPH::BodyLockInterfaceLocking::UnlockWrite
+sparse,balance,2,JPH::BodyManager::DeactivateBodies
+sparse,balance,2,JPH::Body::ApplyBodyCreationSettings
+sparse,balance,2,JPH::JobSystemSingleThreaded::FreeJob
+sparse,balance,2,JPH::IslandBuilder::GetConstraintsInIsland
+sparse,balance,2,"unsigned int JPH::FixedSizeFreeList<JPH::JobSystem::Job>::ConstructObject<char const*&, JPH::Color&, JPH::JobSystemSingleThreaded*, std::function<void "
+sparse,balance,2,JPH::BodyCreationSettings::GetMassProperties
+sparse,balance,2,JPH::QuadTree::AddBodiesFinalize
+sparse,balance,2,JPH::QuadTree::RemoveBodies
+sparse,balance,2,__libc_free
+sparse,balance,2,JPH::MassProperties::DecomposePrincipalMomentsOfInertia
+sparse,balance,2,JPH::ContactConstraintManager::FinalizeContactCacheAndCallContactPointRemovedCallbacks
+sparse,balance,2,JPH::QuadTree::TryCreateNewRoot
+sparse,balance,1,JPH::MassProperties::SetMassAndInertiaOfSolidBox
+sparse,balance,1,JPH::JobSystemSingleThreaded::QueueJobs
+sparse,balance,1,JPH::BroadPhaseQuadTree::UpdateFinalize
+sparse,balance,1,"void std::ranges::__detail::__final_insertion_sort<__gnu_cxx::__normal_iterator<ngen::net::replication::EntityState*, std::span<ngen::net::replication::EntityState, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::EntityState::*> >"
+sparse,balance,1,pthread_mutex_lock
+sparse,balance,1,pthread_self
+sparse,balance,1,lroundf32x
+sparse,balance,1,JPH::BoxShape::~BoxShape
+sparse,balance,1,JPH::BodyManager::sDeleteBody
+sparse,balance,1,"JPH::Array<JPH::PhysicsUpdateContext::Step, JPH::STLTempAllocator<JPH::PhysicsUpdateContext::Step> >::resize"
+sparse,balance,1,"void std::ranges::__detail::__introsort_loop<__gnu_cxx::__normal_iterator<ngen::net::replication::EntityState*, std::span<ngen::net::replication::EntityState, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::EntityState::*> >"
+sparse,balance,1,JPH::BodyInterface::RemoveBody
+sparse,balance,1,JPH::BroadPhaseQuadTree::CollideAABox
+sparse,balance,1,JPH::IslandBuilder::SortIslands
+sparse,balance,1,JPH::Body::SetPositionAndRotationInternal
+sparse,balance,1,JPH::TempAllocatorImpl::Allocate
+sparse,balance,1,JPH::BroadPhaseQuadTree::FrameSync
+sparse,balance,1,JPH::JobSystemSingleThreaded::CreateJob
+sparse,balance,1,_ZNKSt6ranges9__sort_fnclITkNS_19random_access_rangeERKSt4spanIN4ngen3net11replication12_GLOBAL__N_16RankedELm18446744073709551615EEZNS5_6selectENS5_8InterestES2_IKNS5_9CandidateELm18446744073709551615EEE3$_1St8identityQ8sortableIDTclsr6ranges8__accessE7__beginclsr3stdE7declvalIRT_EEEET0_T1_EEENSt13__conditionalIX14borrowed_rangeISH_EEE4typeISJ_NS_8danglingEEEOSH_SK_SL_
+sparse,balance,1,void std::ranges::__detail::__introsort_loop<__gnu_cxx::__normal_iterator<ngen::net::replication::
+sparse,both,5048,JPH::QuadTree::CastAABox
+sparse,both,2769,JPH::QuadTree::FindCollidingPairs
+sparse,both,1752,__pthread_rwlock_unlock
+sparse,both,1298,__pthread_rwlock_rdlock
+sparse,both,1096,JPH::QuadTree::BuildTree
+sparse,both,608,JPH::PhysicsSystem::JobFindCCDContacts
+sparse,both,445,ngen::fleet::Scenario::resolve
+sparse,both,391,"void JPH::QuickSort<JPH::PhysicsUpdateContext::Step::CCDBody**, JPH::PhysicsSystem::JobResolveCCDContacts"
+sparse,both,367,JPH::PhysicsSystem::JobApplyGravity
+sparse,both,349,JPH::Body::CalculateWorldSpaceBoundsInternal
+sparse,both,338,ngen::physics::
+sparse,both,329,JPH::QuadTree::NotifyBodiesAABBChanged
+sparse,both,323,__pthread_rwlock_wrlock
+sparse,both,296,JPH::PhysicsSystem::JobIntegrateVelocity
+sparse,both,284,JPH::BodyLockInterfaceLocking::LockRead
+sparse,both,267,JPH::QuadTree::sPartition4
+sparse,both,259,JPH::Shape::GetWorldSpaceBounds
+sparse,both,255,JPH::BodyInterface::GetPosition
+sparse,both,241,JPH::QuadTree::WidenAndMarkNodeAndParentsChanged
+sparse,both,210,ngen::physics::World::state
+sparse,both,173,JPH::QuadTree::Node::Node
+sparse,both,146,JPH::BodyInterface::AddForceAndTorque
+sparse,both,131,JPH::PhysicsSystem::JobSolvePositionConstraints
+sparse,both,127,unsigned int JPH::FixedSizeFreeList<JPH::QuadTree::Node>::ConstructObject<bool&>
+sparse,both,123,-
+sparse,both,116,ngen::physics::World::apply
+sparse,both,107,JPH::QuadTree::UpdatePrepare
+sparse,both,97,JPH::PhysicsSystem::JobResolveCCDContacts
+sparse,both,93,ngen::fleet::Scenario::step
+sparse,both,92,ngen::physics::World::in_contact
+sparse,both,86,JPH::BodyInterface::GetLinearVelocity
+sparse,both,85,JPH::BodyInterface::GetAngularVelocity
+sparse,both,75,JPH::BodyInterface::GetRotation
+sparse,both,75,JPH::PhysicsSystem::CheckSleepAndUpdateBounds
+sparse,both,66,std::_Function_handler<void
+sparse,both,66,JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged
+sparse,both,64,JPH::ContactConstraintManager::WereBodiesInContact
+sparse,both,57,JPH::BodyLockInterfaceLocking::UnlockRead
+sparse,both,54,JPH::BroadPhaseQuadTree::CastAABoxNoLock
+sparse,both,47,JPH::IslandBuilder::BuildBodyIslands
+sparse,both,37,JPH::QuadTree::CollideAABox
+sparse,both,31,ngen::physics::World::add_shape
+sparse,both,30,JPH::IslandBuilder::GetBodiesInIsland
+sparse,both,29,JPH::Shape::GetCenterOfMass
+sparse,both,22,JPH::BodyLockRead::BodyLockBase
+sparse,both,21,JPH::BoxShape::GetLocalBounds
+sparse,both,21,ngen::fleet::Scenario::replace_losses
+sparse,both,19,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::FindCollidingPairs"
+sparse,both,17,JPH::BroadPhaseQuadTree::FindCollidingPairs
+sparse,both,16,JPH::PhysicsSystem::Update
+sparse,both,16,JPH::BodyLockInterfaceLocking::LockWrite
+sparse,both,15,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged"
+sparse,both,13,ngen::fleet::Scenario::launch
+sparse,both,13,"void std::ranges::__detail::__final_insertion_sort<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+sparse,both,12,JPH::DefaultBroadPhaseLayerFilter::ShouldCollide
+sparse,both,11,JPH::Body::UpdateSleepStateInternal
+sparse,both,10,JPH::BoxShape::GetInnerRadius
+sparse,both,10,ngen::net::replication::select
+sparse,both,9,JPH::DefaultObjectLayerFilter::ShouldCollide
+sparse,both,9,JPH::PhysicsSystem::JobFindCollisions
+sparse,both,8,JPH::QuadTree::TryCreateNewRoot
+sparse,both,7,ngen::fleet::Scenario::publish
+sparse,both,7,"unsigned int JPH::FixedSizeFreeList<JPH::JobSystem::Job>::ConstructObject<char const*&, JPH::Color&, JPH::JobSystemSingleThreaded*, std::function<void "
+sparse,both,7,JPH::QuadTree::AddBodiesFinalize
+sparse,both,6,JPH::IslandBuilder::GetContactsInIsland
+sparse,both,6,JPH::BodyLockInterfaceLocking::UnlockWrite
+sparse,both,6,lroundf32x
+sparse,both,5,JPH::IslandBuilder::GetConstraintsInIsland
+sparse,both,5,JPH::BroadPhaseQuadTree::AddBodiesPrepare
+sparse,both,5,JPH::QuadTree::RemoveBodies
+sparse,both,4,JPH::MotionProperties::SetMassProperties
+sparse,both,4,"bool JPH::EigenValueSymmetric<JPH::Vector<3u>, JPH::Matrix<3u, 3u> >"
+sparse,both,4,JPH::PhysicsUpdateContext::Step::~Step
+sparse,both,4,JPH::JobSystemSingleThreaded::FreeJob
+sparse,both,4,JPH::Body::ApplyBodyCreationSettings
+sparse,both,3,JPH::BodyManager::sDeleteBody
+sparse,both,3,JPH::JobSystemSingleThreaded::QueueJob
+sparse,both,3,JPH::AABox::AABox
+sparse,both,3,"void std::ranges::__detail::__introsort_loop<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+sparse,both,3,JPH::BroadPhaseQuadTree::AddBodiesFinalize
+sparse,both,3,JPH::JobSystemSingleThreaded::CreateJob
+sparse,both,3,JPH::ContactConstraintManager::FinalizeContactCacheAndCallContactPointRemovedCallbacks
+sparse,both,2,JPH::TempAllocatorImpl::Allocate
+sparse,both,2,JPH::PhysicsSystem::JobSoftBodyPrepare
+sparse,both,2,JPH::PhysicsSystem::JobSolveVelocityConstraints
+sparse,both,2,JPH::QuadTree::DiscardOldTree
+sparse,both,2,JPH::BodyManager::ActivateBodies
+sparse,both,2,JPH::IslandBuilder::Finalize
+sparse,both,2,JPH::BroadPhaseQuadTree::UpdatePrepare
+sparse,both,2,JPH::BodyManager::DeactivateBodies
+sparse,both,2,JPH::BroadPhaseQuadTree::RemoveBodies
+sparse,both,1,JPH::PhysicsUpdateContext::PhysicsUpdateContext
+sparse,both,1,JPH::TempAllocatorImpl::Free
+sparse,both,1,"void std::ranges::__detail::__final_insertion_sort<__gnu_cxx::__normal_iterator<ngen::net::replication::EntityState*, std::span<ngen::net::replication::EntityState, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::EntityState::*> >"
+sparse,both,1,JPH::MassProperties::DecomposePrincipalMomentsOfInertia
+sparse,both,1,JPH::MassProperties::SetMassAndInertiaOfSolidBox
+sparse,both,1,_ZNKSt6ranges9__sort_fnclITkNS_19random_access_rangeERKSt4spanIN4ngen3net11replication11EntityStateELm18446744073709551615EENS_4lessEMS6_mQ8sortableIDTclsr6ranges8__accessE7__beginclsr3stdE7declvalIRT_EEEET0_T1_EEENSt13__conditionalIX14borrowed_rangeISC_EEE4typeISE_NS_8danglingEEEOSC_SF_SG_
+sparse,both,1,"JPH::Array<JPH::PhysicsUpdateContext::Step, JPH::STLTempAllocator<JPH::PhysicsUpdateContext::Step> >::resize"
+sparse,both,1,JPH::JobSystem::JobHandle::sRemoveDependencies
+sparse,both,1,pthread_mutex_lock
+sparse,both,1,JPH::ContactConstraintManager::PrepareConstraintBuffer
+sparse,both,1,_ZNKSt6ranges9__sort_fnclITkNS_19random_access_rangeERKSt4spanIN4ngen3net11replication12_GLOBAL__N_16RankedELm18446744073709551615EEZNS5_6selectENS5_8InterestES2_IKNS5_9CandidateELm18446744073709551615EEE3$_1St8identityQ8sortableIDTclsr6ranges8__accessE7__beginclsr3stdE7declvalIRT_EEEET0_T1_EEENSt13__conditionalIX14borrowed_rangeISH_EEE4typeISJ_NS_8danglingEEEOSH_SK_SL_
+sparse,both,1,JPH::BodyCreationSettings::~BodyCreationSettings
+sparse,both,1,"void std::ranges::__detail::__introsort_loop<__gnu_cxx::__normal_iterator<ngen::net::replication::EntityState*, std::span<ngen::net::replication::EntityState, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::EntityState::*> >"
+sparse,both,1,JPH::BroadPhaseQuadTree::UpdateFinalize
+sparse,both,1,JPH::BodyManager::AllocateBody
+sparse,both,1,ngen::physics::World::step
+sparse,both,1,posix_memalign
+sparse,both,1,JPH::BodyManager::AddBody
+sparse,both,1,JPH::BodyInterface::CreateAndAddBody
+sparse,both,1,JPH::BodyInterface::DestroyBody
+sparse,shared,2593,JPH::QuadTree::CastAABox
+sparse,shared,1849,JPH::QuadTree::BuildTree
+sparse,shared,1320,JPH::QuadTree::FindCollidingPairs
+sparse,shared,884,__pthread_rwlock_unlock
+sparse,shared,554,__pthread_rwlock_rdlock
+sparse,shared,516,JPH::QuadTree::sPartition4
+sparse,shared,319,ngen::fleet::Scenario::resolve
+sparse,shared,315,JPH::PhysicsSystem::JobFindCCDContacts
+sparse,shared,290,JPH::QuadTree::UpdatePrepare
+sparse,shared,281,-
+sparse,shared,205,JPH::QuadTree::Node::Node
+sparse,shared,190,JPH::QuadTree::NotifyBodiesAABBChanged
+sparse,shared,187,JPH::Body::CalculateWorldSpaceBoundsInternal
+sparse,shared,182,JPH::PhysicsSystem::JobApplyGravity
+sparse,shared,180,"void JPH::QuickSort<JPH::PhysicsUpdateContext::Step::CCDBody**, JPH::PhysicsSystem::JobResolveCCDContacts"
+sparse,shared,176,ngen::physics::
+sparse,shared,169,__pthread_rwlock_wrlock
+sparse,shared,160,unsigned int JPH::FixedSizeFreeList<JPH::QuadTree::Node>::ConstructObject<bool&>
+sparse,shared,127,JPH::BodyLockInterfaceLocking::LockRead
+sparse,shared,119,JPH::Shape::GetWorldSpaceBounds
+sparse,shared,117,JPH::PhysicsSystem::JobIntegrateVelocity
+sparse,shared,112,JPH::BodyInterface::GetPosition
+sparse,shared,109,ngen::physics::World::state
+sparse,shared,93,JPH::QuadTree::WidenAndMarkNodeAndParentsChanged
+sparse,shared,63,JPH::PhysicsSystem::JobSolvePositionConstraints
+sparse,shared,60,ngen::physics::World::apply
+sparse,shared,50,JPH::BodyInterface::AddForceAndTorque
+sparse,shared,46,ngen::fleet::Scenario::step
+sparse,shared,44,ngen::physics::World::in_contact
+sparse,shared,39,JPH::BodyInterface::GetAngularVelocity
+sparse,shared,36,JPH::PhysicsSystem::JobResolveCCDContacts
+sparse,shared,36,JPH::BodyInterface::GetLinearVelocity
+sparse,shared,35,std::_Function_handler<void
+sparse,shared,32,JPH::BodyLockInterfaceLocking::UnlockRead
+sparse,shared,30,JPH::BodyInterface::GetRotation
+sparse,shared,27,JPH::IslandBuilder::BuildBodyIslands
+sparse,shared,26,JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged
+sparse,shared,25,JPH::ContactConstraintManager::WereBodiesInContact
+sparse,shared,24,JPH::PhysicsSystem::CheckSleepAndUpdateBounds
+sparse,shared,22,JPH::BoxShape::GetLocalBounds
+sparse,shared,21,JPH::BroadPhaseQuadTree::CastAABoxNoLock
+sparse,shared,16,JPH::QuadTree::CollideAABox
+sparse,shared,15,JPH::Shape::GetCenterOfMass
+sparse,shared,14,ngen::fleet::Scenario::replace_losses
+sparse,shared,12,JPH::BodyLockRead::BodyLockBase
+sparse,shared,10,JPH::DefaultObjectLayerFilter::ShouldCollide
+sparse,shared,9,ngen::fleet::Scenario::launch
+sparse,shared,9,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::FindCollidingPairs"
+sparse,shared,9,JPH::IslandBuilder::GetBodiesInIsland
+sparse,shared,8,JPH::PhysicsSystem::JobFindCollisions
+sparse,shared,8,JPH::BoxShape::GetInnerRadius
+sparse,shared,8,JPH::BodyLockInterfaceLocking::LockWrite
+sparse,shared,8,ngen::physics::World::add_shape
+sparse,shared,7,JPH::BroadPhaseQuadTree::FindCollidingPairs
+sparse,shared,7,JPH::Body::UpdateSleepStateInternal
+sparse,shared,7,JPH::IslandBuilder::GetContactsInIsland
+sparse,shared,6,JPH::QuadTree::RemoveBodies
+sparse,shared,6,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged"
+sparse,shared,6,ngen::net::replication::select
+sparse,shared,6,JPH::PhysicsSystem::Update
+sparse,shared,5,JPH::QuadTree::TryCreateNewRoot
+sparse,shared,5,"void std::ranges::__detail::__final_insertion_sort<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+sparse,shared,4,JPH::ContactConstraintManager::FinalizeContactCacheAndCallContactPointRemovedCallbacks
+sparse,shared,4,"unsigned int JPH::FixedSizeFreeList<JPH::JobSystem::Job>::ConstructObject<char const*&, JPH::Color&, JPH::JobSystemSingleThreaded*, std::function<void "
+sparse,shared,4,"void std::ranges::__detail::__introsort_loop<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+sparse,shared,3,JPH::DefaultBroadPhaseLayerFilter::ShouldCollide
+sparse,shared,3,JPH::JobSystemSingleThreaded::CreateJob
+sparse,shared,3,ngen::fleet::Scenario::publish
+sparse,shared,3,JPH::Body::ApplyBodyCreationSettings
+sparse,shared,3,lroundf32x
+sparse,shared,3,JPH::IslandBuilder::GetConstraintsInIsland
+sparse,shared,3,JPH::QuadTree::AddBodiesFinalize
+sparse,shared,3,JPH::JobSystemSingleThreaded::FreeJob
+sparse,shared,2,JPH::BodyLockInterfaceLocking::UnlockWrite
+sparse,shared,2,JPH::JobSystemSingleThreaded::QueueJob
+sparse,shared,2,JPH::BroadPhaseQuadTree::AddBodiesPrepare
+sparse,shared,1,"bool JPH::EigenValueSymmetric<JPH::Vector<3u>, JPH::Matrix<3u, 3u> >"
+sparse,shared,1,JPH::BodyManager::ValidateContactCacheForAllBodies
+sparse,shared,1,JPH::BodyCreationSettings::~BodyCreationSettings
+sparse,shared,1,JPH::IslandBuilder::PrepareContactConstraints
+sparse,shared,1,JPH::PhysicsUpdateContext::~PhysicsUpdateContext
+sparse,shared,1,JPH::PhysicsSystem::JobSoftBodyPrepare
+sparse,shared,1,JPH::ContactConstraintManager::PrepareConstraintBuffer
+sparse,shared,1,JPH::BodyManager::sDeleteBody
+sparse,shared,1,JPH::BodyInterface::RemoveBody
+sparse,shared,1,JPH::MotionProperties::SetMassProperties
+sparse,shared,1,main
+sparse,shared,1,JPH::JobSystem::JobHandle::sRemoveDependencies
+sparse,shared,1,JPH::PhysicsSystem::JobPostIntegrateVelocity
+sparse,shared,1,JPH::BodyCreationSettings::SetShape
+sparse,shared,1,ngen::net::replication::Sender::publish
+sparse,shared,1,JPH::IslandBuilder::Finalize
+sparse,shared,1,JPH::BodyInterface::AddBody
+sparse,shared,1,JPH::BroadPhaseQuadTree::FrameSync
+sparse,shared,1,JPH::JobSystemSingleThreaded::QueueJobs
+sparse,shared,1,non-virtual thunk to ngen::physics::
+sparse,shared,1,malloc
+dense,before,4147,JPH::QuadTree::CastAABox
+dense,before,2440,JPH::QuadTree::FindCollidingPairs
+dense,before,1084,__pthread_rwlock_unlock
+dense,before,797,__pthread_rwlock_rdlock
+dense,before,604,JPH::QuadTree::BuildTree
+dense,before,510,-
+dense,before,394,bool JPH::ContactConstraintManager::sSolveVelocityConstraint<
+dense,before,389,ngen::fleet::Scenario::resolve
+dense,before,362,JPH::PhysicsSystem::JobFindCCDContacts
+dense,before,226,__pthread_rwlock_wrlock
+dense,before,226,JPH::QuadTree::NotifyBodiesAABBChanged
+dense,before,224,JPH::PhysicsSystem::JobApplyGravity
+dense,before,222,ngen::physics::
+dense,before,216,JPH::Body::CalculateWorldSpaceBoundsInternal
+dense,before,213,void JPH::ContactConstraintManager::TemplatedGetContactsFromCache<
+dense,before,196,"void JPH::QuickSort<JPH::PhysicsUpdateContext::Step::CCDBody**, JPH::PhysicsSystem::JobResolveCCDContacts"
+dense,before,186,JPH::QuadTree::WidenAndMarkNodeAndParentsChanged
+dense,before,175,JPH::PhysicsSystem::JobIntegrateVelocity
+dense,before,171,JPH::BodyLockInterfaceLocking::LockRead
+dense,before,165,JPH::QuadTree::sPartition4
+dense,before,157,bool JPH::ContactConstraintManager::sSolvePositionConstraint<
+dense,before,146,JPH::BodyInterface::GetPosition
+dense,before,143,ngen::physics::World::state
+dense,before,137,JPH::Shape::GetWorldSpaceBounds
+dense,before,136,void JPH::ContactConstraintManager::TemplatedAddContactConstraint<
+dense,before,113,JPH::ContactConstraintManager::GetContactsFromCache
+dense,before,94,JPH::ContactConstraintManager::WereBodiesInContact
+dense,before,92,ngen::fleet::Scenario::step
+dense,before,91,JPH::QuadTree::Node::Node
+dense,before,85,unsigned int JPH::FixedSizeFreeList<JPH::QuadTree::Node>::ConstructObject<bool&>
+dense,before,84,ngen::physics::World::apply
+dense,before,80,JPH::BodyInterface::AddForceAndTorque
+dense,before,79,"void JPH::QuickSort<unsigned int*, JPH::IslandBuilder::SortIslands"
+dense,before,76,JPH::PhysicsSystem::JobSolvePositionConstraints
+dense,before,75,JPH::QuadTree::UpdatePrepare
+dense,before,69,ngen::physics::World::in_contact
+dense,before,63,JPH::IslandBuilder::GetContactsInIsland
+dense,before,61,std::_Function_handler<void
+dense,before,58,JPH::ManifoldBetweenTwoFaces
+dense,before,57,JPH::BodyInterface::GetAngularVelocity
+dense,before,57,JPH::PhysicsSystem::JobSolveVelocityConstraints
+dense,before,56,JPH::BodyInterface::GetLinearVelocity
+dense,before,45,JPH::QuadTree::CollideAABox
+dense,before,43,JPH::BodyInterface::GetRotation
+dense,before,42,JPH::PhysicsSystem::JobFindCollisions
+dense,before,41,JPH::BroadPhaseQuadTree::CastAABoxNoLock
+dense,before,40,JPH::ContactConstraintManager::SolvePositionConstraints
+dense,before,39,JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged
+dense,before,39,JPH::ConvexShape::sCollideConvexVsConvex
+dense,before,38,JPH::IslandBuilder::BuildBodyIslands
+dense,before,38,JPH::PhysicsSystem::JobResolveCCDContacts
+dense,before,35,JPH::PhysicsSystem::CheckSleepAndUpdateBounds
+dense,before,31,JPH::ContactConstraintManager::ManifoldCache::Create
+dense,before,30,"float JPH::GJKClosestPoint::GetClosestPoints<JPH::ConvexShape::Support, JPH::TransformedConvexObject<JPH::ConvexShape::Support> >"
+dense,before,29,JPH::BodyLockInterfaceLocking::UnlockRead
+dense,before,28,void JPH::ContactConstraintManager::sWarmStartConstraint<
+dense,before,25,"bool JPH::GJKClosestPoint::CastShape<JPH::ConvexShape::Support, JPH::ConvexShape::Support>"
+dense,before,20,JPH::PhysicsSystem::ProcessBodyPair
+dense,before,20,JPH::BodyLockRead::BodyLockBase
+dense,before,19,JPH::ContactConstraintManager::AddBodyPair
+dense,before,17,void JPH::ContactConstraintManager::WarmStartVelocityConstraints<JPH::CalculateSolverSteps>
+dense,before,17,JPH::OrientedBox::Overlaps
+dense,before,16,JPH::BoxShape::GetSupportingFace
+dense,before,16,ngen::physics::World::add_shape
+dense,before,16,JPH::ContactConstraintManager::SolveVelocityConstraints
+dense,before,16,JPH::BoxShape::GetLocalBounds
+dense,before,16,JPH::IslandBuilder::GetBodiesInIsland
+dense,before,15,JPH::IslandBuilder::LinkBodies
+dense,before,15,JPH::IslandBuilder::Finalize
+dense,before,15,JPH::Shape::GetCenterOfMass
+dense,before,15,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::FindCollidingPairs"
+dense,before,14,bool JPH::GJKClosestPoint::GetClosest<true>
+dense,before,11,JPH::TransformedShape::CastShape
+dense,before,11,ngen::fleet::Scenario::replace_losses
+dense,before,11,"unsigned int JPH::FixedSizeFreeList<JPH::JobSystem::Job>::ConstructObject<char const*&, JPH::Color&, JPH::JobSystemSingleThreaded*, std::function<void "
+dense,before,11,ngen::fleet::Scenario::launch
+dense,before,10,JPH::PhysicsSystem::Update
+dense,before,10,JPH::ContactConstraintManager::ConstraintIdxToConstraintOffset
+dense,before,9,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged"
+dense,before,9,JPH::IslandBuilder::SortIslands
+dense,before,9,JPH::BodyLockInterfaceLocking::LockWrite
+dense,before,9,"void std::ranges::__detail::__introsort_loop<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+dense,before,8,JPH::Vec3 JPH::ClosestPoint::GetClosestPointOnTriangle<true>
+dense,before,8,ngen::net::replication::select
+dense,before,7,JPH::DefaultObjectLayerFilter::ShouldCollide
+dense,before,7,"void std::ranges::__detail::__final_insertion_sort<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+dense,before,7,JPH::PhysicsSystem::sDefaultSimCollideBodyVsBody
+dense,before,7,JPH::BoxShape::GetInnerRadius
+dense,before,6,JPH::Body::UpdateSleepStateInternal
+dense,before,6,JPH::LargeIslandSplitter::SplitIsland
+dense,before,6,JPH::ContactConstraintManager::StoreAppliedImpulses
+dense,before,5,JPH::BroadPhaseQuadTree::FindCollidingPairs
+dense,before,5,JPH::BoxShape::GetSupportFunction
+dense,before,5,JPH::BodyLockInterfaceLocking::UnlockWrite
+dense,before,5,JPH::QuadTree::AddBodiesFinalize
+dense,before,4,JPH::Body::SetPositionAndRotationInternal
+dense,before,4,JPH::IslandBuilder::GetConstraintsInIsland
+dense,before,4,JPH::DefaultBroadPhaseLayerFilter::ShouldCollide
+dense,before,4,JPH::BodyManager::DeactivateBodies
+dense,before,4,JPH::ConstraintManager::sSolveVelocityConstraints
+dense,before,4,ngen::fleet::Scenario::publish
+dense,before,4,lroundf32x
+dense,before,4,JPH::ConvexShape::sCastConvexVsConvex
+dense,before,4,JPH::ContactConstraintManager::AddContactConstraint
+dense,before,4,JPH::QuadTree::TryCreateNewRoot
+dense,before,3,JPH::JobSystemSingleThreaded::CreateJob
+dense,before,3,pthread_mutex_lock
+dense,before,3,JPH::BoxShape::Box::GetSupport
+dense,before,3,JPH::JobSystemSingleThreaded::FreeJob
+dense,before,3,JPH::ContactConstraintManager::FinalizeContactCacheAndCallContactPointRemovedCallbacks
+dense,before,3,JPH::GJKClosestPoint::CalculatePointAAndB
+dense,before,3,JPH::QuadTree::RemoveBodies
+dense,before,3,_ZNKSt6ranges9__sort_fnclITkNS_19random_access_rangeERKSt4spanIN4ngen3net11replication12_GLOBAL__N_16RankedELm18446744073709551615EEZNS5_6selectENS5_8InterestES2_IKNS5_9CandidateELm18446744073709551615EEE3$_1St8identityQ8sortableIDTclsr6ranges8__accessE7__beginclsr3stdE7declvalIRT_EEEET0_T1_EEENSt13__conditionalIX14borrowed_rangeISH_EEE4typeISJ_NS_8danglingEEEOSH_SK_SL_
+dense,before,2,JPH::ContactConstraintManager::mCombineFriction::{lambda
+dense,before,2,bool JPH::GJKClosestPoint::GetClosest<false>
+dense,before,2,JPH::Vec3 JPH::ClosestPoint::GetClosestPointOnTriangle<false>
+dense,before,2,JPH::TempAllocatorImpl::Allocate
+dense,before,2,JPH::BoxShape::Box::GetConvexRadius
+dense,before,2,JPH::PhysicsSystem::JobPostIntegrateVelocity
+dense,before,2,JPH::JobSystemSingleThreaded::QueueJob
+dense,before,2,JPH::BodyManager::LockAllBodies
+dense,before,2,JPH::JobSystem::JobHandle::sRemoveDependencies
+dense,before,2,JPH::Body::ApplyBodyCreationSettings
+dense,before,2,JPH::BodyManager::ActivateBodies
+dense,before,2,"void JPH::QuickSort<unsigned int*, JPH::ContactConstraintManager::SortContacts"
+dense,before,1,JPH::MassProperties::DecomposePrincipalMomentsOfInertia
+dense,before,1,JPH::LargeIslandSplitter::FetchNextBatch
+dense,before,1,JPH::MotionProperties::SetMassProperties
+dense,before,1,JPH::BodyManager::AddBody
+dense,before,1,JPH::BodyCreationSettings::SetShape
+dense,before,1,JPH::BroadPhaseQuadTree::AddBodiesPrepare
+dense,before,1,JPH::MassProperties::SetMassAndInertiaOfSolidBox
+dense,before,1,JPH::BroadPhaseQuadTree::AddBodiesFinalize
+dense,before,1,ngen::physics::World::step
+dense,before,1,JPH::TempAllocatorImpl::Free
+dense,before,1,JPH::LargeIslandSplitter::PrepareForSolvePositions
+dense,before,1,JPH::IslandBuilder::LinkContact
+dense,before,1,JPH::ContactConstraintManager::SortContacts
+dense,before,1,ngen::net::replication::Sender::publish
+dense,before,1,"JPH::Array<JPH::PhysicsUpdateContext::Step, JPH::STLTempAllocator<JPH::PhysicsUpdateContext::Step> >::resize"
+dense,before,1,JPH::AllocateImpl
+dense,before,1,__libc_free
+dense,before,1,JPH::AABox::AABox
+dense,before,1,JPH::JobSystemSingleThreaded::BarrierImpl::AddJob
+dense,before,1,JPH::ContactConstraintManager::mCombineRestitution::{lambda
+dense,before,1,"bool JPH::EigenValueSymmetric<JPH::Vector<3u>, JPH::Matrix<3u, 3u> >"
+dense,before,1,malloc
+dense,before,1,"void std::ranges::__detail::__introsort_loop<__gnu_cxx::__normal_iterator<ngen::net::replication::EntityState*, std::span<ngen::net::replication::EntityState, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::EntityState::*> >"
+dense,before,1,main
+dense,before,1,JPH::PhysicsSystem::TrySpawnJobFindCollisions
+dense,before,1,JPH::BroadPhaseQuadTree::RemoveBodies
+dense,before,1,JPH::BodyCreationSettings::~BodyCreationSettings
+dense,before,1,void JPH::ContactConstraintManager::sStoreAppliedImpulses<
+dense,balance,3213,JPH::QuadTree::CastAABox
+dense,balance,1588,JPH::QuadTree::FindCollidingPairs
+dense,balance,870,__pthread_rwlock_unlock
+dense,balance,619,__pthread_rwlock_rdlock
+dense,balance,499,JPH::QuadTree::BuildTree
+dense,balance,359,-
+dense,balance,315,ngen::fleet::Scenario::resolve
+dense,balance,314,bool JPH::ContactConstraintManager::sSolveVelocityConstraint<
+dense,balance,265,JPH::PhysicsSystem::JobFindCCDContacts
+dense,balance,202,__pthread_rwlock_wrlock
+dense,balance,183,JPH::Body::CalculateWorldSpaceBoundsInternal
+dense,balance,175,JPH::PhysicsSystem::JobApplyGravity
+dense,balance,173,"void JPH::QuickSort<JPH::PhysicsUpdateContext::Step::CCDBody**, JPH::PhysicsSystem::JobResolveCCDContacts"
+dense,balance,168,ngen::physics::
+dense,balance,159,JPH::QuadTree::NotifyBodiesAABBChanged
+dense,balance,150,JPH::PhysicsSystem::JobIntegrateVelocity
+dense,balance,147,void JPH::ContactConstraintManager::TemplatedGetContactsFromCache<
+dense,balance,142,JPH::BodyInterface::GetPosition
+dense,balance,138,JPH::Shape::GetWorldSpaceBounds
+dense,balance,132,JPH::QuadTree::sPartition4
+dense,balance,126,JPH::BodyLockInterfaceLocking::LockRead
+dense,balance,119,JPH::QuadTree::WidenAndMarkNodeAndParentsChanged
+dense,balance,102,bool JPH::ContactConstraintManager::sSolvePositionConstraint<
+dense,balance,101,void JPH::ContactConstraintManager::TemplatedAddContactConstraint<
+dense,balance,94,ngen::physics::World::state
+dense,balance,89,JPH::ContactConstraintManager::GetContactsFromCache
+dense,balance,77,JPH::BodyInterface::AddForceAndTorque
+dense,balance,70,JPH::ContactConstraintManager::WereBodiesInContact
+dense,balance,69,JPH::QuadTree::Node::Node
+dense,balance,68,JPH::QuadTree::UpdatePrepare
+dense,balance,63,ngen::physics::World::apply
+dense,balance,61,unsigned int JPH::FixedSizeFreeList<JPH::QuadTree::Node>::ConstructObject<bool&>
+dense,balance,59,ngen::physics::World::in_contact
+dense,balance,56,JPH::ManifoldBetweenTwoFaces
+dense,balance,50,JPH::PhysicsSystem::JobSolvePositionConstraints
+dense,balance,47,std::_Function_handler<void
+dense,balance,47,ngen::fleet::Scenario::step
+dense,balance,47,"void JPH::QuickSort<unsigned int*, JPH::IslandBuilder::SortIslands"
+dense,balance,45,JPH::PhysicsSystem::JobResolveCCDContacts
+dense,balance,43,JPH::BodyInterface::GetAngularVelocity
+dense,balance,41,JPH::QuadTree::CollideAABox
+dense,balance,37,JPH::BodyLockInterfaceLocking::UnlockRead
+dense,balance,36,JPH::BodyInterface::GetRotation
+dense,balance,35,JPH::PhysicsSystem::JobFindCollisions
+dense,balance,33,JPH::IslandBuilder::GetContactsInIsland
+dense,balance,31,"float JPH::GJKClosestPoint::GetClosestPoints<JPH::ConvexShape::Support, JPH::TransformedConvexObject<JPH::ConvexShape::Support> >"
+dense,balance,31,JPH::BoxShape::GetSupportingFace
+dense,balance,30,JPH::PhysicsSystem::CheckSleepAndUpdateBounds
+dense,balance,29,JPH::ContactConstraintManager::SolvePositionConstraints
+dense,balance,29,JPH::PhysicsSystem::JobSolveVelocityConstraints
+dense,balance,26,JPH::BodyInterface::GetLinearVelocity
+dense,balance,25,JPH::ContactConstraintManager::AddBodyPair
+dense,balance,25,JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged
+dense,balance,24,void JPH::ContactConstraintManager::sWarmStartConstraint<
+dense,balance,24,JPH::IslandBuilder::BuildBodyIslands
+dense,balance,22,JPH::ContactConstraintManager::ManifoldCache::Create
+dense,balance,22,JPH::ConvexShape::sCollideConvexVsConvex
+dense,balance,21,void JPH::ContactConstraintManager::WarmStartVelocityConstraints<JPH::CalculateSolverSteps>
+dense,balance,21,JPH::BodyLockRead::BodyLockBase
+dense,balance,20,JPH::BroadPhaseQuadTree::CastAABoxNoLock
+dense,balance,19,JPH::PhysicsSystem::ProcessBodyPair
+dense,balance,15,JPH::ContactConstraintManager::SolveVelocityConstraints
+dense,balance,15,JPH::BoxShape::GetLocalBounds
+dense,balance,14,JPH::IslandBuilder::GetBodiesInIsland
+dense,balance,14,JPH::OrientedBox::Overlaps
+dense,balance,14,ngen::physics::World::add_shape
+dense,balance,14,JPH::IslandBuilder::LinkBodies
+dense,balance,12,"bool JPH::GJKClosestPoint::CastShape<JPH::ConvexShape::Support, JPH::ConvexShape::Support>"
+dense,balance,11,ngen::fleet::Scenario::replace_losses
+dense,balance,10,JPH::IslandBuilder::Finalize
+dense,balance,10,bool JPH::GJKClosestPoint::GetClosest<true>
+dense,balance,10,JPH::BoxShape::Box::GetSupport
+dense,balance,9,JPH::BodyLockInterfaceLocking::LockWrite
+dense,balance,9,JPH::Shape::GetCenterOfMass
+dense,balance,8,JPH::QuadTree::AddBodiesFinalize
+dense,balance,8,JPH::DefaultBroadPhaseLayerFilter::ShouldCollide
+dense,balance,7,JPH::BoxShape::GetInnerRadius
+dense,balance,7,JPH::BroadPhaseQuadTree::FindCollidingPairs
+dense,balance,6,ngen::net::replication::select
+dense,balance,6,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::FindCollidingPairs"
+dense,balance,6,JPH::BoxShape::GetSupportFunction
+dense,balance,6,"void std::ranges::__detail::__final_insertion_sort<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+dense,balance,6,JPH::PhysicsSystem::sDefaultSimCollideBodyVsBody
+dense,balance,5,"void JPH::QuickSort<unsigned int*, JPH::ConstraintManager::sSortConstraints"
+dense,balance,5,ngen::fleet::Scenario::launch
+dense,balance,5,JPH::PhysicsSystem::Update
+dense,balance,5,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged"
+dense,balance,5,JPH::Vec3 JPH::ClosestPoint::GetClosestPointOnTriangle<true>
+dense,balance,5,JPH::ConstraintManager::sSolveVelocityConstraints
+dense,balance,5,JPH::IslandBuilder::SortIslands
+dense,balance,4,JPH::ConvexShape::sCastConvexVsConvex
+dense,balance,4,JPH::ContactConstraintManager::ConstraintIdxToConstraintOffset
+dense,balance,4,JPH::ContactConstraintManager::AddContactConstraint
+dense,balance,4,JPH::BodyLockInterfaceLocking::UnlockWrite
+dense,balance,4,JPH::QuadTree::TryCreateNewRoot
+dense,balance,4,JPH::LargeIslandSplitter::SplitIsland
+dense,balance,3,JPH::JobSystem::JobHandle::sRemoveDependencies
+dense,balance,3,JPH::BodyManager::DeactivateBodies
+dense,balance,3,JPH::BroadPhaseQuadTree::AddBodiesPrepare
+dense,balance,3,JPH::TransformedShape::CastShape
+dense,balance,3,JPH::AABox::AABox
+dense,balance,3,JPH::ConstraintManager::sSolvePositionConstraints
+dense,balance,3,JPH::Body::UpdateSleepStateInternal
+dense,balance,3,JPH::Body::ApplyBodyCreationSettings
+dense,balance,3,bool JPH::GJKClosestPoint::GetClosest<false>
+dense,balance,2,"unsigned int JPH::FixedSizeFreeList<JPH::JobSystem::Job>::ConstructObject<char const*&, JPH::Color&, JPH::JobSystemSingleThreaded*, std::function<void "
+dense,balance,2,lroundf32x
+dense,balance,2,JPH::PhysicsUpdateContext::Step::~Step
+dense,balance,2,ngen::fleet::Scenario::publish
+dense,balance,2,JPH::PhysicsSystem::JobPostIntegrateVelocity
+dense,balance,2,void JPH::ContactConstraintManager::sStoreAppliedImpulses<
+dense,balance,2,JPH::Vec3 JPH::ClosestPoint::GetClosestPointOnTriangle<false>
+dense,balance,2,JPH::QuadTree::RemoveBodies
+dense,balance,2,JPH::DefaultObjectLayerFilter::ShouldCollide
+dense,balance,1,__libc_free
+dense,balance,1,JPH::JobSystemSingleThreaded::CreateJob
+dense,balance,1,JPH::BodyCreationSettings::~BodyCreationSettings
+dense,balance,1,JPH::BodyManager::DestroyBodies
+dense,balance,1,void JPH::PhysicsSystem::sSolveCCDContact<
+dense,balance,1,JPH::ContactConstraintManager::SortContacts
+dense,balance,1,JPH::ContactConstraintManager::mCombineFriction::{lambda
+dense,balance,1,JPH::MassProperties::SetMassAndInertiaOfSolidBox
+dense,balance,1,"void JPH::QuickSort<unsigned int*, JPH::ContactConstraintManager::SortContacts"
+dense,balance,1,JPH::ContactConstraintManager::StoreAppliedImpulses
+dense,balance,1,JPH::IslandBuilder::GetConstraintsInIsland
+dense,balance,1,JPH::Body::SetPositionAndRotationInternal
+dense,balance,1,JPH::GJKClosestPoint::CalculatePointAAndB
+dense,balance,1,JPH::IslandBuilder::LinkContact
+dense,balance,1,pthread_mutex_lock
+dense,balance,1,main
+dense,balance,1,JPH::ContactConstraintManager::mCombineRestitution::{lambda
+dense,balance,1,JPH::LargeIslandSplitter::FetchNextBatch
+dense,balance,1,JPH::JobSystemSingleThreaded::FreeJob
+dense,balance,1,_ZNKSt6ranges9__sort_fnclITkNS_19random_access_rangeERKSt4spanIN4ngen3net11replication12_GLOBAL__N_16RankedELm18446744073709551615EEZNS5_6selectENS5_8InterestES2_IKNS5_9CandidateELm18446744073709551615EEE3$_1St8identityQ8sortableIDTclsr6ranges8__accessE7__beginclsr3stdE7declvalIRT_EEEET0_T1_EEENSt13__conditionalIX14borrowed_rangeISH_EEE4typeISJ_NS_8danglingEEEOSH_SK_SL_
+dense,balance,1,JPH::BodyManager::ActivateBodies
+dense,balance,1,JPH::BroadPhaseQuadTree::RemoveBodies
+dense,balance,1,JPH::ContactConstraintManager::FinalizeContactCacheAndCallContactPointRemovedCallbacks
+dense,balance,1,JPH::QuadTree::DiscardOldTree
+dense,both,1996,JPH::QuadTree::CastAABox
+dense,both,1613,JPH::QuadTree::FindCollidingPairs
+dense,both,858,__pthread_rwlock_unlock
+dense,both,634,__pthread_rwlock_rdlock
+dense,both,468,JPH::QuadTree::BuildTree
+dense,both,300,bool JPH::ContactConstraintManager::sSolveVelocityConstraint<
+dense,both,295,ngen::fleet::Scenario::resolve
+dense,both,258,JPH::PhysicsSystem::JobFindCCDContacts
+dense,both,178,JPH::Body::CalculateWorldSpaceBoundsInternal
+dense,both,178,void JPH::ContactConstraintManager::TemplatedGetContactsFromCache<
+dense,both,172,ngen::physics::
+dense,both,167,JPH::PhysicsSystem::JobApplyGravity
+dense,both,164,__pthread_rwlock_wrlock
+dense,both,162,"void JPH::QuickSort<JPH::PhysicsUpdateContext::Step::CCDBody**, JPH::PhysicsSystem::JobResolveCCDContacts"
+dense,both,147,JPH::QuadTree::NotifyBodiesAABBChanged
+dense,both,136,JPH::QuadTree::WidenAndMarkNodeAndParentsChanged
+dense,both,128,JPH::PhysicsSystem::JobIntegrateVelocity
+dense,both,124,JPH::QuadTree::sPartition4
+dense,both,117,void JPH::ContactConstraintManager::TemplatedAddContactConstraint<
+dense,both,116,JPH::BodyLockInterfaceLocking::LockRead
+dense,both,115,JPH::BodyInterface::GetPosition
+dense,both,112,bool JPH::ContactConstraintManager::sSolvePositionConstraint<
+dense,both,103,JPH::Shape::GetWorldSpaceBounds
+dense,both,84,JPH::QuadTree::Node::Node
+dense,both,80,ngen::physics::World::state
+dense,both,71,JPH::ContactConstraintManager::GetContactsFromCache
+dense,both,69,JPH::BodyInterface::AddForceAndTorque
+dense,both,67,-
+dense,both,62,ngen::physics::World::apply
+dense,both,62,unsigned int JPH::FixedSizeFreeList<JPH::QuadTree::Node>::ConstructObject<bool&>
+dense,both,59,JPH::QuadTree::UpdatePrepare
+dense,both,55,JPH::ContactConstraintManager::WereBodiesInContact
+dense,both,52,JPH::QuadTree::CollideAABox
+dense,both,49,JPH::PhysicsSystem::JobSolvePositionConstraints
+dense,both,46,JPH::BodyInterface::GetAngularVelocity
+dense,both,46,JPH::ManifoldBetweenTwoFaces
+dense,both,44,"void JPH::QuickSort<unsigned int*, JPH::IslandBuilder::SortIslands"
+dense,both,44,ngen::physics::World::in_contact
+dense,both,42,JPH::PhysicsSystem::JobResolveCCDContacts
+dense,both,41,JPH::PhysicsSystem::JobFindCollisions
+dense,both,40,std::_Function_handler<void
+dense,both,38,JPH::ContactConstraintManager::SolvePositionConstraints
+dense,both,36,JPH::IslandBuilder::GetContactsInIsland
+dense,both,35,JPH::BodyLockInterfaceLocking::UnlockRead
+dense,both,33,ngen::fleet::Scenario::step
+dense,both,32,JPH::BoxShape::GetSupportingFace
+dense,both,31,JPH::BodyInterface::GetLinearVelocity
+dense,both,31,void JPH::ContactConstraintManager::sWarmStartConstraint<
+dense,both,30,JPH::BodyInterface::GetRotation
+dense,both,28,JPH::BroadPhaseQuadTree::CastAABoxNoLock
+dense,both,27,JPH::PhysicsSystem::JobSolveVelocityConstraints
+dense,both,26,JPH::ContactConstraintManager::ManifoldCache::Create
+dense,both,26,JPH::PhysicsSystem::CheckSleepAndUpdateBounds
+dense,both,26,JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged
+dense,both,25,JPH::IslandBuilder::BuildBodyIslands
+dense,both,22,JPH::ConvexShape::sCollideConvexVsConvex
+dense,both,21,JPH::PhysicsSystem::ProcessBodyPair
+dense,both,21,JPH::ContactConstraintManager::AddBodyPair
+dense,both,19,ngen::physics::World::add_shape
+dense,both,19,"float JPH::GJKClosestPoint::GetClosestPoints<JPH::ConvexShape::Support, JPH::TransformedConvexObject<JPH::ConvexShape::Support> >"
+dense,both,19,JPH::OrientedBox::Overlaps
+dense,both,18,ngen::fleet::Scenario::replace_losses
+dense,both,16,JPH::BodyLockRead::BodyLockBase
+dense,both,14,void JPH::ContactConstraintManager::WarmStartVelocityConstraints<JPH::CalculateSolverSteps>
+dense,both,14,JPH::IslandBuilder::GetBodiesInIsland
+dense,both,13,"bool JPH::GJKClosestPoint::CastShape<JPH::ConvexShape::Support, JPH::ConvexShape::Support>"
+dense,both,12,bool JPH::GJKClosestPoint::GetClosest<true>
+dense,both,12,JPH::ContactConstraintManager::SolveVelocityConstraints
+dense,both,12,JPH::Vec3 JPH::ClosestPoint::GetClosestPointOnTriangle<true>
+dense,both,12,JPH::IslandBuilder::Finalize
+dense,both,11,JPH::Shape::GetCenterOfMass
+dense,both,10,JPH::BroadPhaseQuadTree::FindCollidingPairs
+dense,both,9,JPH::BoxShape::GetLocalBounds
+dense,both,9,JPH::BodyLockInterfaceLocking::LockWrite
+dense,both,9,ngen::net::replication::select
+dense,both,8,JPH::IslandBuilder::LinkBodies
+dense,both,7,JPH::PhysicsSystem::Update
+dense,both,7,ngen::fleet::Scenario::launch
+dense,both,7,JPH::ContactConstraintManager::ConstraintIdxToConstraintOffset
+dense,both,7,JPH::Body::UpdateSleepStateInternal
+dense,both,7,JPH::BoxShape::GetSupportFunction
+dense,both,6,JPH::TransformedShape::CastShape
+dense,both,6,JPH::BoxShape::GetInnerRadius
+dense,both,6,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged"
+dense,both,6,JPH::QuadTree::AddBodiesFinalize
+dense,both,5,"unsigned int JPH::FixedSizeFreeList<JPH::JobSystem::Job>::ConstructObject<char const*&, JPH::Color&, JPH::JobSystemSingleThreaded*, std::function<void "
+dense,both,5,JPH::IslandBuilder::SortIslands
+dense,both,5,JPH::PhysicsSystem::sDefaultSimCollideBodyVsBody
+dense,both,5,JPH::ConvexShape::sCastConvexVsConvex
+dense,both,5,JPH::LargeIslandSplitter::SplitIsland
+dense,both,5,JPH::IslandBuilder::GetConstraintsInIsland
+dense,both,5,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::FindCollidingPairs"
+dense,both,5,"void std::ranges::__detail::__final_insertion_sort<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+dense,both,4,JPH::JobSystemSingleThreaded::QueueJobs
+dense,both,4,bool JPH::GJKClosestPoint::GetClosest<false>
+dense,both,4,JPH::ConstraintManager::sSolveVelocityConstraints
+dense,both,4,lroundf32x
+dense,both,4,"void std::ranges::__detail::__introsort_loop<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+dense,both,3,JPH::ContactConstraintManager::StoreAppliedImpulses
+dense,both,3,JPH::QuadTree::TryCreateNewRoot
+dense,both,3,JPH::ContactConstraintManager::mCombineFriction::{lambda
+dense,both,3,JPH::DefaultObjectLayerFilter::ShouldCollide
+dense,both,3,JPH::JobSystem::JobHandle::sRemoveDependencies
+dense,both,3,JPH::BoxShape::Box::GetSupport
+dense,both,3,JPH::QuadTree::RemoveBodies
+dense,both,3,JPH::Body::ApplyBodyCreationSettings
+dense,both,2,JPH::ContactConstraintManager::AddContactConstraint
+dense,both,2,JPH::Body::SetPositionAndRotationInternal
+dense,both,2,JPH::JobSystemSingleThreaded::CreateJob
+dense,both,2,JPH::IslandBuilder::LinkContact
+dense,both,2,JPH::ContactConstraintManager::FinalizeContactCacheAndCallContactPointRemovedCallbacks
+dense,both,2,void JPH::ConstraintManager::sWarmStartVelocityConstraints<JPH::CalculateSolverSteps>
+dense,both,2,pthread_self
+dense,both,2,JPH::Vec3 JPH::ClosestPoint::GetClosestPointOnTriangle<false>
+dense,both,2,JPH::DefaultBroadPhaseLayerFilter::ShouldCollide
+dense,both,2,"void JPH::QuickSort<unsigned int*, JPH::ContactConstraintManager::SortContacts"
+dense,both,2,void JPH::ContactConstraintManager::sStoreAppliedImpulses<
+dense,both,2,JPH::BroadPhaseQuadTree::AddBodiesPrepare
+dense,both,2,JPH::BodyManager::DeactivateBodies
+dense,both,2,JPH::BroadPhaseQuadTree::RemoveBodies
+dense,both,1,_ZNKSt6ranges9__sort_fnclITkNS_19random_access_rangeERKSt4spanIN4ngen3net11replication12_GLOBAL__N_16RankedELm18446744073709551615EEZNS5_6selectENS5_8InterestES2_IKNS5_9CandidateELm18446744073709551615EEE3$_1St8identityQ8sortableIDTclsr6ranges8__accessE7__beginclsr3stdE7declvalIRT_EEEET0_T1_EEENSt13__conditionalIX14borrowed_rangeISH_EEE4typeISJ_NS_8danglingEEEOSH_SK_SL_
+dense,both,1,ngen::fleet::Scenario::publish
+dense,both,1,"void JPH::QuickSort<unsigned int*, JPH::ConstraintManager::sSortConstraints"
+dense,both,1,JPH::JobSystemSingleThreaded::FreeJob
+dense,both,1,"JPH::Array<JPH::PhysicsUpdateContext::Step, JPH::STLTempAllocator<JPH::PhysicsUpdateContext::Step> >::resize"
+dense,both,1,JPH::JobSystemSingleThreaded::QueueJob
+dense,both,1,pthread_mutex_lock
+dense,both,1,JPH::QuadTree::DiscardOldTree
+dense,both,1,ngen::physics::World::step
+dense,both,1,void std::ranges::__detail::__introsort_loop<__gnu_cxx::__normal_iterator<ngen::net::replication::
+dense,both,1,JPH::GJKClosestPoint::CalculatePointAAndB
+dense,both,1,JPH::QuadTree::UpdateFinalize
+dense,both,1,JPH::BroadPhaseQuadTree::AddBodiesFinalize
+dense,both,1,JPH::BodyInterface::AddBody
+dense,both,1,JPH::TempAllocatorImpl::Allocate
+dense,both,1,JPH::BodyCreationSettings::SetShape
+dense,both,1,void JPH::PhysicsSystem::sSolveCCDContact<
+dense,both,1,JPH::PhysicsSystem::TrySpawnJobFindCollisions
+dense,both,1,JPH::ConstraintManager::sSolvePositionConstraints
+dense,both,1,JPH::BroadPhaseQuadTree::FrameSync
+dense,both,1,ngen::physics::World::retire
+dense,both,1,JPH::BodyLockInterfaceLocking::UnlockWrite
+dense,both,1,JPH::MassProperties::DecomposePrincipalMomentsOfInertia
+dense,shared,2403,JPH::QuadTree::CastAABox
+dense,shared,1722,JPH::QuadTree::FindCollidingPairs
+dense,shared,1663,JPH::QuadTree::BuildTree
+dense,shared,839,__pthread_rwlock_unlock
+dense,shared,608,__pthread_rwlock_rdlock
+dense,shared,465,JPH::QuadTree::sPartition4
+dense,shared,353,bool JPH::ContactConstraintManager::sSolveVelocityConstraint<
+dense,shared,311,ngen::fleet::Scenario::resolve
+dense,shared,290,JPH::QuadTree::UpdatePrepare
+dense,shared,271,-
+dense,shared,270,JPH::PhysicsSystem::JobFindCCDContacts
+dense,shared,190,JPH::QuadTree::NotifyBodiesAABBChanged
+dense,shared,185,JPH::QuadTree::Node::Node
+dense,shared,179,ngen::physics::
+dense,shared,176,__pthread_rwlock_wrlock
+dense,shared,174,JPH::PhysicsSystem::JobApplyGravity
+dense,shared,171,"void JPH::QuickSort<JPH::PhysicsUpdateContext::Step::CCDBody**, JPH::PhysicsSystem::JobResolveCCDContacts"
+dense,shared,163,void JPH::ContactConstraintManager::TemplatedGetContactsFromCache<
+dense,shared,157,JPH::Body::CalculateWorldSpaceBoundsInternal
+dense,shared,144,JPH::PhysicsSystem::JobIntegrateVelocity
+dense,shared,132,JPH::BodyLockInterfaceLocking::LockRead
+dense,shared,131,unsigned int JPH::FixedSizeFreeList<JPH::QuadTree::Node>::ConstructObject<bool&>
+dense,shared,131,JPH::Shape::GetWorldSpaceBounds
+dense,shared,115,ngen::physics::World::state
+dense,shared,107,bool JPH::ContactConstraintManager::sSolvePositionConstraint<
+dense,shared,107,JPH::BodyInterface::GetPosition
+dense,shared,93,JPH::QuadTree::WidenAndMarkNodeAndParentsChanged
+dense,shared,93,void JPH::ContactConstraintManager::TemplatedAddContactConstraint<
+dense,shared,84,JPH::ContactConstraintManager::GetContactsFromCache
+dense,shared,78,JPH::BodyInterface::AddForceAndTorque
+dense,shared,65,ngen::physics::World::apply
+dense,shared,62,"void JPH::QuickSort<unsigned int*, JPH::IslandBuilder::SortIslands"
+dense,shared,61,JPH::ContactConstraintManager::WereBodiesInContact
+dense,shared,55,ngen::fleet::Scenario::step
+dense,shared,51,JPH::PhysicsSystem::JobSolvePositionConstraints
+dense,shared,51,ngen::physics::World::in_contact
+dense,shared,41,JPH::IslandBuilder::GetContactsInIsland
+dense,shared,41,JPH::PhysicsSystem::JobFindCollisions
+dense,shared,39,std::_Function_handler<void
+dense,shared,39,JPH::PhysicsSystem::JobSolveVelocityConstraints
+dense,shared,39,JPH::ManifoldBetweenTwoFaces
+dense,shared,38,JPH::BodyLockInterfaceLocking::UnlockRead
+dense,shared,34,JPH::BodyInterface::GetRotation
+dense,shared,33,JPH::BodyInterface::GetAngularVelocity
+dense,shared,33,JPH::ContactConstraintManager::ManifoldCache::Create
+dense,shared,32,JPH::QuadTree::CollideAABox
+dense,shared,31,JPH::BodyInterface::GetLinearVelocity
+dense,shared,30,JPH::IslandBuilder::BuildBodyIslands
+dense,shared,27,JPH::PhysicsSystem::JobResolveCCDContacts
+dense,shared,27,void JPH::ContactConstraintManager::sWarmStartConstraint<
+dense,shared,27,JPH::ContactConstraintManager::SolvePositionConstraints
+dense,shared,25,JPH::ConvexShape::sCollideConvexVsConvex
+dense,shared,25,JPH::PhysicsSystem::CheckSleepAndUpdateBounds
+dense,shared,24,JPH::BoxShape::GetSupportingFace
+dense,shared,22,JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged
+dense,shared,19,JPH::BoxShape::GetLocalBounds
+dense,shared,19,JPH::Shape::GetCenterOfMass
+dense,shared,17,JPH::BroadPhaseQuadTree::CastAABoxNoLock
+dense,shared,17,ngen::physics::World::add_shape
+dense,shared,17,JPH::OrientedBox::Overlaps
+dense,shared,16,bool JPH::GJKClosestPoint::GetClosest<true>
+dense,shared,14,"float JPH::GJKClosestPoint::GetClosestPoints<JPH::ConvexShape::Support, JPH::TransformedConvexObject<JPH::ConvexShape::Support> >"
+dense,shared,14,JPH::ContactConstraintManager::AddBodyPair
+dense,shared,13,JPH::IslandBuilder::GetBodiesInIsland
+dense,shared,13,JPH::PhysicsSystem::ProcessBodyPair
+dense,shared,11,JPH::IslandBuilder::LinkBodies
+dense,shared,10,JPH::PhysicsSystem::Update
+dense,shared,10,"bool JPH::GJKClosestPoint::CastShape<JPH::ConvexShape::Support, JPH::ConvexShape::Support>"
+dense,shared,10,void JPH::ContactConstraintManager::WarmStartVelocityConstraints<JPH::CalculateSolverSteps>
+dense,shared,10,JPH::ContactConstraintManager::SolveVelocityConstraints
+dense,shared,10,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::FindCollidingPairs"
+dense,shared,10,JPH::BodyLockRead::BodyLockBase
+dense,shared,10,JPH::BoxShape::Box::GetSupport
+dense,shared,9,ngen::fleet::Scenario::launch
+dense,shared,8,JPH::BoxShape::GetInnerRadius
+dense,shared,8,JPH::BodyLockInterfaceLocking::LockWrite
+dense,shared,8,JPH::QuadTree::RemoveBodies
+dense,shared,8,JPH::IslandBuilder::Finalize
+dense,shared,7,JPH::JobSystemSingleThreaded::CreateJob
+dense,shared,7,JPH::DefaultObjectLayerFilter::ShouldCollide
+dense,shared,6,JPH::PhysicsSystem::sDefaultSimCollideBodyVsBody
+dense,shared,6,JPH::BoxShape::GetSupportFunction
+dense,shared,6,JPH::Body::UpdateSleepStateInternal
+dense,shared,5,JPH::LargeIslandSplitter::SplitIsland
+dense,shared,5,JPH::ContactConstraintManager::ConstraintIdxToConstraintOffset
+dense,shared,5,"void JPH::QuickSort<JPH::BodyID*, JPH::BroadPhaseQuadTree::NotifyBodiesAABBChanged"
+dense,shared,5,JPH::IslandBuilder::SortIslands
+dense,shared,5,JPH::ContactConstraintManager::StoreAppliedImpulses
+dense,shared,5,JPH::Body::ApplyBodyCreationSettings
+dense,shared,5,JPH::GJKClosestPoint::CalculatePointAAndB
+dense,shared,5,JPH::BodyManager::DeactivateBodies
+dense,shared,4,JPH::BroadPhaseQuadTree::AddBodiesPrepare
+dense,shared,4,non-virtual thunk to ngen::physics::
+dense,shared,4,JPH::ConvexShape::sCastConvexVsConvex
+dense,shared,4,ngen::net::replication::select
+dense,shared,4,JPH::BroadPhaseQuadTree::FindCollidingPairs
+dense,shared,4,ngen::fleet::Scenario::replace_losses
+dense,shared,4,JPH::Vec3 JPH::ClosestPoint::GetClosestPointOnTriangle<true>
+dense,shared,4,JPH::ContactConstraintManager::FinalizeContactCacheAndCallContactPointRemovedCallbacks
+dense,shared,4,JPH::ContactConstraintManager::AddContactConstraint
+dense,shared,4,lroundf32x
+dense,shared,4,JPH::BodyLockInterfaceLocking::UnlockWrite
+dense,shared,4,JPH::MotionProperties::SetMassProperties
+dense,shared,4,"void std::ranges::__detail::__introsort_loop<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+dense,shared,3,JPH::JobSystemSingleThreaded::FreeJob
+dense,shared,3,JPH::JobSystemSingleThreaded::QueueJobs
+dense,shared,3,bool JPH::GJKClosestPoint::GetClosest<false>
+dense,shared,3,JPH::ConstraintManager::sSolveVelocityConstraints
+dense,shared,3,JPH::ConstraintManager::sSolvePositionConstraints
+dense,shared,3,"void JPH::QuickSort<unsigned int*, JPH::ContactConstraintManager::SortContacts"
+dense,shared,3,JPH::TransformedShape::CastShape
+dense,shared,3,JPH::QuadTree::TryCreateNewRoot
+dense,shared,3,JPH::QuadTree::AddBodiesFinalize
+dense,shared,2,_ZNKSt6ranges9__sort_fnclITkNS_19random_access_rangeERKSt4spanIN4ngen3net11replication12_GLOBAL__N_16RankedELm18446744073709551615EEZNS5_6selectENS5_8InterestES2_IKNS5_9CandidateELm18446744073709551615EEE3$_1St8identityQ8sortableIDTclsr6ranges8__accessE7__beginclsr3stdE7declvalIRT_EEEET0_T1_EEENSt13__conditionalIX14borrowed_rangeISH_EEE4typeISJ_NS_8danglingEEEOSH_SK_SL_
+dense,shared,2,"unsigned int JPH::FixedSizeFreeList<JPH::JobSystem::Job>::ConstructObject<char const*&, JPH::Color&, JPH::JobSystemSingleThreaded*, std::function<void "
+dense,shared,2,JPH::ConstraintManager::sSortConstraints
+dense,shared,2,JPH::DefaultBroadPhaseLayerFilter::ShouldCollide
+dense,shared,2,JPH::IslandBuilder::GetConstraintsInIsland
+dense,shared,2,pthread_mutex_lock
+dense,shared,2,ngen::fleet::Scenario::publish
+dense,shared,2,JPH::BoxShape::~BoxShape
+dense,shared,1,"void std::ranges::__detail::__final_insertion_sort<__gnu_cxx::__normal_iterator<ngen::net::replication::EntityState*, std::span<ngen::net::replication::EntityState, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::EntityState::*> >"
+dense,shared,1,__libc_free
+dense,shared,1,JPH::BodyCreationSettings::SetShape
+dense,shared,1,JPH::PhysicsSystem::JobPostIntegrateVelocity
+dense,shared,1,void JPH::ContactConstraintManager::sStoreAppliedImpulses<
+dense,shared,1,"void JPH::QuickSort<unsigned int*, JPH::ConstraintManager::sSortConstraints"
+dense,shared,1,malloc
+dense,shared,1,JPH::PhysicsSystem::TrySpawnJobFindCollisions
+dense,shared,1,JPH::Body::SetPositionAndRotationInternal
+dense,shared,1,JPH::ContactConstraintManager::SortContacts
+dense,shared,1,JPH::LargeIslandSplitter::Prepare
+dense,shared,1,__pthread_mutex_unlock
+dense,shared,1,JPH::ContactConstraintManager::mCombineFriction::{lambda
+dense,shared,1,"void std::ranges::__detail::__final_insertion_sort<__gnu_cxx::__normal_iterator<ngen::net::replication::Candidate*, std::span<ngen::net::replication::Candidate, 18446744073709551615ul>::__iter_tag>, std::ranges::__detail::_Comp_proj<std::ranges::less, unsigned long ngen::net::replication::Candidate::*> >"
+dense,shared,1,pthread_self
+dense,shared,1,JPH::BroadPhaseQuadTree::RemoveBodies
+dense,shared,1,JPH::ContactConstraintManager::mCombineRestitution::{lambda
+dense,shared,1,JPH::PhysicsUpdateContext::Step::~Step
+dense,shared,1,JPH::BodyManager::ActivateBodies
+dense,shared,1,JPH::JobSystemSingleThreaded::QueueJob
+dense,shared,1,JPH::BodyCreationSettings::~BodyCreationSettings
+dense,shared,1,JPH::FreeImpl
+dense,shared,1,JPH::MassProperties::DecomposePrincipalMomentsOfInertia

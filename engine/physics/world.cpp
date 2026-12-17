@@ -96,7 +96,7 @@ struct World::Impl {
     std::vector<std::array<double, 3>> positions;
     std::array<JPH::Ref<JPH::TwoBodyConstraint>, body_capacity> constraints{};
     std::size_t constraint_count{};
-    bool failed{};
+    bool failed{}, optimize_first_step;
     const Contact contact;
     // Destroy the system before its borrowed filters, scratch and job owner.
     JPH::PhysicsSystem physics;
@@ -104,7 +104,7 @@ struct World::Impl {
          std::size_t limit)
         : frame{.stamp = {id, 1, initial_tick}, .origin = origin},
           temporary(std::size_t{limit > body_capacity ? 32U : 8U} * 1024 * 1024), slots(limit),
-          positions(limit), contact(mode) {
+          positions(limit), optimize_first_step(limit > body_capacity), contact(mode) {
         physics.Init(static_cast<JPH::uint>(limit), 0, 8192, 4096, broadphase, object_broadphase,
                      object_pair);
         physics.SetGravity(JPH::Vec3::sZero());
@@ -372,6 +372,12 @@ Result<Tick> World::step() {
     const auto upcoming = next(impl_->frame.stamp.tick);
     if (const auto *error = std::get_if<Error>(&upcoming))
         return *error;
+    // Large worlds admit the initial batch one body at a time. Balance both
+    // layers before the first sweep rather than traversing the insertion tree.
+    if (impl_->optimize_first_step) {
+        impl_->physics.OptimizeBroadPhase();
+        impl_->optimize_first_step = false;
+    }
     if (impl_->physics.Update(1.0F / ticks_per_second, 1, &impl_->temporary, &impl_->jobs) !=
         JPH::EPhysicsUpdateError::None) {
         impl_->failed = true;

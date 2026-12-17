@@ -1,4 +1,17 @@
 ## 📜 Changelog
+### [0.49.1](https://github.com/kyaulabs/ngen/releases/tag/v0.49.1)
+
+#### ⚡ Performance
+
+- **physics:** Skip redundant sweep sorting and balance large worlds once ([a2190c7](https://github.com/kyaulabs/ngen/commit/a2190c706738797c5728ee4ddf6d06c9ee7c7acb))
+
+- **physics:** Reduce fleet sweep cost and first-step latency (#292) ([32aaa0d](https://github.com/kyaulabs/ngen/commit/32aaa0d59377f6187dbab6dc8c6aa4dccc3e644c))
+
+
+#### 📝 Documentation
+
+- **physics:** Record paired fleet timings and public replay hashes ([787c7c1](https://github.com/kyaulabs/ngen/commit/787c7c1ec76b9e2aeb97da8c59c5c6798c43b55b))
+
 ### [0.49.0](https://github.com/kyaulabs/ngen/releases/tag/v0.49.0)
 
 #### 📝 Documentation
