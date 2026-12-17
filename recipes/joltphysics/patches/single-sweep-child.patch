@@ -1,0 +1,20 @@
+--- a/Jolt/Physics/Collision/BroadPhase/QuadTree.cpp
++++ b/Jolt/Physics/Collision/BroadPhase/QuadTree.cpp
+@@ -1401,2 +1401,15 @@
+-			// Sort so that highest values are first (we want to first process closer hits and we process stack top to bottom)
+-			return SortReverseAndStore(fraction, mCollector.GetPositiveEarlyOutFraction(), ioChildNodeIDs, &mFractionStack[inStackTop]);
++			// A sweep often visits just one child. Keep the same strict cutoff and
++			// fraction as SortReverseAndStore without sorting four lanes for it.
++			const float cutoff = mCollector.GetPositiveEarlyOutFraction();
++			const uint32 mask = uint32(Vec4::sLess(fraction, Vec4::sReplicate(cutoff)).GetTrues());
++			if (mask == 0)
++				return 0;
++			if ((mask & (mask - 1)) == 0)
++			{
++				const uint lane = CountTrailingZeros(mask);
++				mFractionStack[inStackTop] = fraction[lane];
++				ioChildNodeIDs = UVec4::sReplicate(ioChildNodeIDs[lane]);
++				return 1;
++			}
++			// Multiple hits still need the original nearest-first traversal.
++			return SortReverseAndStore(fraction, cutoff, ioChildNodeIDs, &mFractionStack[inStackTop]);

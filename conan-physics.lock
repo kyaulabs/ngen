@@ -1,7 +1,7 @@
 {
     "version": "0.5",
     "requires": [
-        "joltphysics/5.6.0@ngen/headless-double#67a3b4c0d2e06dc7514a970066ac5074",
+        "joltphysics/5.6.0@ngen/headless-double#e95a9f145525433da999080dbb876b0b",
         "enkits/1.12#66203195b410e9ccba5ac22e3216b7d7%1784804063.998",
         "catch2/3.16.0#95f400ca2fba9f0c5ce5aea6e6fe0055%1788523836.458"
     ],
