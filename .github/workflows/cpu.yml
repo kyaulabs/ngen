@@ -2,31 +2,40 @@ name: CPU foundation
 on:
   pull_request:
   push:
-    branches: [main, develop, 'feat/**', 'fix/**', 'ci/**']
+    branches: [main, develop]
   workflow_dispatch:
+concurrency:
+  group: cpu-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
-  cpu:
+  policy:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        preset: [debug, release, asan, tsan]
+    env:
+      GOCACHE: ${{ github.workspace }}/build/go-cache
+      GOMODCACHE: ${{ github.workspace }}/build/go-mod
+      npm_config_cache: ${{ github.workspace }}/build/npm-cache
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Install CPU tools
+      - name: Restore policy tool downloads
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          key: policy-ubuntu24-${{ runner.arch }}-${{ hashFiles('.github/workflows/cpu.yml', 'tools/creator-mcp-requirements.txt') }}
+          path: |
+            build/go-cache
+            build/go-mod
+            build/npm-cache
+            ~/.cache/pip
+      - name: Install Conan for profile and recipe contracts
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-18 clang-format-18 clang-tidy-18
-          python3 -m venv "$RUNNER_TEMP/tools"
-          "$RUNNER_TEMP/tools/bin/pip" install conan==2.34.0 cmake==4.4.4 ninja==1.13.2
-          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/policy"
+          "$RUNNER_TEMP/policy/bin/pip" install conan==2.34.0
+          echo "$RUNNER_TEMP/policy/bin" >> "$GITHUB_PATH"
       - name: Test optional creator MCP over stdio
-        if: matrix.preset == 'release'
         run: |
           python3 -m venv "$RUNNER_TEMP/creator-mcp"
           "$RUNNER_TEMP/creator-mcp/bin/pip" install -r tools/creator-mcp-requirements.txt
@@ -87,6 +96,58 @@ jobs:
           npm install --no-save --package-lock=false --prefix "$RUNNER_TEMP/commit-policy" @commitlint/cli@19.8.1 @commitlint/config-conventional@19.8.1
           NODE_PATH="$RUNNER_TEMP/commit-policy/node_modules" "$RUNNER_TEMP/commit-policy/node_modules/.bin/commitlint" --from "$REVIEW_BASE" --to "$REVIEW_HEAD"
           git diff --check "$DIFF_BASE" "$REVIEW_HEAD"
+      - name: Check formatting
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format-18
+          clang-format-18 --dry-run --Werror engine/world/coordinates/*pp tools/project_template/*.cpp engine/core/*pp engine/jobs/*pp engine/simulation/*pp engine/script/*pp engine/physics/*pp engine/audio/*pp engine/render/*pp engine/assets/*pp engine/tools/*pp tests/*.cpp tests/*.hpp apps/sim_harness/*.cpp apps/quest_survey/*.cpp apps/render_probe/*.cpp apps/resource_probe/*.cpp apps/probe/*pp apps/asset_probe/*.cpp apps/scene_probe/*.cpp apps/scene_workload/*pp apps/inspector_probe/*.cpp apps/flight_demo/*pp game/flight/*pp game/economy/*pp game/mining/*pp game/combat/*pp game/lifecycle/*pp game/docking/*pp game/quests/*pp recipes/joltphysics/test_package/*.cpp tools/assetc/*pp tools/gpu_memory/*pp
+          clang-format-18 --dry-run --Werror samples/docking/main.cpp sdk/navigation/*pp sdk/net/*pp tests/sdk_consumer/{flight,multiplayer}.cpp tests/sdk_consumer/*hpp apps/quest_survey/console.hpp apps/server/*pp engine/net/transport/*pp engine/net/dev/*pp engine/net/protocol/*pp engine/net/replication/*pp game/client/prediction/*pp recipes/gamenetworkingsockets/test_package/*.cpp
+          clang-format-18 --dry-run --Werror game/factions/*pp game/security/*pp benchmarks/fleet/*pp server/persistence/*pp
+
+  cpu:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [debug, release, asan, tsan]
+    env:
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_MAXSIZE: 150M
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Identify native inputs
+        id: inputs
+        env:
+          INPUTS: ${{ hashFiles('conan*.lock', 'conanfile.py', 'profiles/**', 'recipes/**', 'tools/prepare_postgres.sh', '.github/workflows/cpu.yml') }}
+        run: |
+          test -n "$INPUTS"
+          echo "key=ubuntu24-${RUNNER_ARCH}-${ImageVersion}-clang18-${{ matrix.preset }}-$INPUTS" >> "$GITHUB_OUTPUT"
+      # Cache only package storage, never the Conan home, configuration or accounts.
+      - name: Restore locked native dependencies
+        id: dependencies
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          key: deps-${{ steps.inputs.outputs.key }}
+          path: |
+            ~/.conan2/p
+            ~/.cache/pip
+            ${{ runner.temp }}/ngen-postgres/prefix
+            ${{ runner.temp }}/ngen-lua/prefix
+      - name: Restore compiler cache
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          key: objects-${{ steps.inputs.outputs.key }}-${{ github.sha }}
+          restore-keys: objects-${{ steps.inputs.outputs.key }}-
+          path: ~/.cache/ccache
+      - name: Install CPU tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 clang-tidy-18 ccache
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install conan==2.34.0 cmake==4.4.4 ninja==1.13.2
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
       - name: Prepare locked compatibility graph
         env:
           PRESET: ${{ matrix.preset }}
@@ -114,6 +175,7 @@ jobs:
           PRESET: ${{ matrix.preset }}
         run: |
           lua="$RUNNER_TEMP/ngen-lua"
+          if [[ -f "$lua/prefix/lib/liblua.a" && -f "$lua/prefix/lib/pkgconfig/lua5.5.pc" ]]; then exit 0; fi
           install -d "$lua/prefix/lib/pkgconfig"
           curl --fail --silent --show-error --location --max-time 45 https://www.lua.org/ftp/lua-5.5.1.tar.gz -o "$lua/lua.tar.gz"
           printf '%s  %s\n' '1c4b4068d67061f2a2231ad2b5422e77acea1487ea9890f6320af614f4373dce' "$lua/lua.tar.gz" | sha256sum --check
@@ -135,7 +197,6 @@ jobs:
           ctest --test-dir build/quest-release -R '^(quest_script|survey_quest|survey_save|survey_cli)$' --output-on-failure --no-tests=error
           clang-tidy-18 '-header-filter=.*/(engine/script|game/quests)/.*' -p build/quest-release engine/script/lua_rule.cpp game/quests/survey.cpp game/quests/save.cpp apps/quest_survey/main.cpp apps/quest_survey/console.cpp tests/quest_script.cpp tests/survey_quest.cpp tests/survey_save.cpp
           clang-tidy-18 '-header-filter=.*/game/factions/.*' -p build/quest-release game/factions/outpost.cpp tests/faction_rule_probe.cpp
-          clang-format-18 --dry-run --Werror game/factions/*pp tests/faction_rule_probe.cpp
       - name: Build and test headless local flight physics
         if: matrix.preset != 'tsan'
         env:
@@ -167,7 +228,6 @@ jobs:
           clang-tidy-18 -p "build/flight-$PRESET" engine/physics/world.cpp tests/physics.cpp game/flight/flight.cpp tests/flight.cpp game/flight/camera.cpp tests/flight_camera.cpp game/flight/input.cpp tests/flight_input.cpp game/travel/trajectory.cpp game/travel/journey.cpp tests/travel.cpp
           clang-tidy-18 '--header-filter=.*/game/world/.*' -p "build/flight-$PRESET" \
             game/world/factory_activation.cpp tests/factory_activation.cpp tests/factory_activation_probe.cpp
-          clang-format-18 --dry-run --Werror game/security/*pp
           clang-tidy-18 '--header-filter=.*/game/security/.*' -p "build/flight-$PRESET" \
             game/security/encounter.cpp tests/encounter.cpp tests/police_probe.cpp
           binaries=(physics_tests flight_tests flight_camera_tests flight_input_tests travel_tests encounter_tests police_probe factory_activation_probe)
@@ -204,13 +264,15 @@ jobs:
             exec runuser -u "$1" -- env "PATH=$3" python3 tests/sdk_consumer.py build/transport-release release --flight --multiplayer
           ' sh "$(id -un)" "$(command -v ctest)" "$PATH"
           clang-tidy-18 '-header-filter=.*/(engine/net|apps/server|game/client|sdk/net)/.*' -p build/transport-release engine/net/transport/session.cpp engine/net/dev/issuer.cpp engine/net/protocol/pilot.cpp engine/net/replication/interest.cpp engine/net/replication/channel.cpp apps/server/pilot_authority.cpp apps/server/pilot_server.cpp game/client/prediction/pilot.cpp sdk/net/pilot_session.cpp tests/net_sessions.cpp tests/dev_issuer.cpp tests/flight_protocol.cpp tests/pilot_authority.cpp tests/pilot_prediction.cpp tests/replication.cpp
-          clang-format-18 --dry-run --Werror benchmarks/fleet/*pp tests/fleet.cpp
           clang-tidy-18 '--header-filter=.*/benchmarks/fleet/.*' -p build/transport-release benchmarks/fleet/scenario.cpp tests/fleet.cpp
       - name: Verify durable transactions and portable restore on private PostgreSQL
         if: matrix.preset == 'release'
         run: |
           sudo apt-get install -y bison flex
-          sh tools/prepare_postgres.sh "$RUNNER_TEMP/ngen-postgres"
+          if [[ ! -x "$RUNNER_TEMP/ngen-postgres/prefix/bin/postgres" ]]; then
+            sh tools/prepare_postgres.sh "$RUNNER_TEMP/ngen-postgres"
+          fi
+          "$RUNNER_TEMP/ngen-postgres/prefix/bin/postgres" --version
           conan install . -pr:h profiles/ci-linux-clang -pr:h profiles/persistence -pr:b profiles/ci-linux-clang \
             -s:h build_type=Release -s:b build_type=Release -o '&:persistence=True' \
             --lockfile conan-persistence.lock --build=missing -c tools.build:jobs=2 -of build/persistence-release
@@ -234,7 +296,6 @@ jobs:
             "$(command -v python3)" -B tests/faction_outpost.py build/quest-release/faction_rule_probe \
               build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
               server/persistence/migrations
-          clang-format-18 --dry-run --Werror server/persistence/*pp tests/economy_worker.cpp tests/economy_latency.cpp
           clang-tidy-18 '--header-filter=.*/server/persistence/.*' -p build/persistence-release \
             server/persistence/ledger.cpp server/persistence/economy_worker.cpp tests/durable_transfer.cpp \
             tests/economy_worker.cpp tests/economy_latency.cpp
@@ -291,15 +352,17 @@ jobs:
           python3 tests/asset_tidy.py
           python3 tools/assetc/check_tidy.py --build "build/asset-$PRESET" --tidy clang-tidy-18
           clang-tidy-18 -p "build/asset-$PRESET" apps/creator_player/main.cpp
-      - name: Check whitespace and offline runtime
+      - name: Check core analysis and offline runtime
         env:
           PRESET: ${{ matrix.preset }}
         run: |
-          clang-format-18 --dry-run --Werror engine/world/coordinates/*pp tools/project_template/*.cpp engine/core/*pp engine/jobs/*pp engine/simulation/*pp engine/script/*pp engine/physics/*pp engine/audio/*pp engine/render/*pp engine/assets/*pp engine/tools/*pp tests/*.cpp tests/*.hpp apps/sim_harness/*.cpp apps/quest_survey/*.cpp apps/render_probe/*.cpp apps/resource_probe/*.cpp apps/probe/*pp apps/asset_probe/*.cpp apps/scene_probe/*.cpp apps/scene_workload/*pp apps/inspector_probe/*.cpp apps/flight_demo/*pp game/flight/*pp game/economy/*pp game/mining/*pp game/combat/*pp game/lifecycle/*pp game/docking/*pp game/quests/*pp recipes/joltphysics/test_package/*.cpp tools/assetc/*pp tools/gpu_memory/*pp
-          clang-format-18 --dry-run --Werror samples/docking/main.cpp sdk/navigation/*pp sdk/net/*pp tests/sdk_consumer/{flight,multiplayer}.cpp tests/sdk_consumer/*hpp apps/quest_survey/console.hpp apps/server/*pp engine/net/transport/*pp engine/net/dev/*pp engine/net/protocol/*pp engine/net/replication/*pp game/client/prediction/*pp recipes/gamenetworkingsockets/test_package/*.cpp
           clang-tidy-18 -p "build/$PRESET" engine/core/values.cpp engine/core/entities.cpp engine/jobs/jobs.cpp engine/simulation/simulation.cpp engine/world/coordinates/position.cpp engine/effects/particles.cpp game/economy/local_market.cpp game/mining/site.cpp game/combat/arena.cpp game/lifecycle/session.cpp game/docking/berth.cpp tests/core.cpp tests/jobs.cpp tests/simulation.cpp tests/coordinates.cpp tests/particles.cpp tests/economy.cpp tests/mining.cpp tests/combat.cpp tests/lifecycle.cpp tests/docking.cpp apps/sim_harness/main.cpp
           # Ubuntu restricts unprivileged user namespaces. Create only the
           # network namespace with sudo, then drop back to the runner identity.
           sudo unshare --net -- runuser -u "$(id -un)" -- env -u DISPLAY -u WAYLAND_DISPLAY "$PWD/build/$PRESET/sim_harness"
-# Configuration only until this workflow actually runs. Primary Clang 23,
-# GCC 16, local formatting/tidy 23 and Windows evidence remain separate gates.
+      - name: Report compiler reuse and retain packages without build scratch
+        run: |
+          ccache --show-stats
+          if [[ '${{ steps.dependencies.outputs.cache-hit }}' != true ]]; then
+            conan cache clean '*' --build --source --download --temp
+          fi
