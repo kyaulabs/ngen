@@ -4,6 +4,18 @@
 #include <stdexcept>
 
 namespace ngen::fleet {
+// A capacity screen measures fixed offered load, not live pause recovery.
+// Keep the original release grid even if an earlier batch starts late.
+namespace screen {
+using Period = std::chrono::duration<std::int64_t, std::ratio<1, region_hz>>;
+constexpr bool due(region::Clock::Elapsed now, std::uint64_t completed) {
+    return now >= Period{static_cast<std::int64_t>(completed + 1)};
+}
+constexpr region::Clock::Elapsed deadline(std::uint64_t batch) {
+    return std::chrono::floor<region::Clock::Elapsed>(Period{static_cast<std::int64_t>(batch + 1)});
+}
+} // namespace screen
+
 struct Trial {
     explicit Trial(Density density) : scene(density) {}
     Scenario scene;

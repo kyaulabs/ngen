@@ -1,14 +1,25 @@
 """Check the actual paced executable, without treating CI as reference hardware."""
 import csv
 import io
+import re
 import subprocess
 import sys
 
 
 def run(*args):
-    result = subprocess.run([sys.argv[1], *args], stdout=subprocess.PIPE,
-                            text=True, check=True, timeout=30)
-    return list(csv.DictReader(io.StringIO(result.stdout)))
+    result = subprocess.run([sys.argv[1], *args], capture_output=True, text=True, timeout=30)
+    sys.stderr.write(result.stderr)
+    result.check_returncode()
+    rows = list(csv.DictReader(io.StringIO(result.stdout)))
+    if args[1] == 'regions':
+        meta = {k: int(v) for k, v in re.findall(r'(\w+)=(\d+)', result.stderr)}
+        check(meta['wall_ns'] >= int(args[2]) * 1_000_000_000, 'short trial')
+        check(int(args[2]) * 30 == len(rows) + meta['unserved'], 'missing releases')
+        late = sum(int(row['end_ns']) > int(row['deadline_ns']) for row in rows)
+        check(late == meta['late'], 'missed deadlines not recorded')
+        accepted = int(rows[-1]['hits']) + int(rows[-1]['misses']) + 10000
+        check(int(args[3]) * accepted == meta['total_resolved'], 'incomplete final drain')
+    return rows
 
 
 def check(condition, message):
@@ -43,3 +54,14 @@ for original, loaded in zip(baseline, pressure):
     for field in ('tick', 'live', 'sweeps', 'hits', 'misses', 'prior', 'losses', 'views',
                   'bytes', 'metres', 'ship', 'object', 'state'):
         check(original[field] == loaded[field], f'rejected offers changed {field}')
+
+# A common release must service two intact, independently owned worlds.
+single = run('dense', 'regions', '1', '1')
+paired = run('dense', 'regions', '1', '2')
+check(paired and all(row['regions'] == '2' for row in paired), 'wrong region count')
+for i, row in enumerate(paired, 1):
+    check(int(row['tick']) == 2 * i and int(row['sweeps']) == 20000 * i, 'missing per-world work')
+    check(int(row['deadline_ns']) == (i + 1) * 1_000_000_000 // 30, 'shifted deadline')
+    if i <= len(single):
+        check(row['state'] == single[i - 1]['state'], 'region changed the shared prefix')
+    check(row['hits'] == baseline[i - 1]['hits'], 'changed damage under contention')

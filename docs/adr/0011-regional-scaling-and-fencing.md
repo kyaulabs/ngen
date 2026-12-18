@@ -33,6 +33,12 @@ Slow by one level only after sustained overload. Require longer sustained headro
 
 This decision is for M9-E only. It neither adopts the full ADR nor selects an M10 ownership protocol.
 
+## M10 entry decision
+
+The owner requested an [independent-region measurement](../evidence/M9/independent-regions.md) before choosing distribution. Two synchronized full fleets exceeded one owner's combined 25 ms p99 budget. This does not show that a second local owner would fail or that one interacting fleet should be divided.
+
+If a handoff is required, use the existing optional PostgreSQL store for the reference ownership record rather than introducing a separate agreement service. Check the current owner and increasing region epoch in the same transaction as each protected durable change or message effect. Keep database work outside flight ticks. If ownership cannot be verified, pause external changes. This conditional choice does not implement fencing, authorize deployment or adopt the full proposal.
+
 ## Evidence
 
 See the [detailed specification and primary sources](../planning/simulation-network-persistence.md). This record contains a proposed NGEN decision, not a claim that its tests passed. Record accepted/rejected status, approver, revision and test evidence only after the stated gate.
