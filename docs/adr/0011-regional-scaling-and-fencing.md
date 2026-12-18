@@ -35,7 +35,7 @@ This decision is for M9-E only. It neither adopts the full ADR nor selects an M1
 
 ## M10 entry decision
 
-The owner requested an [independent-region measurement](../evidence/M9/independent-regions.md) before choosing distribution. Two synchronized full fleets exceeded one owner's combined 25 ms p99 budget. This does not show that a second local owner would fail or that one interacting fleet should be divided.
+The owner requested an [independent-region measurement](../evidence/M9/independent-regions.md) before choosing distribution. Two synchronized full fleets exceeded one owner's combined 25 ms p99 budget. In the [local comparison](../evidence/M9/local-scheduling.md), staggering the two fleets met all deadlines but missed that work budget in five of six trials. Two local owners met their individual budgets at higher process CPU cost. This workload alone does not require process handoff. Keep each interacting fleet intact.
 
 If a handoff is required, use the existing optional PostgreSQL store for the reference ownership record rather than introducing a separate agreement service. Check the current owner and increasing region epoch in the same transaction as each protected durable change or message effect. Keep database work outside flight ticks. If ownership cannot be verified, pause external changes. This conditional choice does not implement fencing, authorize deployment or adopt the full proposal.
 

@@ -6,11 +6,34 @@ import subprocess
 import sys
 
 
-def run(*args):
+def run(*args, control=None):
     result = subprocess.run([sys.argv[1], *args], capture_output=True, text=True, timeout=30)
     sys.stderr.write(result.stderr)
     result.check_returncode()
     rows = list(csv.DictReader(io.StringIO(result.stdout)))
+    if control is not None:
+        expected = 2 if args[1] == 'parallel' else 1
+        check(f'owners={expected}\n' in result.stderr, 'wrong number of owner threads')
+        check({r['lane'] for r in rows} == {'0', '1'} and len({r['world'] for r in rows}) == 2,
+              'missing independent world')
+        for lane in ('0', '1'):
+            samples = [r for r in rows if r['lane'] == lane]
+            check(len({r['world'] for r in samples}) == 1, 'world changed owners')
+            status = re.search(rf'lane={lane} late=(\d+) unserved=(\d+) resolved=(\d+)', result.stderr)
+            late, unserved, resolved = map(int, status.groups())
+            check(len(samples) + unserved == int(args[2]) * 30, 'lost offer')
+            check(late == sum(int(r['end_ns']) > int(r['deadline_ns']) for r in samples), 'late count')
+            check(resolved == 10000 + int(samples[-1]['hits']) + int(samples[-1]['misses']), 'drain')
+            for i, r in enumerate(samples, 1):
+                phase = int(lane) if expected == 1 else 0
+                start = int(r['end_ns']) - int(r['work_ns'])
+                cutoff = (int(args[2])*60 + phase + 2)*10**9 // 60
+                check(start < cutoff, 'admitted past final deadline')
+                check(int(r['tick']) == 2*i and start*60 >= (2*i + phase)*10**9, 'early release')
+                check(int(r['deadline_ns']) == (2*i + phase + 2)*10**9 // 60, 'wrong phase')
+                if i <= len(control):
+                    for key in ('sweeps', 'hits', 'losses', 'views', 'state'):
+                        check(r[key] == control[i - 1][key], f'local schedule changed {key}')
     if args[1] == 'regions':
         meta = {k: int(v) for k, v in re.findall(r'(\w+)=(\d+)', result.stderr)}
         check(meta['wall_ns'] >= int(args[2]) * 1_000_000_000, 'short trial')
@@ -65,3 +88,14 @@ for i, row in enumerate(paired, 1):
     if i <= len(single):
         check(row['state'] == single[i - 1]['state'], 'region changed the shared prefix')
     check(row['hits'] == baseline[i - 1]['hits'], 'changed damage under contention')
+
+# Independent owners share the release grid without transferring a live world.
+run('dense', 'parallel', '1', control=single)
+
+# Offset only the second region's wall schedule, never its simulated tick.
+staggered = run('dense', 'staggered', '1', control=single)
+previous = 0
+for row in sorted(staggered, key=lambda r: int(r['end_ns'])):
+    start = int(row['end_ns']) - int(row['work_ns'])
+    check(start >= previous, 'one owner overlapped regions')
+    previous = int(row['end_ns'])

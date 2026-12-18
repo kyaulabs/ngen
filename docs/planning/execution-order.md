@@ -213,9 +213,12 @@ forged commands or economic duplication. Starter NPC jurisdiction remains bindin
 
 **Entry check:** [one-owner capacity](../evidence/M9/independent-regions.md) met the
 combined 25 ms p99 budget with one full B7 fleet but not two. This is not a
-host limit. Decide whether independent regions need another local owner or
-an actual process handoff before starting #45. The [conditional store choice](../adr/0011-regional-scaling-and-fencing.md#m10-entry-decision)
-does not itself justify distribution. Keep interacting ships together.
+host limit. [Local scheduling](../evidence/M9/local-scheduling.md) met every
+30 Hz deadline with both schedules. Only separate local owners consistently
+kept each owner's work within budget. Keep interacting ships together.
+Before #45, identify a need for process handoff beyond this throughput case.
+The [conditional store choice](../adr/0011-regional-scaling-and-fencing.md#m10-entry-decision)
+does not itself justify distribution.
 
 | Step | Done | Issue | Outcome |
 |---|---|---|---|
