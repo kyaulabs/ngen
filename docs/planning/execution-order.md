@@ -211,8 +211,11 @@ forged commands or economic duplication. Starter NPC jurisdiction remains bindin
 
 ## 47–51: Fenced regional handoff
 
-Do this only after M9 proves the need and local capacity limits; not as a speculative
-replacement for the single-process authoritative server.
+**Entry check:** [one-owner capacity](../evidence/M9/independent-regions.md) met the
+combined 25 ms p99 budget with one full B7 fleet but not two. This is not a
+host limit. Decide whether independent regions need another local owner or
+an actual process handoff before starting #45. The [conditional store choice](../adr/0011-regional-scaling-and-fencing.md#m10-entry-decision)
+does not itself justify distribution. Keep interacting ships together.
 
 | Step | Done | Issue | Outcome |
 |---|---|---|---|
