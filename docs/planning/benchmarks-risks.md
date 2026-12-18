@@ -13,12 +13,12 @@ Run correctness and speed separately. Use validation/sanitizers for correctness 
 | Hardware | Supplied description | Required validation | Assigned role |
 |---|---|---|---|
 | X1 Carbon Gen 9 | i7-1185G7, Iris Xe Tiger Lake GT2, 16 GiB, Arch/Wayland, Mesa 26.2.6; advertised Vulkan 1.4.354 | Raw profile plus current physical-device dump, actual device/driver/format/features, Wayland WSI, shared-memory pressure, thermals/power | Minimum functional renderer and lightweight flight; not the 200-ship battle gate |
-| Linux VM / apollo | QEMU, eight Xeon E3-12xx v2 guest CPUs, about 16 GiB RAM; GTX 1660 Super reported, not tested | [B6 environment and limits](../evidence/M7/acceptance.md#environment-and-limits); GPU passthrough and Vulkan validation still required for rendering | Reserved B6 database reference only; no graphics or broader fleet capacity claim |
+| Linux VM / apollo | QEMU, eight Xeon E3-12xx v2 guest CPUs, about 16 GiB RAM; GTX 1660 Super reported, not tested | [B6 database](../evidence/M7/acceptance.md#environment-and-limits) and [B7 fleet](../evidence/M9/acceptance.md#resources-and-reproduction) measurements under separate reservations; GPU passthrough and Vulkan validation still required for rendering | CPU reference for those fixtures only; no graphics or broader capacity claim |
 | Windows workstation | RTX 5070; CPU/RAM/driver not supplied | Physical device/driver, Windows toolchain/CRT, capture and optional features, reserved benchmark environment | Windows compatibility, high renderer and optional RT/reconstruction experiments |
-| Dedicated CPU reference | Not selected beyond the B6 VM | CPU/core quota, RAM, storage/fsync, networking, OS and power limits | Simulation/network/database performance; physical GPU irrelevant |
+| Dedicated CPU reference | Apollo guest for B6 and B7 only | CPU/core quota, RAM, storage/fsync, networking, OS and power limits | Simulation/network/database performance; physical GPU irrelevant |
 | Disposable CPU CI | Not provisioned in this assignment | Clean build environment, no display/SDK requirement, limited credentials | Core tests, sanitizer/fuzz checks and headless dependency proof |
 
-Except for the linked B6 guest measurements, the hardware descriptions above are the original handoff, not new measurements. The reported Vulkan version cannot replace physical-device feature checks. [Khronos version distinction](https://docs.vulkan.org/guide/latest/versions.html)
+Except for the linked B6 and B7 guest measurements, the hardware descriptions above are the original handoff, not new measurements. The reported Vulkan version cannot replace physical-device feature checks. [Khronos version distinction](https://docs.vulkan.org/guide/latest/versions.html)
 
 ## Benchmark definitions
 
