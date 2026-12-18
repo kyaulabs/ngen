@@ -1,4 +1,17 @@
 ## 📜 Changelog
+### [0.50.3](https://github.com/kyaulabs/ngen/releases/tag/v0.50.3)
+
+#### 📝 Documentation
+
+- **fleet:** Record local scheduling costs before regional handoff ([733affd](https://github.com/kyaulabs/ngen/commit/733affd46425ff29ab0c5c1779e8874a0adf35d1))
+
+
+#### 🧪 Tests
+
+- **fleet:** Compare staggered and parallel local owners ([95fbfc5](https://github.com/kyaulabs/ngen/commit/95fbfc551da53c393fca3467d9a9a32154de73e7))
+
+- **fleet:** Compare local schedules for independent regions (#304) ([877c1f3](https://github.com/kyaulabs/ngen/commit/877c1f3f6240b20913e61eeb81a193838743c850))
+
 ### [0.50.2](https://github.com/kyaulabs/ngen/releases/tag/v0.50.2)
 
 #### 📝 Documentation
