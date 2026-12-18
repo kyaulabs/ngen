@@ -285,10 +285,10 @@ jobs:
           cmake --preset transport-release -DNGEN_INSTALL_SDK=ON \
             -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=TRUE -DCMAKE_DISABLE_FIND_PACKAGE_Vulkan=TRUE
           cmake --build --preset transport-release --target ngen_simulation ngen_multiplayer_sdk \
-            net_sessions_tests dev_issuer_tests flight_protocol_tests pilot_authority_tests pilot_prediction_tests replication_tests fleet_tests
+            net_sessions_tests dev_issuer_tests flight_protocol_tests pilot_authority_tests pilot_prediction_tests replication_tests fleet_tests fleet_soak
           sudo unshare --net -- sh -eu -c '
             ip link set lo up
-            runuser -u "$1" -- "$2" --preset transport-release -R "^(net_sessions|net_adverse_smoke|net_security_smoke|dev_issuer|flight_protocol|pilot_authority|pilot_prediction|replication|fleet)$" --output-on-failure --no-tests=error
+            runuser -u "$1" -- "$2" --preset transport-release -R "^(net_sessions|net_adverse_smoke|net_security_smoke|dev_issuer|flight_protocol|pilot_authority|pilot_prediction|replication|fleet|fleet_soak_smoke)$" --output-on-failure --no-tests=error
             exec runuser -u "$1" -- env "PATH=$3" python3 tests/sdk_consumer.py build/transport-release release --flight --multiplayer
           ' sh "$(id -un)" "$(command -v ctest)" "$PATH"
       - name: Verify durable transactions and portable restore on private PostgreSQL

@@ -1,4 +1,5 @@
 #include "fleet/scenario.hpp"
+#include "fleet/soak.hpp"
 #include "fleet/support.hpp"
 #include "security/encounter.hpp"
 #include <bit>
@@ -113,6 +114,50 @@ TEST_CASE("the same strike and defense keep police and travel on the regional cl
         }
         CHECK(clock.published().flight == Tick{3602});
     }
+}
+
+TEST_CASE("pressure counts actual refusals without changing the admitted dense fleet",
+          "[fleet][soak]") {
+    const auto trial = std::make_unique<Trial>(Density::dense);
+    const auto baseline = std::make_unique<Scenario>(Density::dense);
+    for (unsigned step = 0; step < 60; ++step) {
+        trial->step(step < 30 ? 3 : 0);
+        baseline->step();
+        REQUIRE(trial->scene.totals() == baseline->totals());
+    }
+    CHECK(trial->refused_shots == 90000);
+    CHECK(trial->refused_views == 90);
+    trial->scene.step(Scenario::Refill::hold);
+    REQUIRE_THROWS(trial->step(1));
+}
+
+TEST_CASE("the timed workload uses the closed fleet's delivery schedule", "[fleet][soak]") {
+    const auto trial = std::make_unique<Trial>(Density::sparse);
+    for (unsigned step = 1; step <= 300; ++step) {
+        trial->step(0);
+        if (step == 29)
+            REQUIRE(trial->port.state() == Support{80, 0, 0});
+        if (step == 60)
+            CHECK(trial->port.state() == Support{82, 1, 1});
+        if (step == 210)
+            CHECK(trial->port.state() == Support{87, 1, 2});
+    }
+    CHECK(trial->port.state() == Support{90, 2, 2});
+}
+
+TEST_CASE("a partial last second still accounts for every admitted pulse", "[fleet][soak]") {
+    const auto trial = std::make_unique<Trial>(Density::sparse);
+    REQUIRE_THROWS_AS(trial->step(1025), std::invalid_argument);
+    for (unsigned step = 0; step < 47; ++step)
+        trial->step(1);
+    std::uint64_t accepted{};
+    for (std::size_t i = 0; i < craft; ++i)
+        accepted += trial->scene.activity(i).launches;
+    REQUIRE(accepted > 20000);
+    trial->drain();
+    const auto &total = trial->scene.totals();
+    CHECK(total.live_pulses == 0);
+    CHECK(total.hits + total.misses == accepted);
 }
 
 struct Run {

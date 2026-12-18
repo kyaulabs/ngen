@@ -1,6 +1,6 @@
 # Milestones and atomic implementation tasks
 
-M1–M8 are accepted at their declared scopes. The [M5 evidence index](../evidence/M5/acceptance.md) covers the one-hour soak, recorded owner playthrough and independent live gameplay and economy review. M3's private preview remains source-bound to `e45ba673`; public source is not a playable bundle.
+M1–M9 are accepted at their declared scopes. The [M5 evidence index](../evidence/M5/acceptance.md) covers the one-hour soak, recorded owner playthrough and independent live gameplay and economy review. M3's private preview remains source-bound to `e45ba673`; public source is not a playable bundle.
 
 | Scope | Current state |
 |---|---|
@@ -13,7 +13,8 @@ M1–M8 are accepted at their declared scopes. The [M5 evidence index](../eviden
 | M6 | Accepted for the [single-host loopback scenario](https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658) and Nullfield handoff. |
 | M7 | [Accepted](../evidence/M7/acceptance.md) for bounded transactions, same-storage recovery and local service on the reserved VM. |
 | M8 | [Accepted](../evidence/M8/acceptance.md) for bounded security law, sector sovereignty, restart replay and measured 32-client replication. |
-| M9–M10 / M13 | Planned, dependent on preceding integrated acceptance; no delivery or capacity claim. |
+| M9 | [Accepted](../evidence/M9/acceptance.md) for the seeded fleet, bounded overload and measured time dilation on the reserved Apollo guest. |
+| M10 / M13 | Planned, dependent on preceding integrated acceptance; no delivery or capacity claim. |
 | M11 | Optional selected graphics; individual benefit/platform/content gates remain. Creator tooling is mandatory C1/C2, not an optional visual feature. |
 | M12 | Optional settlement; separate legal/security/custody and explicit execution/release permission required. |
 | C1 | Source-built SDK, starter, authoring, owned play/reload and both redistributable samples accepted at the documented Linux scope. See the [separate creator walkthrough](../evidence/C1/creator-acceptance.md). |
@@ -255,6 +256,8 @@ Deliver an honestly specified fleet benchmark, capacity admission rules and test
 | M9-F: execute the integrated fleet and overload soak on recorded hardware | M9-D, M9-E | Benchmark runner and evidence | Run each required fixture 30 minutes; retain p50/P95/P99 tick times, resource counts, memory and traces. Show CPU cost per wall-second actually falls under dilation. |
 
 Performance gate: at scale 1, target dedicated-host p99 tick ≤25 ms for 30 Hz operation. Record exactly which host/core quota passes; the laptop is not required to pass this battle target. Under overload, fairness/integrity and responsive transport remain mandatory even when admission is refused. Minimum time scale cannot rescue unbounded per-tick work. Independent performance and gameplay reviewers compare the manifest, counters and traces before closing M9.
+
+[M9 acceptance](../evidence/M9/acceptance.md): the seven 30-minute trials preserved admitted work. Full-speed p99 was 14.756 / 16.618 ms for sparse / dense. CPU per wall second fell at both slower rates. The separate overload run measured one loopback peer alongside 32 simulated views. Independent performance and gameplay reviews passed for these fixtures, not a live battle or maximum host capacity.
 
 ## M10 — Transfer authority between distributed regions
 
