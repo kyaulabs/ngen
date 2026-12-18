@@ -1,4 +1,17 @@
 ## 📜 Changelog
+### [0.50.2](https://github.com/kyaulabs/ngen/releases/tag/v0.50.2)
+
+#### 📝 Documentation
+
+- **fleet:** Separate owner contention from regional handoff need ([7e71a15](https://github.com/kyaulabs/ngen/commit/7e71a15db7398078a981e5634d2327ed97bed783))
+
+
+#### 🧪 Tests
+
+- **fleet:** Measure independent regions on one owner thread ([83b0a9c](https://github.com/kyaulabs/ngen/commit/83b0a9c4c7358df29daf234bd4ae687903c84c66))
+
+- **fleet:** Screen independent regions against a shared owner budget (#301) ([0fbed4a](https://github.com/kyaulabs/ngen/commit/0fbed4ad7c99ae37936ec016b377ea12f3f400c4))
+
 ### [0.50.1](https://github.com/kyaulabs/ngen/releases/tag/v0.50.1)
 
 #### 📝 Documentation
