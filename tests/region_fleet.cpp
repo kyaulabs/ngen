@@ -1,10 +1,12 @@
 #include "fleet/scenario.hpp"
+#include "fleet/schedule.hpp"
 #include "fleet/soak.hpp"
 #include "fleet/support.hpp"
 #include "security/encounter.hpp"
 #include <bit>
 #include <catch2/catch_test_macros.hpp>
 #include <iostream>
+#include <sstream>
 
 namespace {
 using namespace ngen;
@@ -124,6 +126,19 @@ TEST_CASE("a late owner cannot move the next capacity offer", "[fleet][soak][cap
     CHECK_FALSE(screen::due(99999999ns, 2));
     CHECK(screen::due(100ms, 2));
     CHECK(screen::deadline(1800) == 60033333333ns);
+}
+
+TEST_CASE("a stalled local owner does not erase the other region's results", "[fleet][soak]") {
+    std::array<screen::Lane, 2> lanes{};
+    lanes[0].world = 7;
+    lanes[1].world = 8;
+    lanes[0].samples.push_back({100ms, 101ms, 24ms, {}, {}, {}});
+    std::ostringstream log;
+    screen::summarize(log, lanes, 1800);
+    CHECK(log.str().find("lane=0 late=1 unserved=1799") != std::string::npos);
+    CHECK(log.str().find("lane=1 late=0 unserved=1800") != std::string::npos);
+    lanes[1].world = 7;
+    REQUIRE_THROWS_AS(screen::summarize(log, lanes, 1800), std::runtime_error);
 }
 
 TEST_CASE("pressure counts actual refusals without changing the admitted dense fleet",

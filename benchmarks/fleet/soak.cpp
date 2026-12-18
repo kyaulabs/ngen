@@ -1,7 +1,10 @@
 #include "soak.hpp"
 #include "heartbeat.hpp"
+#include "schedule.hpp"
+#include <barrier>
 #include <charconv>
 #include <ctime>
+#include <exception>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -39,7 +42,13 @@ long long cpu_ns() {
     return stamp.tv_sec * 1000000000LL + stamp.tv_nsec;
 }
 
-void memory() {
+using screen::Digest;
+using screen::Lane;
+using screen::Memory;
+std::ostream &operator<<(std::ostream &out, const Memory &m) {
+    return out << ',' << m.rss << ',' << m.peak << ',' << m.allocated << ',' << m.mapped;
+}
+Memory memory() {
     long pages{}, resident{};
     const auto size = sysconf(_SC_PAGESIZE);
     rusage usage{};
@@ -47,13 +56,19 @@ void memory() {
         getrusage(RUSAGE_SELF, &usage))
         throw std::runtime_error("process memory unavailable");
     const auto heap = mallinfo2();
-    std::cout << ',' << resident * size / 1024 << ',' << usage.ru_maxrss << ',' << heap.uordblks
-              << ',' << heap.hblkhd;
+    return {resident * size / 1024, usage.ru_maxrss, heap.uordblks, heap.hblkhd};
+}
+
+void print_digest(const Digest &digest) {
+    constexpr std::string_view hex = "0123456789abcdef";
+    for (const auto byte : digest)
+        std::cout << hex[static_cast<unsigned>(byte) >> 4U]
+                  << hex[static_cast<unsigned>(byte) & 15U];
 }
 
 // Compare only like builds. Hash scalar fields and packed arrays, not padding,
 // elapsed times or independently allocated world handles. Totals are in the CSV.
-std::array<unsigned char, 32> snapshot(const Trial &trial, bool write, bool screen) {
+Digest snapshot(const Trial &trial, bool write, bool screen) {
     std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> hash(EVP_MD_CTX_new(), EVP_MD_CTX_free);
     if (!hash || EVP_DigestInit_ex(hash.get(), EVP_sha256(), nullptr) != 1)
         throw std::runtime_error("fleet digest initialization failed");
@@ -91,18 +106,24 @@ std::array<unsigned char, 32> snapshot(const Trial &trial, bool write, bool scre
     if (losses != scene.totals().replacements ||
         launches != scene.totals().hits + scene.totals().misses + projectiles)
         throw std::runtime_error("fleet accounting mismatch");
-    std::array<unsigned char, 32> digest{};
+    Digest digest{};
     unsigned length{};
     if (EVP_DigestFinal_ex(hash.get(), digest.data(), &length) != 1 || length != digest.size())
         throw std::runtime_error("fleet digest finalization failed");
     if (write) {
         std::cout << ',' << decisions << ',' << launches << ',' << moves << ',' << absorbed << ',';
-        constexpr std::string_view hex = "0123456789abcdef";
-        for (const auto byte : digest)
-            std::cout << hex[static_cast<unsigned>(byte) >> 4U]
-                      << hex[static_cast<unsigned>(byte) & 15U];
+        print_digest(digest);
     }
     return digest;
+}
+
+void validate(const Totals &t, Time stamp) {
+    if (stamp.flight.value != t.steps || t.sweeps != projectiles * t.steps ||
+        t.live_pulses != projectiles ||
+        t.views != t.steps / (flight_hz / interest_hz) * recipients ||
+        t.bytes != t.views * view_bytes || t.primaries != ships || t.fighters != escorts ||
+        t.statics != obstacles)
+        throw std::runtime_error("incomplete fleet step");
 }
 
 struct Load {
@@ -184,12 +205,7 @@ void run(Density density, Clock clock, unsigned seconds, Load load = {}) {
         for (auto &client : clients)
             (void)std::get<std::monostate>(client.receive(stamp, elapsed()));
         const auto after = elapsed();
-        if (stamp.flight.value != t.steps || t.sweeps != projectiles * t.steps ||
-            t.live_pulses != projectiles ||
-            t.views != t.steps / (flight_hz / interest_hz) * recipients ||
-            t.bytes != t.views * view_bytes || t.primaries != ships || t.fighters != escorts ||
-            t.statics != obstacles)
-            throw std::runtime_error("incomplete fleet step");
+        validate(t, stamp);
         if (regions) {
             for (const auto &other : std::span(trials).subspan(1))
                 if (other->scene.totals() != t)
@@ -210,7 +226,7 @@ void run(Density density, Clock clock, unsigned seconds, Load load = {}) {
                   << (heartbeat ? heartbeat->peak_queue : 0) << ','
                   << (heartbeat ? heartbeat->admissions : 0) << ','
                   << (heartbeat ? heartbeat->max_poll.count() : 0);
-        memory();
+        std::cout << memory();
         if (stamp.rules_due()) {
             const auto expected = snapshot(*trial, true, regions != 0);
             for (const auto &other : std::span(trials).subspan(1))
@@ -253,18 +269,146 @@ void run(Density density, Clock clock, unsigned seconds, Load load = {}) {
                   << " total_resolved=" << total_resolved << '\n';
     std::cerr << "resolved=" << t.hits + t.misses << " outstanding=" << t.live_pulses << '\n';
 }
+
+void report(const std::array<Lane, 2> &lanes, unsigned offers) {
+    screen::summarize(std::cerr, lanes, offers);
+    std::cout.exceptions(std::ios::failbit | std::ios::badbit);
+    std::cout << std::setprecision(17)
+              << "lane,world,tick,deadline_ns,end_ns,work_ns,sweeps,live,hits,misses,prior,losses,"
+                 "ship,object,ship_rebounds,object_rebounds,metres,views,bytes,rss_kib,peak_kib,"
+                 "allocated,mapped,state\n";
+    for (unsigned id = 0; id < lanes.size(); ++id) {
+        const auto &lane = lanes[id];
+        for (const auto &s : lane.samples) {
+            const auto &t = s.totals;
+            std::cout << id << ',' << lane.world << ',' << t.steps << ',' << s.deadline.count()
+                      << ',' << s.end.count() << ',' << s.work.count() << ',' << t.sweeps << ','
+                      << t.live_pulses << ',' << t.hits << ',' << t.misses << ','
+                      << t.prior_owner_hits << ',' << t.replacements << ',' << t.ship_contacts
+                      << ',' << t.object_contacts << ',' << t.ship_rebounds << ','
+                      << t.object_rebounds << ',' << t.distance << ',' << t.views << ',' << t.bytes
+                      << s.usage << ',';
+            if (t.steps % flight_hz == 0)
+                print_digest(s.state);
+            std::cout << '\n';
+        }
+    }
+    std::cout.flush();
+}
+
+void measure(std::span<Lane> lanes, std::span<const std::unique_ptr<Trial>> trials,
+             Wall::time_point start, unsigned offers, const std::stop_token &stop) {
+    std::array<Playback, 2> clients;
+    const auto elapsed = [&] {
+        return std::chrono::duration_cast<Clock::Elapsed>(Wall::now() - start);
+    };
+    for (unsigned k = 1; k <= offers && !stop.stop_requested(); ++k) {
+        for (unsigned i = 0; i < lanes.size(); ++i) {
+            auto &lane = lanes[i];
+            const auto release = screen::Period{k} + lane.phase;
+            const auto cutoff =
+                std::chrono::floor<Clock::Elapsed>(screen::Period{offers + 1} + lane.phase);
+            auto before = elapsed();
+            while (before < release) {
+                std::this_thread::sleep_for(1ms);
+                before = elapsed();
+            }
+            if (before >= cutoff)
+                continue;
+            auto &trial = *trials[i];
+            trial.step(0);
+            const auto &t = trial.scene.totals();
+            const Time stamp{{t.steps}, Scale::full};
+            (void)std::get<std::monostate>(clients[i].receive(stamp, elapsed()));
+            const auto after = elapsed();
+            validate(t, stamp);
+            const auto deadline = std::chrono::floor<Clock::Elapsed>(release + screen::Period{1});
+            lane.samples.push_back({deadline, after, after - before, t, memory(),
+                                    stamp.rules_due() ? snapshot(trial, false, true) : Digest{}});
+        }
+    }
+}
+
+void schedule(Density density, unsigned seconds, bool parallel) {
+    const unsigned offers = seconds * region_hz;
+    std::array<Lane, 2> lanes{};
+    if (!parallel)
+        lanes[1].phase = screen::Quantum{1};
+
+    // Shared warmup, measurement and drain boundaries, no per-step rendezvous.
+    std::array<Wall::time_point, 3> times{};
+    std::array<std::clock_t, 3> cpu{};
+    std::size_t phase{};
+    std::barrier gate(parallel ? 2 : 1, [&]() noexcept {
+        times[phase] = Wall::now();
+        cpu[phase] = std::clock();
+        ++phase;
+    });
+    std::stop_source cancel;
+    const auto owner = [&](std::span<Lane> local) {
+        bool finished = false;
+        try {
+            for (auto &lane : local) {
+                lane.owner = std::this_thread::get_id();
+                auto warm = std::make_unique<Scenario>(density);
+                for (unsigned step = 0; step < 2 * region_hz; ++step)
+                    warm->step();
+            }
+            gate.arrive_and_wait();
+            std::array<std::unique_ptr<Trial>, 2> trials;
+            for (unsigned i = 0; i < local.size(); ++i) {
+                trials[i] = std::make_unique<Trial>(density);
+                local[i].world = trials[i]->scene.state(0).id.world;
+                local[i].samples.reserve(offers);
+            }
+            gate.arrive_and_wait();
+            measure(local, trials, times[1], offers, cancel.get_token());
+            gate.arrive_and_wait();
+            finished = true;
+            for (unsigned i = 0; i < local.size(); ++i) {
+                trials[i]->drain();
+                const auto &t = trials[i]->scene.totals();
+                local[i].resolved = t.hits + t.misses;
+            }
+        } catch (...) {
+            local.front().error = std::current_exception();
+            cancel.request_stop();
+            if (!finished)
+                gate.arrive_and_drop();
+        }
+    };
+    const auto warmup = Wall::now();
+    if (parallel) {
+        std::jthread peer(owner, std::span(lanes).last(1));
+        owner(std::span(lanes).first(1));
+    } else
+        owner(lanes);
+    for (const auto &lane : lanes)
+        if (lane.error)
+            std::rethrow_exception(lane.error);
+    const auto &[init, start, end] = times;
+    if (cpu[1] < 0 || cpu[2] <= cpu[1])
+        throw std::runtime_error("process clock unavailable");
+    std::cerr << "warm_ns=" << (init - warmup).count() << " setup_ns=" << (start - init).count()
+              << " wall_ns=" << (end - start).count()
+              << " cpu_ns=" << (cpu[2] - cpu[1]) * 1000000000LL / CLOCKS_PER_SEC << '\n';
+    report(lanes, offers);
+}
 } // namespace
 
 int main(int argc, char **argv) try {
     if (argc != 4 && argc != 5)
         throw std::invalid_argument(
-            "fleet_soak sparse|dense 1|0.5|0.25|overload|regions SECONDS [COUNT]");
+            "fleet_soak sparse|dense 1|0.5|0.25|overload|regions|staggered|parallel SECONDS "
+            "[COUNT]");
     const std::string_view name = argv[1], rate = argv[2];
     const auto density = name == "dense" ? Density::dense : Density::sparse;
     const auto seconds = number(argv[3], 1800);
     if (name != "sparse" && name != "dense")
         throw std::invalid_argument("invalid fleet density");
-    if (argc == 5 && rate == "regions") {
+    if (argc == 4 && (rate == "staggered" || rate == "parallel")) {
+        schedule(density, number(argv[3], 60), rate == "parallel");
+    } else if (argc == 5 && rate == "regions") {
         run(density, Clock(Scale::full), seconds, {.regions = number(argv[4], 6)});
     } else if (argc == 5 && density == Density::dense && rate == "overload") {
         run(density, Clock{}, seconds, {.rounds = number(argv[4], 1024)});
