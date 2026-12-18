@@ -1,4 +1,17 @@
 ## 📜 Changelog
+### [0.50.1](https://github.com/kyaulabs/ngen/releases/tag/v0.50.1)
+
+#### 📝 Documentation
+
+- **fleet:** Record reserved host results and accept bounded m9 ([defaa51](https://github.com/kyaulabs/ngen/commit/defaa510939e250371e035eec2f89dafd05b488e))
+
+
+#### 🧪 Tests
+
+- **fleet:** Measure paced fleet work and sustained admission pressure ([5702cbf](https://github.com/kyaulabs/ngen/commit/5702cbf9afa71b6b08fa1e8e7a727219c4dea19d))
+
+- **fleet:** Verify regional load and overload on the reference guest (#298) ([bae5447](https://github.com/kyaulabs/ngen/commit/bae5447f754c1ae211d2e8d792b3da395a12536d))
+
 ### [0.50.0](https://github.com/kyaulabs/ngen/releases/tag/v0.50.0)
 
 #### 📝 Documentation
