@@ -24,8 +24,8 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **45 — [M9-E #43](https://github.com/kyaulabs/ngen/issues/43)**: [regional clock](../evidence/M9/regional-clock.md), equal-time fleet and clock-boundary checks. |
-| Next numbered step | **46 — [M9-F #44](https://github.com/kyaulabs/ngen/issues/44)**: run the integrated fleet and overload soak on recorded hardware. |
+| Last verified step | **46 — [M9-F #44](https://github.com/kyaulabs/ngen/issues/44)**: [M9 accepted](../evidence/M9/acceptance.md) for the reserved VM fleet and overload fixtures. |
+| Next numbered step | **47 — [M10-A #45](https://github.com/kyaulabs/ngen/issues/45)**: resolve the authority boundary and enforce monotonically increasing region epochs at all authoritative writes. |
 | Optional selections | M11 features and M12 settlement are not selected by this schedule. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -205,11 +205,9 @@ forged commands or economic duplication. Starter NPC jurisdiction remains bindin
 | 43 | [x] | [M9-C #41](https://github.com/kyaulabs/ngen/issues/41) | Deploy one controllable fighter and transfer pilot control through a versioned lease. |
 | 44 | [x] | [M9-D #42](https://github.com/kyaulabs/ngen/issues/42) | Remove the largest measured fleet bottleneck without changing semantics. |
 | 45 | [x] | [M9-E #43](https://github.com/kyaulabs/ngen/issues/43) | Advance fixed simulation steps at an announced regional time scale. |
-| 46 | [ ] | [M9-F #44](https://github.com/kyaulabs/ngen/issues/44) | Execute the integrated fleet and overload soak on recorded hardware. |
+| 46 | [x] | [M9-F #44](https://github.com/kyaulabs/ngen/issues/44) | Execute the integrated fleet and overload soak on recorded hardware. |
 
-**Before 44:** obtain the actual bottleneck profile. **Before 45:** resolve the
-applicable clock ADR. **After 46:** accept the fixed workload, saturation/fairness,
-performance and overload evidence without reducing the declared activity to pass.
+**After 46:** [M9 accepted](../evidence/M9/acceptance.md) for the fixed manifest, bounded admission and measured dilation on the reserved guest. Independent performance and gameplay reviews passed at that scope. No live game, maximum capacity or distributed authority claim.
 
 ## 47–51: Fenced regional handoff
 
@@ -372,6 +370,7 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 43 — M9-C | [Fighter authority](../../apps/server/fighter_authority.cpp) and [lease checks](../evidence/M9/fighter-lease.md) | One versioned seat controlled a carrier or fighter, never both. Tested loss, recall, disconnect and range fallback. Camera preview does not grant control. No live network or latency claim. |
 | 44 — M9-D | [Sweep patch](../../recipes/joltphysics/patches/single-sweep-child.patch) and [X1 traces](../evidence/M9/fleet-profile.md) | Across six paired trials per density, median whole-run wall time fell 20.12% sparse and 14.93% dense. One dense pair regressed. Public replay hashes matched. Not the B7 soak. |
 | 45 — M9-E | [Scheduler and playback](../../engine/simulation/region_clock.cpp) and [clock checks](../evidence/M9/regional-clock.md) | Both fleets matched at 720 flight ticks after 12/24/48 injected wall seconds. Factory progress and lease expiry stayed independent; repair and support followed the destination. No CPU or soak claim. |
+| 46 — M9-F | [Runner](../../benchmarks/fleet/soak.cpp) and [integrated evidence](../evidence/M9/acceptance.md) | Apollo full-speed p99 14.756 ms sparse / 16.618 ms dense. Six fixed and one overload run each lasted 30 minutes. CPU per wall second fell at both slower rates. All drains reconciled. One real overload peer, 32 simulated views. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
