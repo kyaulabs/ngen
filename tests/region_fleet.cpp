@@ -116,6 +116,16 @@ TEST_CASE("the same strike and defense keep police and travel on the regional cl
     }
 }
 
+TEST_CASE("a late owner cannot move the next capacity offer", "[fleet][soak][capacity]") {
+    CHECK_FALSE(screen::due(33333333ns, 0));
+    REQUIRE(screen::due(70ms, 0));
+    CHECK(screen::deadline(1) == 66666666ns);
+    CHECK(screen::due(71ms, 1));
+    CHECK_FALSE(screen::due(99999999ns, 2));
+    CHECK(screen::due(100ms, 2));
+    CHECK(screen::deadline(1800) == 60033333333ns);
+}
+
 TEST_CASE("pressure counts actual refusals without changing the admitted dense fleet",
           "[fleet][soak]") {
     const auto trial = std::make_unique<Trial>(Density::dense);
