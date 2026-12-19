@@ -21,7 +21,10 @@ ENTRIES = (("cull", "cull", "compute", "cullMain"),
            ("motion-vertex", "motion", "vertex", "motionVertex"),
            ("motion-fragment", "motion", "fragment", "motionFragment"),
            ("history-vertex", "pbr", "vertex", "historyVertex"),
-           ("history-fragment", "pbr", "fragment", "historyFragment"))
+           ("history-fragment", "pbr", "fragment", "historyFragment"),
+           ("nebula-vertex", "pbr", "vertex", "nebulaVertex"),
+           ("nebula-fragment", "pbr", "fragment", "nebulaFragment"),
+           ("nebula-motion", "pbr", "fragment", "nebulaMotion"))
 MAX_ARTIFACT_BYTES = 4 * 1024 * 1024
 
 

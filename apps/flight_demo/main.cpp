@@ -49,6 +49,8 @@ ngen::demo::Options options(int argc, char **argv) {
             output.validation = true;
         else if (arg == "--mute")
             output.mute = true;
+        else if (arg == "--nebula")
+            output.nebula = true;
         else if (arg == "--motion-vectors")
             output.motion_vectors = true;
         else if (arg.starts_with("--frames=")) {
@@ -114,6 +116,7 @@ ngen::demo::Options options(int argc, char **argv) {
             "destination retry requires a first destination package");
     require(output.report.empty() || output.frames > 0, "frame report requires a bounded run");
     require(!output.verify || !output.motion_vectors, "motion vectors require runtime rendering");
+    require(!output.verify || !output.nebula, "nebula requires runtime rendering");
     for (const auto &path : {output.report, output.capture})
         require(path.empty() || !std::filesystem::exists(std::filesystem::symlink_status(path)),
                 "flight output must be a new path");
@@ -239,7 +242,7 @@ int main(int argc, char **argv) try {
 #if defined(NGEN_FLIGHT_SURVEY)
                    "[--survey=private-dir --destination=landmark.ngas [--soak-seconds=N]] "
 #endif
-                   "[--validation] [--mute] [--motion-vectors] [--width=N --height=N] "
+                   "[--validation] [--mute] [--motion-vectors] [--nebula] [--width=N --height=N] "
                    "[--report=new.csv] [--capture=new.bmp]\n",
                    stdout);
         return argc < 2 ? 2 : 0;

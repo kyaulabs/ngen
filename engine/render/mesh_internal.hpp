@@ -16,6 +16,7 @@ struct MeshRecording {
     std::span<const MeshDraw> draws;
     std::span<const MeshNativeDraw> bindings;
     bool shadow_pass{false};
+    bool nebula{};
 };
 class MeshPipeline {
   public:
@@ -28,10 +29,12 @@ class MeshPipeline {
     [[nodiscard]] std::span<const std::byte> prepare(const MeshPass &pass, VkExtent2D extent);
     // Update each slot's sets once, before either pass binds them.
     void descriptors(const MeshRecording &recording);
+    void prepare_nebula();
     void record(const MeshRecording &recording);
     void close() noexcept;
 
   private:
+    void compile(bool sky);
     VkSampler sampler(const MeshSampler &description);
     VkDevice device_{};
     std::array<VkDescriptorSetLayout, 2> descriptor_layouts_{};
@@ -39,6 +42,7 @@ class MeshPipeline {
     VkDescriptorPool pool_{};
     std::array<VkDescriptorSet, 2 * draw_limit * 2> sets_{};
     std::array<VkPipeline, 9> pipelines_{};
+    VkPipeline nebula_{};
     VkSampler shadow_sampler_{}, environment_sampler_{};
     struct SamplerEntry {
         MeshSampler description;

@@ -304,6 +304,8 @@ Performance gate: bound per-call/job lifetime, memory/output/concurrency and own
 
 ## M11 — Add selected advanced graphics
 
+**Selected and accepted: [M11-E distant nebula](../evidence/M11/distant-nebula.md)** on the X1 at 720p. M11-A through D remain deferred, not passed.
+
 This branch can begin after M3 and run alongside M7–M10. Deliver only features selected for a documented visual or workflow gain. Keep the basic Vulkan path and laptop gate working. DLSS, DLAA, FSR, global illumination (GI) and ray tracing are optional choices gated by hardware, platform, licensing and measured benefit. Required creator tooling moved to C1/C2; an optional graphics experiment cannot substitute for usable game-creation tools.
 
 | Task and outcome | Dependencies | Proposed source area | Tests and completion evidence |
