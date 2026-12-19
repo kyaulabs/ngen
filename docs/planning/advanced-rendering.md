@@ -1,6 +1,6 @@
 # Advanced rendering workstream
 
-Status: optional M11 proposal, researched 2026-11-02. These effects cannot block M3 flight or replace the Vulkan 1.3 basic path. No SDK integration, driver support or visual/performance result was tested.
+Status: optional M11 proposal, researched 2026-11-02. These effects cannot block M3 flight or replace the Vulkan 1.3 basic path. The original research did not test SDK integration, driver support or visual performance. Since then, [M11-E](../evidence/M11/distant-nebula.md) verified a direction-only backdrop on Iris Xe under [ADR 0019](../adr/0019-distant-nebula.md), not a local fog volume. No other feature is selected.
 
 ## Adoption order
 

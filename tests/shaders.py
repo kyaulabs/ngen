@@ -85,7 +85,8 @@ class ShaderCompilation(unittest.TestCase):
         bindings = {p["name"]: (p["binding"]["space"], p["binding"]["index"]) for p in cull["parameters"]}
         self.assertEqual(bindings, {"cull": (2, 0), "spheres": (2, 1), "visible": (2, 2)})
         self.assertEqual(cull["entryPoints"][0]["threadGroupSize"], [64, 1, 1])
-        for name in ("pbr-vertex", "pbr-fragment", "shadow-vertex", "shadow-fragment"):
+        for name in ("pbr-vertex", "pbr-fragment", "shadow-vertex", "shadow-fragment",
+                     "nebula-vertex", "nebula-fragment", "nebula-motion"):
             pbr = json.loads((self.output / (name + ".reflection.json")).read_text())
             bindings = {p["name"]: (p["binding"].get("space", 0), p["binding"]["index"]) for p in pbr["parameters"]}
             self.assertEqual(bindings, {
@@ -135,8 +136,8 @@ class ShaderCompilation(unittest.TestCase):
                     self.assertEqual(element["uniformStride"], layouts[element["elementType"]["name"]]["size"])
             checked.add(name)
 
-        for name in ("cull", "pbr-vertex", "pbr-fragment", "shadow-vertex", "shadow-fragment", "post-vertex", "post-fragment", "overlay-vertex", "overlay-fragment", "motion-vertex", "motion-fragment", "history-vertex", "history-fragment"):
-            reflected = json.loads((self.output / (name + ".reflection.json")).read_text())
+        for module in self.output.glob("*.spv"):
+            reflected = json.loads(module.with_suffix(".reflection.json").read_text())
             for parameter in reflected["parameters"]:
                 if parameter["type"]["kind"] == "constantBuffer":
                     check_struct(parameter["type"]["elementType"])
