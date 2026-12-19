@@ -1,4 +1,17 @@
 ## 📜 Changelog
+### [0.51.0](https://github.com/kyaulabs/ngen/releases/tag/v0.51.0)
+
+#### 🚀 Features
+
+- **render:** Draw an optional distant nebula behind flight geometry ([cf33f4a](https://github.com/kyaulabs/ngen/commit/cf33f4a3ceff1d4488819913b45ab5c487535da2))
+
+- **render:** Draw an optional distant nebula behind flight geometry (#307) ([ec7cf04](https://github.com/kyaulabs/ngen/commit/ec7cf046d1e079c1268f5251f8138ba214daece4))
+
+
+#### 🧪 Tests
+
+- **render:** Verify the nebula against the laptop flight budget ([5012690](https://github.com/kyaulabs/ngen/commit/50126908086f547cf4a88e4b47670b06c427fe73))
+
 ### [0.50.3](https://github.com/kyaulabs/ngen/releases/tag/v0.50.3)
 
 #### 📝 Documentation
