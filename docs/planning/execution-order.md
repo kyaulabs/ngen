@@ -26,7 +26,8 @@ engine, game or MCP implementation.
 |---|---|
 | Last verified step | **56 — [M11-E #54](https://github.com/kyaulabs/ngen/issues/54)**: [distant nebula](../evidence/M11/distant-nebula.md) accepted on the X1. The contiguous sequence through [step 46](../evidence/M9/acceptance.md) remains complete. |
 | Release scope | [Game-only](../adr/0012-optional-currency-settlement.md#game-only-release-scope): keep the internal economy and exclude external deposits and withdrawals. M12 (57–61, including 57a) is deferred. |
-| Next decision | No implementation step is currently selected. M10 (47–51) and M11-A–D (52–55) remain deferred. M13 still requires M10. Revisit #45 only for an operational handoff need. |
+| Maintenance | The owner allows planned restarts. The [single-pilot checkpoint](../evidence/M6/pilot-restart.md) passed at reference scope, not as a live game or M10 transfer. |
+| Next decision | No further implementation step is selected. M10 (47–51) and M11-A–D (52–55) remain deferred. M13 still requires M10. Revisit #45 only for an operational handoff need. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
 next incomplete step.”** A later implementation request supplies the work scope;
@@ -385,6 +386,7 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 46 — M9-F | [Runner](../../benchmarks/fleet/soak.cpp) and [integrated evidence](../evidence/M9/acceptance.md) | Apollo full-speed p99 14.756 ms sparse / 16.618 ms dense. Six fixed and one overload run each lasted 30 minutes. CPU per wall second fell at both slower rates. All drains reconciled. One real overload peer, 32 simulated views. |
 | 56 — M11-E | [Shader](../../shaders/pbr.slang) and [X1 evidence](../evidence/M11/distant-nebula.md) | Owner accepted the optional solar backdrop in motion. Added GPU p95 below 0.76 ms. Default captures matched the previous build. No other M11 effect selected. |
 | Before 57 — M12 deferred | [Game-only scope](../adr/0012-optional-currency-settlement.md#game-only-release-scope) | In-game trades and transfers remain in scope. No external settlement, feasibility finding or M12 completion. M13 still requires M10. |
+| Independent maintenance check | [Decision](../adr/0011-regional-scaling-and-fencing.md#planned-maintenance) and [restart drill](../evidence/M6/pilot-restart.md) | One moving vessel resumed after process exit and authenticated readmission. The separate database and encounter probes preserved the receipts and offense. No roadmap dependency changed. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658

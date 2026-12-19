@@ -39,6 +39,12 @@ The owner requested an [independent-region measurement](../evidence/M9/independe
 
 If a handoff is required, use the existing optional PostgreSQL store for the reference ownership record rather than introducing a separate agreement service. Check the current owner and increasing region epoch in the same transaction as each protected durable change or message effect. Keep database work outside flight ticks. If ownership cannot be verified, pause external changes. This conditional choice does not implement fencing, authorize deployment or adopt the full proposal.
 
+## Planned maintenance
+
+The owner accepts a visible stop for maintenance. Keep one authoritative process. For the [single-pilot checkpoint](../evidence/M6/pilot-restart.md), finish the current tick, retire control, reconcile outstanding durable effects and confirm storage before exit. A trusted launcher waits for the old process to exit before starting its replacement. Restore the same tick and vessel, not the old lease. Refuse admission if the cut cannot be verified.
+
+This avoids the need for a live handoff during a planned stop. It depends on exclusive startup, a surviving launcher and trusted storage. A new pilot lease does not fence database writers. This decision neither adopts the distributed proposal nor changes M13 entry.
+
 ## Evidence
 
 See the [detailed specification and primary sources](../planning/simulation-network-persistence.md). This record contains a proposed NGEN decision, not a claim that its tests passed. Record accepted/rejected status, approver, revision and test evidence only after the stated gate.

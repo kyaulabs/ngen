@@ -1,0 +1,77 @@
+"""Private, optional restart rehearsal across the SDK, flight and persistence builds."""
+
+from pathlib import Path
+import select
+import subprocess
+import sys
+import tempfile
+
+from durable_market import Market, send, session
+from durable_transfer import ENV, Fixture, expect
+from police_restart import commit, create_log, recover
+
+
+def barrier(launcher, message):
+    if not select.select([launcher.stdout], [], [], 16)[0]:
+        raise AssertionError(f'maintenance timed out before {message}')
+    expect(launcher.stdout.readline().strip(), message)
+
+
+def rehearse(launcher, db, market, police, purchase):
+    # The fixture maps pilot 7/vessel 42 to actor 1 and the encounter's player.
+    # The docked purchase predates launch. Keep the actual order and receipt.
+    transfer = ('transfer', 1, 712, 10, 20, 1)
+    with session((police,)) as owner:
+        barrier(launcher, 'stopped 2')
+        # The last completed flight tick includes an offense and a transfer
+        # whose commit response is lost. Do not publish a cut on uncertainty.
+        offense = commit(db, owner, 1, 2, 'strike')
+        expect(offense, (1, 2, 0, 0, 100, 80, 1, 1))
+        db.kill_worker(transfer, lambda: db.query('SELECT operation_id FROM ngen_ledger_v1.outbox '
+                                                 'WHERE operation_id=712'), hold=True)
+        expect(db.probe(*transfer), 'ok 712 91 44')
+        send(launcher, 'ok')
+        barrier(launcher, 'exited')
+    db.stop()
+    db.start()
+    with session((police,)) as owner:
+        recover(db, owner, 1)
+        expect(commit(db, owner, 2, 2, 'clock'), offense)
+        expect(market.apply(711, 1, 'fill', 'sell', 1, 2), purchase)
+        expect(db.probe(*transfer), 'ok 712 91 44')
+        expect(db.balances(), '91\n44')
+        expect(market.listings('sell'), '1|2|4')
+        expect(db.query('SELECT station, vessel FROM ngen_market_v1.inventory ORDER BY actor'),
+               '5|0\n8|0\n5|2')
+        expect(db.query('SELECT operation_id, amount FROM ngen_ledger_v1.journal ORDER BY 1'),
+               '711|8\n712|1')
+        # Only now may the listener reopen. The SDK checks the first new input.
+        send(launcher, 'ok')
+        expect(launcher.wait(timeout=10), 0)
+        expect(commit(db, owner, 3, 3, 'clock'), offense)
+        expect(commit(db, owner, 4, 302, 'clock'), (1, 2, 302, 0, 100, 80, 1, 1))
+        expect(commit(db, owner, 5, 602, 'clock'), (1, 2, 302, 602, 0, 80, 1, 1))
+    print('Pilot resumed 2 -> 3; one fill, one transfer, balances 91/44; offense 2, police 302/602')
+
+
+if __name__ == '__main__':
+    consumer, police_probe, ledger_probe, pg_bin, migrations = [Path(p).resolve() for p in sys.argv[1:]]
+    with tempfile.TemporaryDirectory(prefix='ngen-restart-', dir='/tmp') as scratch:
+        root = Path(scratch)
+        fixture = Fixture(root, ledger_probe, pg_bin, migrations / '001_ledger.sql')
+        fixture.start()
+        try:
+            station = Market(fixture, migrations)
+            create_log(fixture)
+            expect(station.apply(710, 2, 'post', 'sell', 1, 4, 4)['status'], 'ok')
+            purchase = station.apply(711, 1, 'fill', 'sell', 1, 2)
+            expect((purchase['status'], purchase['total']), ('ok', 8))
+            with subprocess.Popen([consumer, '--maintenance'], cwd=root, env=ENV, text=True,
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
+                try:
+                    rehearse(process, fixture, station, police_probe, purchase)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+        finally:
+            fixture.stop()

@@ -28,7 +28,21 @@ PilotAuthority::PilotAuthority(std::unique_ptr<server::PilotAuthority> authority
 PilotAuthority::~PilotAuthority() = default;
 
 Result<std::unique_ptr<PilotAuthority>>
-PilotAuthority::open(PilotSeat seat, std::span<const navigation::StaticBox> obstacles) try {
+PilotAuthority::open(PilotSeat seat, std::span<const navigation::StaticBox> obstacles) {
+    return open_impl(seat, obstacles, {}, std::nullopt);
+}
+
+Result<pilot::Checkpoint> PilotAuthority::stop() { return authority_->stop(); }
+
+Result<std::unique_ptr<PilotAuthority>>
+PilotAuthority::restore(PilotSeat seat, Tick expected, std::span<const unsigned char> checkpoint) {
+    return open_impl(seat, {}, expected, checkpoint);
+}
+
+Result<std::unique_ptr<PilotAuthority>>
+PilotAuthority::open_impl(PilotSeat seat, std::span<const navigation::StaticBox> obstacles,
+                          Tick expected,
+                          std::optional<std::span<const unsigned char>> checkpoint) try {
     if (obstacles.size() > obstacle_capacity)
         return Error::capacity;
     server::AuthorityInstance instance;
@@ -37,9 +51,13 @@ PilotAuthority::open(PilotSeat seat, std::span<const navigation::StaticBox> obst
         !instance.value)
         return Error::closed;
     const auto native = copy_obstacles(obstacles);
-    auto created = server::PilotAuthority::create({seat.identity, seat.vessel}, instance,
-                                                  std::span{native}.first(obstacles.size()),
-                                                  {seat.input_window_ticks});
+    const server::Seat binding{seat.identity, seat.vessel};
+    const server::InputWindow window{seat.input_window_ticks};
+    auto created =
+        checkpoint
+            ? server::PilotAuthority::restore(binding, instance, expected, *checkpoint, window)
+            : server::PilotAuthority::create(binding, instance,
+                                             std::span{native}.first(obstacles.size()), window);
     if (const auto *error = std::get_if<Error>(&created))
         return *error;
     return std::unique_ptr<PilotAuthority>(

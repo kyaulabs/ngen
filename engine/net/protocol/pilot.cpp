@@ -1,56 +1,15 @@
 #include "net/protocol/pilot.hpp"
+#include "net/protocol/pilot_bytes.hpp"
 #include <algorithm>
-#include <bit>
 #include <cmath>
-#include <limits>
-#include <type_traits>
 
 namespace ngen::net::pilot {
 namespace {
 constexpr unsigned char input_tag = 0x40, snapshot_tag = 0x41, receipt_tag = 0x42;
 constexpr unsigned char version = 1;
 constexpr std::size_t header_size = 4;
-static_assert(std::numeric_limits<float>::is_iec559 && sizeof(float) == 4);
-static_assert(std::numeric_limits<double>::is_iec559 && sizeof(double) == 8);
-template <class T>
-using Bits = std::conditional_t<std::is_same_v<T, float>, std::uint32_t, std::uint64_t>;
-
-class Writer {
-  public:
-    explicit Writer(std::span<unsigned char> bytes) : bytes_(bytes) {}
-    template <class U> void write(U value) {
-        for (std::size_t i = 0; i < sizeof(U); ++i) {
-            bytes_[offset_++] = static_cast<unsigned char>(value & 0xffU);
-            value >>= 8U;
-        }
-    }
-    template <class T, std::size_t N> void real(const std::array<T, N> &items) {
-        for (const auto value : items)
-            write(std::bit_cast<Bits<T>>(value));
-    }
-
-  private:
-    std::span<unsigned char> bytes_;
-    std::size_t offset_{};
-};
-class Reader {
-  public:
-    explicit Reader(std::span<const unsigned char> bytes) : bytes_(bytes) {}
-    template <class U> U read() {
-        U value{};
-        for (std::size_t i = 0; i < sizeof(U); ++i)
-            value |= static_cast<U>(bytes_[offset_++]) << (i * 8U);
-        return value;
-    }
-    template <class T, std::size_t N> void real(std::array<T, N> &items) {
-        for (auto &value : items)
-            value = std::bit_cast<T>(read<Bits<T>>());
-    }
-
-  private:
-    std::span<const unsigned char> bytes_;
-    std::size_t offset_{};
-};
+using detail::Reader;
+using detail::Writer;
 
 bool matches(std::span<const unsigned char> bytes, std::size_t size, unsigned char tag) {
     return bytes.size() == size && bytes[0] == tag && bytes[1] == version && bytes[3] == 0;
