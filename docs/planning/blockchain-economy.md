@@ -1,6 +1,6 @@
 # Economy and optional blockchain settlement
 
-Status: proposed architecture and legal-review intake, researched 2026-11-02. No economic implementation, wallet, contract, custody provider or legal classification was tested. External transfer is optional and must not block the core game.
+**[Game-only release](../adr/0012-optional-currency-settlement.md#game-only-release-scope):** the owner deferred external settlement. The 2026-11-02 research below did not test a wallet, contract or custody provider and makes no legal determination. See [M7 evidence](../evidence/M7/acceptance.md) for the in-game accounting tests.
 
 ## Start with a closed-loop currency
 
