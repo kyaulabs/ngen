@@ -16,7 +16,7 @@ M1–M9 are accepted at their declared scopes. The [M5 evidence index](../eviden
 | M9 | [Accepted](../evidence/M9/acceptance.md) for the seeded fleet, bounded overload and measured time dilation on the reserved Apollo guest. |
 | M10 / M13 | Planned, dependent on preceding integrated acceptance; no delivery or capacity claim. |
 | M11 | Optional selected graphics; individual benefit/platform/content gates remain. Creator tooling is mandatory C1/C2, not an optional visual feature. |
-| M12 | Optional settlement; separate legal/security/custody and explicit execution/release permission required. |
+| M12 | [Deferred for the game-only release](../adr/0012-optional-currency-settlement.md#game-only-release-scope). `GameCredit` stays in-game; no external deposits or withdrawals. |
 | C1 | Source-built SDK, starter, authoring, owned play/reload and both redistributable samples accepted at the documented Linux scope. See the [separate creator walkthrough](../evidence/C1/creator-acceptance.md). |
 | C2 | [Integrated local creator workflow](../evidence/C2/creator-workflow.md) accepted on the documented Linux profiles. No remote-client or AI-host usability claim. |
 
@@ -320,7 +320,7 @@ Performance gate: each accepted feature has a measured benefit, an explicit cost
 
 ## M12 — Investigate and validate optional external settlement
 
-Feasibility work can start after M0. Any implementation requires the accepted M7 ledger and separately authorized legal/security work. Deliver a precise money-flow model, jurisdiction/custody decisions, asynchronous settlement design and test-environment evidence. The playable game must remain usable with the chain adapter absent.
+The owner excluded M12 from the game-only release. The following requirements apply only if external settlement is selected later. Feasibility work can start after M0. Any implementation requires the accepted M7 ledger and separately authorized legal/security work. Deliver a precise money-flow model, jurisdiction/custody decisions, asynchronous settlement design and test-environment evidence. The playable game must remain usable with the chain adapter absent.
 
 | Task and outcome | Dependencies | Proposed source area | Tests and completion evidence |
 |---|---|---|---|

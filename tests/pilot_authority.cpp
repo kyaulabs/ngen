@@ -167,6 +167,93 @@ TEST_CASE("an old server instance cannot supply input even if tick and lease num
     CHECK(restarted->snapshot() == current);
 }
 
+TEST_CASE("planned restart preserves completed flight without inheriting control", "[restart]") {
+    constexpr Peer peer{29, 1};
+    constexpr server::Seat seat{29, 5};
+    auto source = std::get<std::unique_ptr<PilotAuthority>>(PilotAuthority::create(seat, {3}));
+    auto input = command(std::get<pilot::Snapshot>(source->grant(peer)));
+    input.rotation = {.25F, -.5F, 1};
+    REQUIRE_FALSE(source->submit(peer, std::get<pilot::InputWire>(pilot::encode(input))));
+    const auto moved = published(std::get<server::PilotTick>(source->step()));
+    REQUIRE(moved.velocity_mps[0] > 0);
+    REQUIRE(moved.angular_velocity_rps != std::array<float, 3>{});
+    auto next_input = command(moved);
+    ++next_input.sequence;
+    const auto pending = std::get<pilot::InputWire>(pilot::encode(next_input));
+    REQUIRE_FALSE(source->submit(peer, pending));
+    const auto saved = std::get<pilot::Checkpoint>(source->stop());
+    CHECK_FALSE(source->snapshot());
+    CHECK(std::get<Error>(source->step()) == Error::closed);
+    CHECK(std::get<Error>(source->grant(peer)) == Error::closed);
+    CHECK(std::get<Error>(source->stop()) == Error::closed);
+    source.reset();
+    auto target = std::get<std::unique_ptr<PilotAuthority>>(
+        PilotAuthority::restore(seat, {4}, moved.tick, saved));
+    CHECK_FALSE(target->snapshot());
+    const auto resumed = std::get<pilot::Snapshot>(target->grant(peer));
+    REQUIRE(resumed.tick == moved.tick);
+    CHECK(resumed.position_metres == moved.position_metres);
+    CHECK(resumed.rotation_xyzw == moved.rotation_xyzw);
+    CHECK(resumed.velocity_mps == moved.velocity_mps);
+    CHECK(resumed.angular_velocity_rps == moved.angular_velocity_rps);
+    CHECK(resumed.lease == pilot::Lease{4, 1, 5});
+    CHECK(resumed.applied_sequence == 0);
+    CHECK(target->submit(peer, pending) ==
+          pilot::Receipt{moved.tick, next_input.sequence, pilot::Verdict::denied});
+    const auto coast = std::get<server::PilotTick>(target->step());
+    CHECK_FALSE(coast.receipt);
+    CHECK(published(coast).tick == next_input.tick);
+    CHECK(published(coast).position_metres[0] > moved.position_metres[0]);
+}
+
+TEST_CASE("restart rejects a valid but older save for the same seat", "[restart]") {
+    constexpr server::Seat seat{29, 5};
+    auto source = std::get<std::unique_ptr<PilotAuthority>>(PilotAuthority::create(seat, {3}));
+    const auto first = std::get<pilot::Checkpoint>(source->stop());
+    source = std::get<std::unique_ptr<PilotAuthority>>(
+        PilotAuthority::restore(seat, {4}, Tick{1}, first));
+    // No connected peer: the ship still advances and must remain recoverable.
+    REQUIRE(std::holds_alternative<server::PilotTick>(source->step()));
+    const auto second = std::get<pilot::Checkpoint>(source->stop());
+    source.reset();
+    const auto reopen = [&](const auto &bytes) {
+        return PilotAuthority::restore(seat, {5}, Tick{2}, bytes);
+    };
+    CHECK(std::get<Error>(reopen(first)) == Error::stale);
+    auto current = std::get<std::unique_ptr<PilotAuthority>>(reopen(second));
+    CHECK(std::get<pilot::Snapshot>(current->grant({29, 1})).tick == Tick{2});
+}
+
+TEST_CASE("restart requires a complete trusted cut for the authorized vessel", "[restart]") {
+    constexpr server::Seat seat{29, 5};
+    auto source = std::get<std::unique_ptr<PilotAuthority>>(PilotAuthority::create(seat, {3}));
+    const auto saved = std::get<pilot::Checkpoint>(source->stop());
+    const auto refused = [&](std::span<const unsigned char> bytes) {
+        return std::get<Error>(PilotAuthority::restore(seat, {4}, Tick{1}, bytes));
+    };
+    CHECK(std::get<Error>(PilotAuthority::restore({30, 5}, {4}, Tick{1}, saved)) == Error::invalid);
+    CHECK(std::get<Error>(PilotAuthority::restore({29, 6}, {4}, Tick{1}, saved)) == Error::invalid);
+    CHECK(std::get<Error>(PilotAuthority::restore(seat, {3}, Tick{1}, saved)) == Error::invalid);
+    CHECK(refused({}) == Error::invalid);
+    CHECK(refused(std::span{saved}.first(saved.size() - 1)) == Error::invalid);
+    CHECK(refused(std::array<unsigned char, pilot::Checkpoint{}.size() + 1>{}) == Error::invalid);
+    for (std::size_t i = 0; i < saved.size(); ++i) {
+        auto damaged = saved;
+        damaged[i] ^= 1U;
+        CHECK(refused(damaged) == Error::invalid);
+    }
+}
+
+TEST_CASE("maintenance never silently removes static geometry", "[restart]") {
+    constexpr std::array obstacles{physics::Box{{1, 1, 1}, {50, 0, 0}, 1000, false}};
+    auto source =
+        std::get<std::unique_ptr<PilotAuthority>>(PilotAuthority::create({29, 5}, {3}, obstacles));
+    const auto initial = std::get<pilot::Snapshot>(source->grant({29, 1}));
+    CHECK(std::get<Error>(source->stop()) == Error::invalid);
+    CHECK(source->snapshot() == initial);
+    CHECK(std::holds_alternative<server::PilotTick>(source->step()));
+}
+
 TEST_CASE("opt-in lookahead accepts reordered intent only for its own bounded tick") {
     constexpr Peer peer{29, 1};
     auto authority = std::get<std::unique_ptr<PilotAuthority>>(

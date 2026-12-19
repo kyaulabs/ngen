@@ -30,6 +30,15 @@ class PilotAuthority {
     static constexpr std::size_t maximum_input_window = 16;
     [[nodiscard]] static Result<std::unique_ptr<PilotAuthority>>
     open(PilotSeat seat, std::span<const navigation::StaticBox> obstacles = {});
+    // Planned restart, one vessel without static obstacles. Stop retires the
+    // authority and cancels unapplied inputs. Persist the returned bytes before
+    // exit; the host owns durable storage, provenance and exclusive startup.
+    [[nodiscard]] Result<pilot::Checkpoint> stop();
+    // Use only the latest trusted checkpoint after the old process has exited.
+    // Supply the independently recorded completed tick and authorized seat.
+    // No peer, input, or control lease is restored. A mismatch never starts fresh.
+    [[nodiscard]] static Result<std::unique_ptr<PilotAuthority>>
+    restore(PilotSeat seat, Tick expected, std::span<const unsigned char> checkpoint);
     ~PilotAuthority();
     PilotAuthority(const PilotAuthority &) = delete;
     PilotAuthority &operator=(const PilotAuthority &) = delete;
@@ -44,6 +53,9 @@ class PilotAuthority {
     [[nodiscard]] std::optional<pilot::Snapshot> snapshot() const;
 
   private:
+    [[nodiscard]] static Result<std::unique_ptr<PilotAuthority>>
+    open_impl(PilotSeat seat, std::span<const navigation::StaticBox> obstacles, Tick expected,
+              std::optional<std::span<const unsigned char>> checkpoint);
     explicit PilotAuthority(std::unique_ptr<server::PilotAuthority> authority);
     std::unique_ptr<server::PilotAuthority> authority_;
 };

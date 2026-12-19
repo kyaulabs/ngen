@@ -97,7 +97,10 @@ struct Child {
     Child &operator=(const Child &) = delete;
     void finish() {
         check(send_value(channel, 'q'), "fixture child stopped unexpectedly");
-        const auto end = std::chrono::steady_clock::now() + 5s;
+        join(5s);
+    }
+    void join(std::chrono::seconds timeout) {
+        const auto end = std::chrono::steady_clock::now() + timeout;
         while (std::chrono::steady_clock::now() < end) {
             int status{};
             if (waitpid(process, &status, WNOHANG) == process) {

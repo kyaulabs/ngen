@@ -1,18 +1,41 @@
 #include "pilot_authority.hpp"
+#include "net/protocol/pilot_bytes.hpp"
 #include <algorithm>
 #include <new>
+#include <openssl/evp.h>
 #include <utility>
 
 namespace ngen::server {
+namespace {
+constexpr std::array<unsigned char, 4> header{'N', 'P', 'C', 1};
+constexpr auto payload =
+    header.size() + 4 * sizeof(std::uint64_t) + 3 * sizeof(double) + 10 * sizeof(float);
+using Digest = std::array<unsigned char, 32>;
+static_assert(payload + Digest{}.size() == pilot::Checkpoint{}.size());
+
+bool checksum(std::span<const unsigned char> bytes, Digest &digest) {
+    unsigned size{};
+    return EVP_Digest(bytes.data(), bytes.size(), digest.data(), &size, EVP_sha256(), nullptr) ==
+               1 &&
+           size == digest.size();
+}
+
+bool valid(Seat seat, AuthorityInstance instance, InputWindow window) {
+    return seat.identity && seat.vessel && instance.value && window.ticks &&
+           window.ticks <= InputWindow::capacity;
+}
+} // namespace
+
 PilotAuthority::PilotAuthority(Seat seat, AuthorityInstance instance,
-                               std::unique_ptr<flight::Flight> flight, InputWindow window)
-    : seat_(seat), instance_(instance), flight_(std::move(flight)), window_(window) {}
+                               std::unique_ptr<flight::Flight> flight, InputWindow window,
+                               bool empty_space)
+    : seat_(seat), instance_(instance), flight_(std::move(flight)), window_(window),
+      empty_space_(empty_space) {}
 
 Result<std::unique_ptr<PilotAuthority>>
 PilotAuthority::create(Seat seat, AuthorityInstance instance,
                        std::span<const physics::Box> obstacles, InputWindow window) try {
-    if (!seat.identity || !seat.vessel || !instance.value || !window.ticks ||
-        window.ticks > InputWindow::capacity)
+    if (!valid(seat, instance, window))
         return Error::invalid;
     auto opened = flight::Flight::create({}, obstacles);
     if (const auto *error = std::get_if<Error>(&opened))
@@ -26,7 +49,72 @@ PilotAuthority::create(Seat seat, AuthorityInstance instance,
     if (const auto *error = std::get_if<Error>(&ready))
         return *error;
     return std::unique_ptr<PilotAuthority>(
-        new PilotAuthority(seat, instance, std::move(flight), window));
+        new PilotAuthority(seat, instance, std::move(flight), window, obstacles.empty()));
+} catch (const std::bad_alloc &) {
+    return Error::capacity;
+}
+
+Result<pilot::Checkpoint> PilotAuthority::stop() {
+    if (closed_)
+        return Error::closed;
+    if (!empty_space_)
+        return Error::invalid;
+    const auto state = flight_->snapshot();
+    if (state.tick.value == UINT64_MAX)
+        return Error::overflow;
+    pilot::Checkpoint bytes{};
+    std::ranges::copy(header, bytes.begin());
+    pilot::detail::Writer out(std::span{bytes}.subspan(header.size()));
+    out.write(seat_.identity);
+    out.write(seat_.vessel);
+    out.write(instance_.value);
+    out.write(state.tick.value);
+    out.real(state.body.position_metres);
+    out.real(state.body.rotation_xyzw);
+    out.real(state.body.velocity_mps);
+    out.real(state.body.angular_velocity_rps);
+    Digest digest{};
+    if (!checksum(std::span{bytes}.first(payload), digest))
+        return Error::closed;
+    std::ranges::copy(digest, bytes.begin() + payload);
+    revoke(peer_);
+    closed_ = true;
+    return bytes;
+}
+
+Result<std::unique_ptr<PilotAuthority>>
+PilotAuthority::restore(Seat seat, AuthorityInstance instance, Tick expected,
+                        std::span<const unsigned char> checkpoint, InputWindow window) try {
+    if (!valid(seat, instance, window) || checkpoint.size() != pilot::Checkpoint{}.size() ||
+        !std::ranges::equal(checkpoint.first(header.size()), header))
+        return Error::invalid;
+    Digest digest{};
+    if (!checksum(checkpoint.first(payload), digest) ||
+        !std::ranges::equal(checkpoint.subspan(payload), digest))
+        return Error::invalid;
+    pilot::detail::Reader in(checkpoint.subspan(header.size()));
+    if (in.read<std::uint64_t>() != seat.identity || in.read<std::uint64_t>() != seat.vessel)
+        return Error::invalid;
+    const auto previous = in.read<std::uint64_t>();
+    const Tick tick{in.read<std::uint64_t>()};
+    if (!previous || previous == instance.value || !tick.value || tick.value == UINT64_MAX)
+        return Error::invalid;
+    if (tick != expected)
+        return Error::stale;
+    flight::ShipDefinition ship;
+    physics::InitialMotion motion;
+    in.real(ship.hull.position_metres);
+    in.real(motion.rotation_xyzw);
+    in.real(motion.velocity_mps);
+    in.real(motion.angular_velocity_rps);
+    if (!pilot::fits_native_position(ship.hull.position_metres))
+        return Error::invalid;
+    auto opened = flight::Flight::create_direct(ship, motion, {}, tick);
+    if (const auto *error = std::get_if<Error>(&opened))
+        return *error;
+    return std::unique_ptr<PilotAuthority>(new PilotAuthority(
+        seat, instance, std::get<std::unique_ptr<flight::Flight>>(std::move(opened)), window,
+        true));
 } catch (const std::bad_alloc &) {
     return Error::capacity;
 }

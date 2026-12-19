@@ -25,8 +25,9 @@ engine, game or MCP implementation.
 | Field | Value |
 |---|---|
 | Last verified step | **56 — [M11-E #54](https://github.com/kyaulabs/ngen/issues/54)**: [distant nebula](../evidence/M11/distant-nebula.md) accepted on the X1. The contiguous sequence through [step 46](../evidence/M9/acceptance.md) remains complete. |
-| Next decision | No further feature selected. Revisit #45 only for an operational handoff need. Steps 57–61 require a separate settlement decision. |
-| Deferred | The owner deferred M10 (47–51) after the local comparison and M11-A–D (52–55) for this checkpoint. None passed by deferral. M12 is unselected and M13 still requires M10. |
+| Release scope | [Game-only](../adr/0012-optional-currency-settlement.md#game-only-release-scope): keep the internal economy and exclude external deposits and withdrawals. M12 (57–61, including 57a) is deferred. |
+| Maintenance | The owner allows planned restarts. The [single-pilot checkpoint](../evidence/M6/pilot-restart.md) passed at reference scope, not as a live game or M10 transfer. |
+| Next decision | No further implementation step is selected. M10 (47–51) and M11-A–D (52–55) remain deferred. M13 still requires M10. Revisit #45 only for an operational handoff need. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
 next incomplete step.”** A later implementation request supplies the work scope;
@@ -256,10 +257,11 @@ possible, but rescheduling requires an explicit dependency-safe update to this f
 
 ## 57–61: Conditional M12 settlement decision
 
-**Decision checkpoint:** choose the no-transfer game release or separately authorize
-this workstream. M12 failure/rejection must not block a game-only M13. If selected,
-use this order; each legal, custody, experiment, cost and public-transfer permission
-remains separate. Earlier authorized feasibility research is possible, not assumed.
+**Owner decision (2026-12-19):** the game-only release excludes external currency
+transfers. Keep the rows below unchecked. No settlement service or repository is
+needed for this scope. If the owner later selects M12, follow the order below;
+legal work, custody, experiments, spending and public transfers each require
+separate authorization.
 
 | Step | Done | Issue | Outcome |
 |---|---|---|---|
@@ -383,6 +385,8 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 45 — M9-E | [Scheduler and playback](../../engine/simulation/region_clock.cpp) and [clock checks](../evidence/M9/regional-clock.md) | Both fleets matched at 720 flight ticks after 12/24/48 injected wall seconds. Factory progress and lease expiry stayed independent; repair and support followed the destination. No CPU or soak claim. |
 | 46 — M9-F | [Runner](../../benchmarks/fleet/soak.cpp) and [integrated evidence](../evidence/M9/acceptance.md) | Apollo full-speed p99 14.756 ms sparse / 16.618 ms dense. Six fixed and one overload run each lasted 30 minutes. CPU per wall second fell at both slower rates. All drains reconciled. One real overload peer, 32 simulated views. |
 | 56 — M11-E | [Shader](../../shaders/pbr.slang) and [X1 evidence](../evidence/M11/distant-nebula.md) | Owner accepted the optional solar backdrop in motion. Added GPU p95 below 0.76 ms. Default captures matched the previous build. No other M11 effect selected. |
+| Before 57 — M12 deferred | [Game-only scope](../adr/0012-optional-currency-settlement.md#game-only-release-scope) | In-game trades and transfers remain in scope. No external settlement, feasibility finding or M12 completion. M13 still requires M10. |
+| Independent maintenance check | [Decision](../adr/0011-regional-scaling-and-fencing.md#planned-maintenance) and [restart drill](../evidence/M6/pilot-restart.md) | One moving vessel resumed after process exit and authenticated readmission. The separate database and encounter probes preserved the receipts and offense. No roadmap dependency changed. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
