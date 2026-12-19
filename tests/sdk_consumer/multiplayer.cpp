@@ -1,8 +1,13 @@
 #include "local_process.hpp"
 #include <algorithm>
+#include <cstdlib>
+#include <fcntl.h>
 #include <net/dev/issuer.hpp>
 #include <net/pilot_session.hpp>
 #include <net/replication/channel.hpp>
+#include <poll.h>
+#include <string_view>
+#include <sys/stat.h>
 #include <utility>
 
 using namespace ngen;
@@ -95,13 +100,46 @@ struct Events final : net::ListenerEvents {
     }
 };
 
-void host_process(int fd, std::uint16_t port) {
+void save(int directory, const pilot::Checkpoint &bytes) {
+    const int file = openat(directory, "pilot", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    check(file >= 0, "checkpoint creation failed");
+    const bool written =
+        write(file, bytes.data(), bytes.size()) == static_cast<ssize_t>(bytes.size()) &&
+        fsync(file) == 0;
+    check(close(file) == 0 && written && fsync(directory) == 0, "checkpoint not durable");
+}
+
+pilot::Checkpoint load(int directory) {
+    const int file = openat(directory, "pilot", O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    check(file >= 0, "checkpoint missing");
+    pilot::Checkpoint bytes{};
+    unsigned char extra{};
+    const bool complete =
+        read(file, bytes.data(), bytes.size()) == static_cast<ssize_t>(bytes.size()) &&
+        read(file, &extra, 1) == 0;
+    check(close(file) == 0 && complete, "incomplete or oversized checkpoint");
+    return bytes;
+}
+
+struct Endpoint {
+    int channel;
+    std::uint16_t port;
+};
+
+void host_process(int directory, Endpoint endpoint, bool restart) {
+    const auto [fd, port] = endpoint;
     const auto credentials = receive_credentials(fd);
     constexpr std::array<std::uint64_t, 1> approved{7};
     Events events;
-    events.authority = value(net::PilotAuthority::open({7, 42, 2}), "authority creation failed");
+    constexpr net::PilotSeat seat{7, 42, 2};
+    const auto expected = restart ? loop::receive_value<Tick>(fd) : Tick{};
+    events.authority = restart
+                           ? value(net::PilotAuthority::restore(seat, expected, load(directory)),
+                                   "authority restore failed")
+                           : value(net::PilotAuthority::open(seat), "authority creation failed");
     auto listener = value(net::Listener::open(credentials, port, approved, 1, &events),
                           "listener creation failed");
+    Tick completed{};
     rep::Sender interest({42, 1000, 68});
     constexpr std::array world{rep::Candidate{42, {}}, rep::Candidate{3, {1001, 0, 0}, true},
                                rep::Candidate{9, {100, 0, 0}}};
@@ -123,16 +161,26 @@ void host_process(int fd, std::uint16_t port) {
         }
         if (events.staged) {
             const auto tick = value(events.authority->step(), "native step failed");
-            check(tick.receipt.has_value() && tick.snapshot.has_value(), "native reply missing");
-            send(pilot::encode(tick.receipt.value()));
-            send(value(pilot::encode(tick.snapshot.value()), "native snapshot encoding failed"));
-            const auto frame = value(interest.publish(tick.snapshot.value().tick, world),
-                                     "replication publish failed");
+            if (!tick.receipt || !tick.snapshot)
+                throw std::runtime_error("native reply missing");
+            completed = tick.snapshot->tick;
+            send(pilot::encode(*tick.receipt));
+            send(value(pilot::encode(*tick.snapshot), "native snapshot encoding failed"));
+            const auto frame =
+                value(interest.publish(completed, world), "replication publish failed");
             send(frame.bytes());
             events.staged = false;
         }
         if (loop::control_ready(fd)) {
             const auto command = loop::receive_value<char>(fd);
+            if (command == 'm') {
+                const auto checkpoint = value(events.authority->stop(), "authority stop failed");
+                listener.reset();
+                check(loop::send_value(fd, completed) && loop::receive_value<char>(fd) == 'w',
+                      "maintenance cut not confirmed");
+                save(directory, checkpoint);
+                return;
+            }
             if (command == 'q')
                 return;
             if (command == 'n') {
@@ -147,7 +195,8 @@ void host_process(int fd, std::uint16_t port) {
     }
 }
 
-void client_process(int fd, std::uint16_t port) {
+void client_process(Endpoint endpoint) {
+    const auto [fd, port] = endpoint;
     const auto credentials = receive_credentials(fd);
     const auto connect = [&]() {
         auto client = value(net::Client::connect(credentials, port, 4), "client creation failed");
@@ -165,7 +214,8 @@ void client_process(int fd, std::uint16_t port) {
     const auto initial = receive<pilot::Snapshot>(*client, pilot::decode_snapshot);
     check(initial.lease.vessel == 42, "wrong vessel for authenticated client");
     auto prediction = value(net::PilotPrediction::open(initial), "prediction creation failed");
-    const auto input = value(prediction->predict({{1, 0, 0}, {}, false}), "prediction failed");
+    const auto input =
+        value(prediction->predict({{1, 0, 0}, {.25F, -.5F, 1}, false}), "prediction failed");
     const auto wire = value(pilot::encode(input), "input encoding failed");
     check(std::holds_alternative<std::monostate>(client->send(wire)), "input send failed");
     check(receive<pilot::Receipt>(*client, pilot::decode_receipt) ==
@@ -207,18 +257,99 @@ void client_process(int fd, std::uint16_t port) {
           "old lease controlled a new admission");
     client.reset();
     check(loop::send_value(fd, 'p'), "client did not report reconnect verification");
+    check(loop::receive_value<char>(fd, 12s) == 'c', "client did not receive restart notice");
+    client = connect();
+    const auto restored = receive<pilot::Snapshot>(*client, pilot::decode_snapshot);
+    check(restored.tick == snapshot.tick && restored.position_metres == snapshot.position_metres &&
+              restored.rotation_xyzw == snapshot.rotation_xyzw &&
+              restored.velocity_mps == snapshot.velocity_mps &&
+              restored.angular_velocity_rps == snapshot.angular_velocity_rps,
+          "server restart lost completed flight");
+    check(restored.lease.vessel == 42 && restored.lease.authority != initial.lease.authority &&
+              restored.applied_sequence == 0,
+          "restart did not replace control");
+    prediction = value(net::PilotPrediction::open(restored), "prediction restart failed");
+    const auto fresh = value(prediction->predict({}), "coast prediction failed");
+    auto stale = fresh;
+    stale.lease = initial.lease;
+    check(
+        std::holds_alternative<std::monostate>(client->send(value(pilot::encode(stale), "encode"))),
+        "previous authority replay send failed");
+    check(receive<pilot::Receipt>(*client, pilot::decode_receipt) ==
+              pilot::Receipt{restored.tick, fresh.sequence, pilot::Verdict::denied},
+          "previous server's lease survived restart");
+    check(
+        std::holds_alternative<std::monostate>(client->send(value(pilot::encode(fresh), "encode"))),
+        "fresh input send failed");
+    check(receive<pilot::Receipt>(*client, pilot::decode_receipt) ==
+              pilot::Receipt{Tick{snapshot.tick.value + 1}, 1, pilot::Verdict::applied},
+          "fresh lease did not advance exactly one tick");
+    const auto coast = receive<pilot::Snapshot>(*client, pilot::decode_snapshot);
+    // Prediction advances motion, never the server's applied sequence.
+    auto expected = prediction->predicted();
+    check(expected.applied_sequence == 0, "prediction acknowledged its own input");
+    expected.applied_sequence = fresh.sequence;
+    check(coast == expected && coast.position_metres[0] > restored.position_metres[0],
+          "prediction diverged after restart");
+    const auto confirmed = value(prediction->reconcile(coast), "restart correction failed");
+    check(confirmed.retired == 1 && confirmed.metres == 0.0 && prediction->predicted() == coast,
+          "restarted input was not confirmed");
+    check(loop::send_value(fd, 'p'), "client did not report restart verification");
     check(loop::receive_value<char>(fd) == 'q', "client did not receive its stop command");
 }
 
-void authorized_loopback() {
+// Optional external fixture: do not persist or readmit until the independent
+// economy and encounter checks have completed. Not part of the SDK protocol.
+void barrier(const char *message) {
+    std::puts(message);
+    std::fflush(stdout);
+    pollfd ready{STDIN_FILENO, POLLIN, 0};
+    std::array<char, 3> answer{};
+    check(poll(&ready, 1, 4000) == 1 && read(STDIN_FILENO, answer.data(), answer.size()) == 3 &&
+              std::string_view{answer.data(), answer.size()} == "ok\n",
+          "maintenance barrier refused");
+}
+
+void detach_barrier() {
+    const int sink = open("/dev/null", O_RDWR | O_CLOEXEC);
+    check(sink > STDERR_FILENO && dup2(sink, STDIN_FILENO) == STDIN_FILENO &&
+              dup2(sink, STDOUT_FILENO) == STDOUT_FILENO && close(sink) == 0,
+          "could not isolate maintenance pipes");
+}
+
+void authorized_loopback(bool maintenance) {
     constexpr dev::Subject server{net::EndpointRole::server, 4};
     constexpr dev::Subject pilot_subject{net::EndpointRole::client, 7};
     constexpr std::array approved{server, pilot_subject};
     const auto port = loop::free_port();
-    loop::Child host([&](int fd) { host_process(fd, port); });
+    // The launcher predates the issuer. Neither server inherits its private
+    // root or the client's channel. Reap the old process before starting a new one.
+    loop::Child host([&](int fd) {
+        if (maintenance)
+            detach_barrier();
+        char path[] = "maintenance-XXXXXX";
+        check(mkdtemp(path) != nullptr, "private checkpoint directory failed");
+        const int directory = open(path, O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+        check(directory >= 0, "checkpoint directory unavailable");
+        loop::Child source([&](int) { host_process(directory, {fd, port}, false); });
+        source.join(18s);
+        check(loop::send_value(fd, 'x'), "could not report server exit");
+        loop::Child restarted([&](int) { host_process(directory, {fd, port}, true); });
+        restarted.join(8s);
+        check(unlinkat(directory, "pilot", 0) == 0 && close(directory) == 0 && rmdir(path) == 0,
+              "checkpoint cleanup failed");
+    });
     loop::Child client([&](int fd) {
         close(host.channel); // The client must not inherit the server's issuer channel.
-        client_process(fd, port);
+        if (maintenance) {
+            detach_barrier();
+            struct stat input = {};
+            struct stat output = {};
+            check(fstat(STDIN_FILENO, &input) == 0 && fstat(STDOUT_FILENO, &output) == 0 &&
+                      !S_ISFIFO(input.st_mode) && !S_ISFIFO(output.st_mode),
+                  "client inherited maintenance control pipes");
+        }
+        client_process({fd, port});
     });
     // Both endpoints already exist. Only the parent ever owns the private root.
     const auto issuer = value(dev::Issuer::create(approved), "development issuer creation failed");
@@ -247,13 +378,31 @@ void authorized_loopback() {
     check(loop::send_value(client.channel, 'c'), "could not request a fresh connection");
     sign_request(*issuer, client.channel, pilot_subject, 120s);
     check(loop::receive_value<char>(client.channel) == 'p', "renewed authentication failed");
+    check(loop::send_value(host.channel, 'm'), "maintenance request failed");
+    const auto cut = loop::receive_value<Tick>(host.channel);
+    check(cut == Tick{2}, "server did not stop at the expected tick");
+    if (maintenance)
+        barrier("stopped 2");
+    check(loop::send_value(host.channel, 'w') && loop::receive_value<char>(host.channel) == 'x',
+          "server did not save and exit");
+    if (maintenance)
+        barrier("exited");
+    check(loop::send_value(host.channel, root) && loop::send_value(host.channel, cut),
+          "could not provision restarted server");
+    sign_request(*issuer, host.channel, server, 120s);
+    check(loop::receive_value<char>(host.channel) == 'r', "server did not reopen");
+    check(loop::send_value(client.channel, 'c'), "could not request post-restart connection");
+    sign_request(*issuer, client.channel, pilot_subject, 120s);
+    check(loop::receive_value<char>(client.channel) == 'p', "restart verification failed");
     client.finish();
     host.finish();
 }
 } // namespace
 
-int main() try {
-    authorized_loopback();
+int main(int argc, char **argv) try {
+    check(argc == 1 || (argc == 2 && std::string_view{argv[1]} == "--maintenance"),
+          "unknown SDK test option");
+    authorized_loopback(argc == 2);
     return 0;
 } catch (const std::exception &error) {
     std::fprintf(stderr, "Multiplayer SDK: %s\n", error.what());

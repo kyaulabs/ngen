@@ -29,6 +29,12 @@ class PilotAuthority {
     [[nodiscard]] static Result<std::unique_ptr<PilotAuthority>>
     create(Seat seat, AuthorityInstance instance, std::span<const physics::Box> obstacles = {},
            InputWindow window = {});
+    // Planned maintenance in empty space. A successful stop retires the owner
+    // at its last completed tick, not at the last input offered by a peer.
+    [[nodiscard]] Result<pilot::Checkpoint> stop();
+    [[nodiscard]] static Result<std::unique_ptr<PilotAuthority>>
+    restore(Seat seat, AuthorityInstance instance, Tick expected,
+            std::span<const unsigned char> checkpoint, InputWindow window = {});
     [[nodiscard]] Result<pilot::Snapshot> grant(net::Peer peer);
     void revoke(net::Peer peer);
     // One input per tick within the host window (next tick only by default).
@@ -40,7 +46,7 @@ class PilotAuthority {
 
   private:
     PilotAuthority(Seat seat, AuthorityInstance instance, std::unique_ptr<flight::Flight> flight,
-                   InputWindow window);
+                   InputWindow window, bool empty_space);
     [[nodiscard]] pilot::Snapshot publish() const;
     const Seat seat_;
     const AuthorityInstance instance_;
@@ -49,6 +55,7 @@ class PilotAuthority {
     std::uint64_t lease_version_{}, applied_{};
     InputWindow window_;
     std::array<std::optional<pilot::Input>, InputWindow::capacity> pending_{};
+    const bool empty_space_;
     bool closed_{};
 };
 } // namespace ngen::server

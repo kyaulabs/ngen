@@ -182,6 +182,18 @@ a fresh admission. No key material needs to be stored or shipped. This is a
 development loopback issuer, not a production PKI or a sandbox for untrusted
 local processes.
 
+For [planned maintenance](evidence/M6/pilot-restart.md) with one vessel in
+empty space, stop admission and call `net::PilotAuthority::stop()` on the
+owner thread after a completed tick. Success retires that authority, discards
+unapplied input and returns a 132-byte `net::pilot::Checkpoint`. A domain with
+static boxes returns `Error::invalid` without stopping. Keep the bytes until
+storage confirms the save; never accept a checkpoint from a client.
+
+After the old process exits, call `net::PilotAuthority::restore(seat, tick, bytes)`
+with the independently authorized seat and expected tick. A different tick
+returns `Error::stale`. Do not fall back to `open()` on failure. Reauthenticate,
+grant a fresh lease, and reopen prediction and replication from the new baseline.
+
 The game owns tick pacing, the rules clock, identities and permissions, content,
 persistence, and the client/server composition. This SDK does not add shared
 ship-to-ship contacts, online travel or public networking. See the

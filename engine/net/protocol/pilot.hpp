@@ -38,6 +38,8 @@ inline constexpr double position_limit_metres = 1'000'000;
         return axis >= -position_limit_metres && axis <= position_limit_metres;
     });
 }
+// Private host storage only. Never a client snapshot or a network message.
+using Checkpoint = std::array<unsigned char, 132>;
 using SnapshotWire = std::array<unsigned char, 124>;
 [[nodiscard]] Result<SnapshotWire> encode(const Snapshot &snapshot);
 [[nodiscard]] Result<Snapshot> decode_snapshot(std::span<const unsigned char> frame);
