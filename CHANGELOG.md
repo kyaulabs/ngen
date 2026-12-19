@@ -1,4 +1,26 @@
 ## 📜 Changelog
+### [0.52.0](https://github.com/kyaulabs/ngen/releases/tag/v0.52.0)
+
+#### 🎨 Style
+
+- **tests:** Split the restart pipe status declarations ([dcefc6b](https://github.com/kyaulabs/ngen/commit/dcefc6b8381d56488ae896dd08df15255ad0fdd5))
+
+- **tests:** Match the native stat initialization convention ([d9ec405](https://github.com/kyaulabs/ngen/commit/d9ec405da13f5cdc9dffd4f1039a71a789bbf801))
+
+
+#### 📝 Documentation
+
+- **roadmap:** Keep external transfers out of the game release ([3867438](https://github.com/kyaulabs/ngen/commit/38674386e93d078538760de31407198c790135c1))
+
+- **roadmap:** Keep external transfers out of the game release (#310) ([0a7b2a1](https://github.com/kyaulabs/ngen/commit/0a7b2a10dd53b7e869bfdd76496cbac94645538b))
+
+
+#### 🚀 Features
+
+- **multiplayer:** Resume one pilot after a planned server restart ([cda91d1](https://github.com/kyaulabs/ngen/commit/cda91d1dce692d1408701aadf560ee0dd5fec579))
+
+- **multiplayer:** Resume one pilot after a planned server restart (#311) ([feb1a43](https://github.com/kyaulabs/ngen/commit/feb1a43eb0ad0fed9280e76192a8675ecaa65b8b))
+
 ### [0.51.0](https://github.com/kyaulabs/ngen/releases/tag/v0.51.0)
 
 #### 🚀 Features
