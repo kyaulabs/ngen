@@ -38,7 +38,8 @@ class ShaderCompilation(unittest.TestCase):
 
     def test_compile_and_validate_finite_shader_set(self):
         self.assertEqual({x.name for x in self.output.glob("*.spv")},
-                         {"cull.spv", "pbr-vertex.spv", "pbr-fragment.spv", "shadow-vertex.spv", "shadow-fragment.spv", "post-vertex.spv", "post-fragment.spv", "overlay-vertex.spv", "overlay-fragment.spv", "motion-vertex.spv", "motion-fragment.spv", "history-vertex.spv", "history-fragment.spv"})
+                         {"cull.spv", "pbr-vertex.spv", "pbr-fragment.spv", "shadow-vertex.spv", "shadow-fragment.spv", "post-vertex.spv", "post-fragment.spv", "overlay-vertex.spv", "overlay-fragment.spv", "motion-vertex.spv", "motion-fragment.spv", "history-vertex.spv", "history-fragment.spv",
+                          "nebula-vertex.spv", "nebula-fragment.spv", "nebula-motion.spv"})
         for name, stage, entry in (("cull", "compute", "cullMain"),
                                    ("pbr-vertex", "vertex", "vertexMain"),
                                    ("pbr-fragment", "fragment", "fragmentMain"),
@@ -49,7 +50,10 @@ class ShaderCompilation(unittest.TestCase):
                                    ("overlay-vertex", "vertex", "overlayVertex"),
                                    ("overlay-fragment", "fragment", "overlayFragment"),
                                    ("history-vertex", "vertex", "historyVertex"),
-                                   ("history-fragment", "fragment", "historyFragment")):
+                                   ("history-fragment", "fragment", "historyFragment"),
+                                   ("nebula-vertex", "vertex", "nebulaVertex"),
+                                   ("nebula-fragment", "fragment", "nebulaFragment"),
+                                   ("nebula-motion", "fragment", "nebulaMotion")):
             with self.subTest(stage=stage):
                 module = (self.output / (name + ".spv")).read_bytes()
                 self.assertEqual(struct.unpack_from("<II", module), (0x07230203, 0x00010500))
@@ -162,7 +166,7 @@ class ShaderCompilation(unittest.TestCase):
         self.assertTrue(metadata["libraries"])
         for library in metadata["libraries"]:
             self.assertEqual(library["sha256"], hashlib.sha256((SLANG / library["file"]).read_bytes()).hexdigest())
-        sources = {"cull": "cull", "pbr": "pbr", "shadow": "pbr", "post": "post", "overlay": "overlay", "motion": "motion", "history": "pbr"}
+        sources = {"cull": "cull", "pbr": "pbr", "shadow": "pbr", "post": "post", "overlay": "overlay", "motion": "motion", "history": "pbr", "nebula": "pbr"}
         for shader in metadata["shaders"]:
             source = ROOT / "shaders" / (sources[shader["name"].split("-")[0]] + ".slang")
             self.assertEqual(shader["source_sha256"], hashlib.sha256(source.read_bytes()).hexdigest())

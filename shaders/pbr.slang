@@ -312,3 +312,64 @@ HistoryOutput historyFragment(HistoryVarying input, bool frontFace : SV_IsFrontF
         motionVector(input.previousClip, input.current.position.xy, motionDraw.viewportAndHistory);
     return output;
 }
+
+// The three spatial rows of a centered perspective projection are scaled
+// right, down and forward. Ignore translation, including any origin change.
+struct SkyVarying
+{
+    float4 position : SV_Position;
+    float3 ray : TEXCOORD0;
+};
+[shader("vertex")]
+SkyVarying nebulaVertex(uint id : SV_VulkanVertexID)
+{
+    float2 ndc = float2(float((id << 1) & 2), float(id & 2)) * 2 - 1;
+    float3 x = frame.viewProjection[0].xyz;
+    float3 y = frame.viewProjection[1].xyz;
+    SkyVarying output;
+    output.position = float4(ndc, 1, 1);
+    output.ray = frame.viewProjection[3].xyz + x * (ndc.x / dot(x,x)) + y * (ndc.y / dot(y,y));
+    return output;
+}
+
+// Interpolate four fixed lattice values. No time, screen-space seed or history.
+float mist(float2 p)
+{
+    float2 cell = floor(p);
+    float2 f = p - cell;
+    f = f*f*(3 - 2*f);
+    // Exact integer corner keys keep adjacent cells continuous even at hash wraps.
+    float4 h = frac((dot(cell, float2(211, 353)) + float4(0, 211, 353, 564)) / 2048.0);
+    h = frac(h * (h + 19.19) * (h + 37.37));
+    return lerp(lerp(h.x, h.y, f.x), lerp(h.z, h.w, f.x), f.y) - 0.5;
+}
+float4 cloud(float3 ray)
+{
+    float3 d = normalize(ray);
+    if (d.z >= -0.25)
+        return float4(0, 0, 0, 1);
+    float2 p = float2(0.94*d.x + 0.34*d.y, 0.94*d.y - 0.34*d.x);
+    float envelope = smoothstep(0.25, 0.65, -d.z) * exp2(-3.5*p.x*p.x);
+    float folds = mist(5*p + 13) + 0.5*mist(13*p) + 0.23*mist(31*p) + 0.09*mist(85*p);
+    float ridge = p.y - 0.08 + 0.21*folds + 0.24*p.x*p.x;
+    float veil = exp2(-14*ridge*ridge);
+    float dust = ridge + 0.04*folds;
+    float rim = abs(dust) - 0.063;
+    float3 tint = lerp(float3(0.034, 0.014, 0.083), float3(0.006, 0.079, 0.105),
+                       smoothstep(-0.26, 0.3, p.x + 0.26*folds));
+    float light = veil * (1 - 0.94*exp2(-1200*dust*dust)) + 0.65*exp2(-540*rim*rim);
+    return float4(tint * envelope * light * saturate(0.55 + folds), 1);
+}
+[shader("fragment")]
+float4 nebulaFragment(SkyVarying input) : SV_Target0
+{
+    return cloud(input.ray);
+}
+[shader("fragment")]
+HistoryOutput nebulaMotion(SkyVarying input)
+{
+    HistoryOutput output;
+    output.color = cloud(input.ray);
+    output.motion = float4(0);
+    return output;
+}

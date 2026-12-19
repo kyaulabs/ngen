@@ -58,5 +58,8 @@ struct MeshPass {
     // Optional matching RGBA16F output: previous minus current pixels in XY,
     // reserved zero in Z and valid history in W. Empty history writes zero.
     const Image *motion_vectors{};
+    // Use the first draw's centered perspective for the background only.
+    // When enabled, all opaque/masked draws must precede all blended draws.
+    bool nebula{};
 };
 } // namespace ngen::render

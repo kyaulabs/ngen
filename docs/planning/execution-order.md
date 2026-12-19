@@ -25,8 +25,8 @@ engine, game or MCP implementation.
 | Field | Value |
 |---|---|
 | Last verified step | **46 — [M9-F #44](https://github.com/kyaulabs/ngen/issues/44)**: [M9 accepted](../evidence/M9/acceptance.md) for the reserved VM fleet and overload fixtures. |
-| Next numbered step | **47 — [M10-A #45](https://github.com/kyaulabs/ngen/issues/45)**: resolve the authority boundary and enforce monotonically increasing region epochs at all authoritative writes. |
-| Optional selections | M11 features and M12 settlement are not selected by this schedule. |
+| Next applicable step | **56 — [M11-E #54](https://github.com/kyaulabs/ngen/issues/54)**: test the [opt-in distant cloud](../adr/0019-distant-nebula.md) against the M4 flight replay. |
+| Deferred | The owner deferred M10 (47–51) after the local comparison and M11-A–D (52–55) for this checkpoint. None passed by deferral. M12 is unselected and M13 still requires M10. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
 next incomplete step.”** A later implementation request supplies the work scope;
@@ -216,7 +216,8 @@ combined 25 ms p99 budget with one full B7 fleet but not two. This is not a
 host limit. [Local scheduling](../evidence/M9/local-scheduling.md) met every
 30 Hz deadline with both schedules. Only separate local owners consistently
 kept each owner's work within budget. Keep interacting ships together.
-Before #45, identify a need for process handoff beyond this throughput case.
+**Deferred by the owner:** no separate maintenance or recovery requirement
+currently justifies process handoff. Reopen this decision before starting #45.
 The [conditional store choice](../adr/0011-regional-scaling-and-fencing.md#m10-entry-decision)
 does not itself justify distribution.
 
@@ -233,6 +234,10 @@ evidence with the required distributed-systems review. Two processes do not prov
 five-figure concurrency.
 
 ## 52–56: Conditional M11 graphics selection
+
+**Owner selection:** defer the pass graph, GPU culling, upscaling and advanced
+lighting. Bring #54 forward because its dependency is the accepted M4 crossing,
+not migration or another M11 feature. Keep the default Vulkan path available.
 
 **Decision checkpoint:** explicitly select or defer each feature using measured
 benefit/platform/licensing evidence. Unselected work does not block the game-only

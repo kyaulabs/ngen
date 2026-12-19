@@ -50,6 +50,14 @@ class FlightAdmission(unittest.TestCase):
         self.assertEqual(conflict.returncode, 2, conflict.stdout + conflict.stderr)
         self.assertIn("runtime rendering", conflict.stderr)
 
+    def test_nebula_is_an_optional_rendering_mode(self):
+        runtime = invoke("missing-flight-asset.ngas", "--nebula", "--motion-vectors")
+        self.assertEqual(runtime.returncode, 1, runtime.stderr)
+        self.assertIn("Flight demo:", runtime.stderr)
+        conflict = invoke("missing-flight-asset.ngas", "--verify", "--nebula")
+        self.assertEqual(conflict.returncode, 2, conflict.stderr)
+        self.assertIn("runtime rendering", conflict.stderr)
+
     def test_saved_survey_requires_opt_in_build_and_destination(self):
         with tempfile.TemporaryDirectory(prefix="ngen live survey admission ") as directory:
             survey = "--survey=" + directory

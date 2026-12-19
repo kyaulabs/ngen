@@ -22,3 +22,4 @@ This is the authoritative NGEN ADR index. Full records remain **Proposed** unles
 | [0016](0016-license-and-proprietary-game.md) | Resolve engine and game licensing deliberately | M0/M13 |
 | [0017](0017-physical-rcs-actuation.md) | Publish physical RCS firings from the flight simulation | M3 |
 | [0018](0018-creator-command-boundary.md) | Share validated creator operations across human and local MCP tools | C1/C2 |
+| [0019](0019-distant-nebula.md) | Accepted for M11-E distant cloud design and budget only | M11 |

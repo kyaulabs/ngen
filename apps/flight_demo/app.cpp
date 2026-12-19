@@ -1631,6 +1631,7 @@ void run(const assets::PackagePin &package, const Preset &preset, const Options 
         const VkExtent2D drawable{static_cast<unsigned>(width), static_cast<unsigned>(height)};
         auto view = take(present(preset, last_camera, drawable));
         view.scene.show_package = local_visible;
+        view.scene.nebula = options.nebula;
         if (performance.visible()) {
             metrics.cpp_calls = workload::allocation_count();
             metrics.gui_calls = gui->allocation_count();

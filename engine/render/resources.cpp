@@ -1165,11 +1165,32 @@ std::variant<Submission, Failure> Resources::mesh(MeshPass description) {
             bindings[i].maps[map] = impl_->entries[draw.maps[map]->key_.slot].view;
         }
     }
+    if (description.nebula) {
+        if (!std::ranges::is_partitioned(description.draws, [](const MeshDraw &draw) {
+                return draw.material.flags[0] != 2;
+            }))
+            return Failure{"nebula requires opaque and masked draws before transparent ones"};
+        // The flight camera's projection has scaled orthogonal right/down axes
+        // and unit forward. Never invert a degenerate or orthographic basis.
+        const auto &m = description.draws.front().frame.viewProjection.columns;
+        const auto dot = [&](std::size_t i, std::size_t j) {
+            return m[i] * m[j] + m[4 + i] * m[4 + j] + m[8 + i] * m[8 + j];
+        };
+        const auto x = dot(0, 0), y = dot(1, 1);
+        if (!(x >= 1e-10F && x <= 1e10F && y >= 1e-10F && y <= 1e10F &&
+              std::abs(dot(3, 3) - 1) <= .0001F &&
+              std::abs(dot(0, 1)) <= .0001F * std::sqrt(x * y) &&
+              std::abs(dot(0, 3)) <= .0001F * std::sqrt(x) &&
+              std::abs(dot(1, 3)) <= .0001F * std::sqrt(y)))
+            return Failure{"nebula requires a centered perspective view"};
+    }
     auto &pipeline = motion ? impl_->motion_mesh_pipeline : impl_->mesh_pipeline;
     auto &uniforms = motion ? impl_->motion_mesh_uniforms : impl_->mesh_uniforms;
     if (!pipeline)
         pipeline =
             std::make_unique<MeshPipeline>(impl_->device, impl_->physical, motion != nullptr);
+    if (description.nebula)
+        pipeline->prepare_nebula();
     for (auto &uniform : uniforms)
         if (!uniform.native()) {
             auto created = create({pipeline->uniform_bytes(), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
@@ -1320,7 +1341,8 @@ std::variant<Submission, Failure> Resources::mesh(MeshPass description) {
     pipeline->record({frame.commands, slot, uniform.native(), vertices.buffer, indices.buffer,
                       color.image_extent, description.shadow.view(), description.irradiance.view(),
                       description.prefiltered.view(), description.brdf.view(), description.draws,
-                      std::span(bindings).first(description.draws.size())});
+                      std::span(bindings).first(description.draws.size()), false,
+                      description.nebula});
     vkCmdEndRendering(frame.commands);
     impl_->stamp(frame.commands, slot, 3, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT);
     VkImageMemoryBarrier2 output{};
