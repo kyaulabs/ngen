@@ -378,7 +378,8 @@ std::variant<Submission, Failure> SceneRenderer::draw(Context &context, ScenePin
                         wait,
                         true,
                         {},
-                        targets.motion_vectors};
+                        targets.motion_vectors,
+                        view.nebula};
     auto result = context.draw_mesh(pass);
     if (const auto *submission = std::get_if<Submission>(&result)) {
         impl_->owner = &context;

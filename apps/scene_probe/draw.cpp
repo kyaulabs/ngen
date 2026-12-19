@@ -398,7 +398,7 @@ bool draw_scene(render::Context &context, render::ScenePin &version, const rende
                 std::vector<std::uint16_t> color, motion;
                 std::vector<float> shadow;
             };
-            const auto history_pixels = [&](bool transfer) {
+            const auto history_pixels = [&](bool transfer, bool nebula = false) {
                 constexpr coordinates::Position far{{{145'000'000'000, 0x1p31 - 128}, {}, {}}};
                 constexpr coordinates::Position shifted{{{145'000'000'001, -0x1p31 + 128}, {}, {}}};
                 auto flight = std::get<std::unique_ptr<flight::Flight>>(flight::Flight::create(
@@ -442,6 +442,7 @@ bool draw_scene(render::Context &context, render::ScenePin &version, const rende
                 auto frame = sample(initial, current);
                 const SceneHistory history{prior.scene.view_projection, prior.scene.root_transform};
                 frame.scene.history = &history;
+                frame.scene.nebula = nebula;
                 const auto particle_view = particles.snapshot();
                 require(particle_view.frame.stamp == current.frame.stamp &&
                             particle_view.particles().size() == 1,
@@ -489,6 +490,88 @@ bool draw_scene(render::Context &context, render::ScenePin &version, const rende
             }
             require(motion_count > 0 && particle_count > 0 && largest_motion > .25F,
                     "combined fixture lacks visible moving surfaces or invalid particle pixels");
+            // Project the marker near the middle of the sky. A discarded mask
+            // exposes the cloud; half-alpha magenta must transmit half its green.
+            auto marker_draw = extra;
+            for (std::size_t axis = 0; axis < 3; ++axis)
+                marker_draw.frame.model.columns[12 + axis] =
+                    -(marker[0].position[axis] + marker[1].position[axis] +
+                      marker[2].position[axis]) /
+                    3;
+            marker_draw.frame.viewProjection =
+                shader::Matrix{{1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, -1, 0, 0, .5F, 1}};
+            marker_draw.frame.cameraPosition = {0, 0, 1, 1};
+            marker_draw.frame.keyDirectionIntensity = {0, 0, -1, 0};
+            auto translucent = marker_draw;
+            translucent.material.flags[0] = 2;
+            translucent.material.baseColor[3] = .5F;
+            auto mask = marker_draw;
+            mask.material.flags[0] = 1;
+            mask.material.baseColor[3] = 0;
+            std::array layers{translucent, mask};
+            MeshPass backdrop{marker_vertices, marker_indices, color,          depth, shadow,
+                              environment[0],  environment[1], environment[2], {},    layers};
+            backdrop.generate_shadow = true;
+            backdrop.nebula = true;
+            require(std::holds_alternative<Failure>(context.draw_mesh(backdrop)),
+                    "nebula admitted depth writes after transparent surfaces");
+            std::swap(layers[0], layers[1]);
+            backdrop.nebula = false;
+            wait(context, take(context.draw_mesh(backdrop)));
+            const auto exhaust = read_pixels(color);
+            backdrop.nebula = true;
+            wait(context, take(context.draw_mesh(backdrop)));
+            const auto blended = read_pixels(color);
+            backdrop.draws = std::span{layers}.first(1);
+            wait(context, take(context.draw_mesh(backdrop)));
+            const auto uncovered = read_pixels(color);
+            std::size_t transmitted = 0;
+            for (std::size_t i = 0; i < blended.size(); i += 4) {
+                const auto green = half_value(uncovered[i + 1]);
+                if (green > .002F && half_value(exhaust[i]) >= 2) {
+                    const auto added = half_value(blended[i + 1]) - half_value(exhaust[i + 1]);
+                    require(std::abs(added - .5F * green) < .0005F,
+                            "exhaust did not blend over the nebula");
+                    ++transmitted;
+                }
+            }
+            require(transmitted > 0, "no translucent marker over the nebula");
+            std::printf("nebula_transmitted_pixels=%zu\n", transmitted);
+            const auto sky = history_pixels(false, true);
+            const auto far_sky = history_pixels(true, true);
+            require(sky.color == far_sky.color && sky.motion == control_views.motion &&
+                        sky.motion == far_sky.motion && sky.shadow == control_views.shadow,
+                    "nebula changed on rebase or altered shadow/motion");
+            std::size_t changed = 0;
+            for (std::size_t i = 0; i < sky.color.size(); i += 4) {
+                const auto &base = control_views.color;
+                if (std::equal(base.begin() + static_cast<std::ptrdiff_t>(i),
+                               base.begin() + static_cast<std::ptrdiff_t>(i + 4),
+                               sky.color.begin() + static_cast<std::ptrdiff_t>(i)))
+                    continue;
+                require(!base[i] && !base[i + 1] && !base[i + 2] && !sky.motion[i + 3],
+                        "nebula covered foreground geometry");
+                ++changed;
+            }
+            require(changed > 100, "nebula did not illuminate empty sky");
+            const auto look = [&](bool enabled, bool away) {
+                flight::CameraFrame camera{};
+                camera.vertical_fov_degrees = 70;
+                camera.ship.rotation_xyzw = {0, 0, 0, 1};
+                camera.camera.rotation_xyzw =
+                    away ? std::array{0.F, 1.F, 0.F, 0.F} : std::array{0.F, 0.F, 0.F, 1.F};
+                camera.camera.position_metres[2] = 8;
+                auto frame = take(demo::present(preset, camera, extent));
+                frame.scene.nebula = enabled;
+                wait(context, take(renderer.draw(context, version, frame.scene, targets)));
+                return read_pixels(color);
+            };
+            const auto forward = look(true, false);
+            require(forward != look(false, false) && look(true, true) == look(false, true) &&
+                        forward == look(true, false),
+                    "nebula did not follow view direction or retained stale history");
+            std::printf("nebula_changed_pixels=%zu nebula_rebase_equal=1 look_return_equal=1\n",
+                        changed);
             std::printf("flight_history_gpu_equal=1 valid_motion_pixels=%zu particle_pixels=%zu "
                         "control_peak_px=%.9g\n",
                         motion_count, particle_count, static_cast<double>(largest_motion));

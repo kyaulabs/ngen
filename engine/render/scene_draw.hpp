@@ -35,6 +35,8 @@ struct SceneView {
     const SceneHistory *history{};
     // Hide the immutable package's models and lights without dropping extras.
     bool show_package{true};
+    // Flight's centered perspective only. A distant sky follows rotation, never translation.
+    bool nebula{};
 };
 struct SceneTargets {
     const Image &color;

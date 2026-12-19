@@ -34,7 +34,6 @@ MeshPipeline::MeshPipeline(VkDevice device, VkPhysicalDevice physical, bool moti
     device_ = VK_NULL_HANDLE;
     throw std::runtime_error("mesh shaders unavailable; enable the offline shader build");
 #else
-    std::array<VkShaderModule, 4> modules{};
     try {
         VkPhysicalDeviceProperties properties{};
         vkGetPhysicalDeviceProperties(physical, &properties);
@@ -140,12 +139,37 @@ MeshPipeline::MeshPipeline(VkDevice device, VkPhysicalDevice physical, bool moti
         sampler_info.maxLod = VK_LOD_CLAMP_NONE;
         check(vkCreateSampler(device_, &sampler_info, nullptr, &environment_sampler_),
               "create mesh environment sampler");
-        modules[0] = motion ? module(device_, compiled::history_vertex)
-                            : module(device_, compiled::pbr_vertex);
-        modules[1] = motion ? module(device_, compiled::history_fragment)
-                            : module(device_, compiled::pbr_fragment);
-        modules[2] = module(device_, compiled::shadow_vertex);
-        modules[3] = module(device_, compiled::shadow_fragment);
+        compile(false);
+    } catch (...) {
+        close();
+        throw;
+    }
+#endif
+}
+void MeshPipeline::prepare_nebula() {
+    if (!nebula_)
+        compile(true);
+}
+void MeshPipeline::compile(bool sky) {
+#if !defined(NGEN_COMPILED_SHADERS)
+    (void)sky;
+    throw std::runtime_error("mesh shaders unavailable; enable the offline shader build");
+#else
+    const bool motion = motion_stride_ != 0;
+    std::array<VkShaderModule, 4> modules{};
+    try {
+        if (sky) {
+            modules[0] = module(device_, compiled::nebula_vertex);
+            modules[1] = motion ? module(device_, compiled::nebula_motion)
+                                : module(device_, compiled::nebula_fragment);
+        } else {
+            modules[0] = motion ? module(device_, compiled::history_vertex)
+                                : module(device_, compiled::pbr_vertex);
+            modules[1] = motion ? module(device_, compiled::history_fragment)
+                                : module(device_, compiled::pbr_fragment);
+            modules[2] = module(device_, compiled::shadow_vertex);
+            modules[3] = module(device_, compiled::shadow_fragment);
+        }
         std::array stages{VkPipelineShaderStageCreateInfo{
                               VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, nullptr, 0,
                               VK_SHADER_STAGE_VERTEX_BIT, modules[0], "main", nullptr},
@@ -237,7 +261,17 @@ MeshPipeline::MeshPipeline(VkDevice device, VkPhysicalDevice physical, bool moti
         info.pColorBlendState = &blend;
         info.pDynamicState = &dynamic;
         info.layout = layout_;
-        for (std::size_t i = 0; i < pipelines_.size(); ++i) {
+        if (sky) {
+            vertex.vertexBindingDescriptionCount = vertex.vertexAttributeDescriptionCount = 0;
+            depth.depthCompareOp = VK_COMPARE_OP_EQUAL;
+            depth.depthWriteEnable = VK_FALSE;
+            rendering.colorAttachmentCount = blend.attachmentCount = motion ? 2U : 1U;
+            color_blends.fill(attachment);
+            blend.pAttachments = color_blends.data();
+            check(vkCreateGraphicsPipelines(device_, VK_NULL_HANDLE, 1, &info, nullptr, &nebula_),
+                  "create nebula pipeline");
+        }
+        for (std::size_t i = 0; !sky && i < pipelines_.size(); ++i) {
             const auto facing = i % 3;
             const bool shadow = i >= 6, transparent = i >= 3 && !shadow;
             stages[0].module = modules[shadow ? 2 : 0];
@@ -266,7 +300,6 @@ MeshPipeline::MeshPipeline(VkDevice device, VkPhysicalDevice physical, bool moti
         for (auto shader : modules)
             if (shader)
                 vkDestroyShaderModule(device_, shader, nullptr);
-        close();
         throw;
     }
 #endif
@@ -279,6 +312,8 @@ MeshPipeline::~MeshPipeline() {
 void MeshPipeline::close() noexcept {
     if (!device_)
         return;
+    if (nebula_)
+        vkDestroyPipeline(device_, nebula_, nullptr);
     for (auto pipeline : pipelines_)
         if (pipeline)
             vkDestroyPipeline(device_, pipeline, nullptr);
@@ -431,8 +466,21 @@ void MeshPipeline::record(const MeshRecording &recording) {
     vkCmdBindVertexBuffers(recording.commands, 0, 1, &recording.vertices, &offset);
     vkCmdBindIndexBuffer(recording.commands, recording.indices, 0, VK_INDEX_TYPE_UINT32);
     VkBuffer vertices = recording.vertices, indices = recording.indices;
+    // At clear depth only, between the opaque/masked and blended batches. No
+    // vertex buffers, additional descriptor sets, motion history or depth writes.
+    const auto draw_sky = [&] {
+        vkCmdBindPipeline(recording.commands, VK_PIPELINE_BIND_POINT_GRAPHICS, nebula_);
+        vkCmdBindDescriptorSets(recording.commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 1,
+                                &sets_[recording.slot * draw_limit * 2], 0, nullptr);
+        vkCmdDraw(recording.commands, 3, 1, 0, 0);
+    };
+    bool sky = recording.nebula && !recording.shadow_pass;
     for (std::size_t i = 0; i < recording.draws.size(); ++i) {
         const auto &draw = recording.draws[i];
+        if (sky && draw.material.flags[0] == 2) {
+            draw_sky();
+            sky = false;
+        }
         if (recording.shadow_pass && draw.material.flags[0] == 2)
             continue;
         const auto &geometry = recording.bindings[i];
@@ -458,5 +506,7 @@ void MeshPipeline::record(const MeshRecording &recording) {
         vkCmdDrawIndexed(recording.commands, draw.index_count, instances, draw.first_index,
                          draw.vertex_offset, 0);
     }
+    if (sky)
+        draw_sky();
 }
 } // namespace ngen::render
