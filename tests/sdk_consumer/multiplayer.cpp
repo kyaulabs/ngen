@@ -343,7 +343,8 @@ void authorized_loopback(bool maintenance) {
         close(host.channel); // The client must not inherit the server's issuer channel.
         if (maintenance) {
             detach_barrier();
-            struct stat input{}, output{};
+            struct stat input{};
+            struct stat output{};
             check(fstat(STDIN_FILENO, &input) == 0 && fstat(STDOUT_FILENO, &output) == 0 &&
                       !S_ISFIFO(input.st_mode) && !S_ISFIFO(output.st_mode),
                   "client inherited maintenance control pipes");
