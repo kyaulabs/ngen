@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <span>
 
 namespace ngen::physics {
 struct BodyId {
@@ -67,6 +68,13 @@ class World {
     [[nodiscard]] Result<std::monostate> constrain_distance(BodyId a, BodyId b, float metres);
     // Native pair contact from the last successful physics step.
     [[nodiscard]] Result<bool> in_contact(BodyId a, BodyId b) const;
+    // Owner barrier only. Native solver state is NOT a file or wire format.
+    // Restore only exact trusted output from this executable, into a fresh
+    // world with identical tick, topology, insertion order and body settings.
+    // The host must verify provenance, integrity and layout before calling.
+    [[nodiscard]] Result<std::size_t> save_solver(std::span<unsigned char> output) const;
+    [[nodiscard]] Result<std::monostate>
+    restore_trusted_solver(std::span<const unsigned char> state);
     // Accumulate a next-step wrench. Reject commands that would hit native
     // speed/spin clamps, rather than silently discarding accepted impulse.
     [[nodiscard]] Result<std::monostate> apply(BodyId id, std::array<float, 3> force_newtons,

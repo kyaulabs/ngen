@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.54.0](https://github.com/kyaulabs/ngen/releases/tag/v0.54.0)
+
+#### 🚀 Features
+
+- **multiplayer:** Preserve active ship and station contacts across restart ([373282e](https://github.com/kyaulabs/ngen/commit/373282e5d8aebeb69bffa4129b99f90a1aa491fc))
+
+- **multiplayer:** Preserve active ship and station contacts across restart (#317) ([7671237](https://github.com/kyaulabs/ngen/commit/7671237f2685003c327dbf506df4ff7128f20999))
+
 ### [0.53.0](https://github.com/kyaulabs/ngen/releases/tag/v0.53.0)
 
 #### 🚀 Features
