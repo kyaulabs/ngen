@@ -1,8 +1,8 @@
 #include "pilot_authority.hpp"
+#include "checkpoint_digest.hpp"
 #include "net/protocol/pilot_bytes.hpp"
 #include <algorithm>
 #include <new>
-#include <openssl/evp.h>
 #include <utility>
 
 namespace ngen::server {
@@ -10,15 +10,9 @@ namespace {
 constexpr std::array<unsigned char, 4> header{'N', 'P', 'C', 1};
 constexpr auto payload =
     header.size() + 4 * sizeof(std::uint64_t) + 3 * sizeof(double) + 10 * sizeof(float);
-using Digest = std::array<unsigned char, 32>;
+using detail::checksum;
+using detail::Digest;
 static_assert(payload + Digest{}.size() == pilot::Checkpoint{}.size());
-
-bool checksum(std::span<const unsigned char> bytes, Digest &digest) {
-    unsigned size{};
-    return EVP_Digest(bytes.data(), bytes.size(), digest.data(), &size, EVP_sha256(), nullptr) ==
-               1 &&
-           size == digest.size();
-}
 
 bool valid(Seat seat, AuthorityInstance instance, InputWindow window) {
     return seat.identity && seat.vessel && instance.value && window.ticks &&

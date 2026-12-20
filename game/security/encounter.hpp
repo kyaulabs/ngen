@@ -83,6 +83,7 @@ class Encounter {
     [[nodiscard]] std::optional<Response> response(combat::Ship ship) const;
     // Recheck before a title change. No hold is not proof of ownership.
     [[nodiscard]] std::optional<Error> transfer_hold(combat::Ship ship) const;
+    [[nodiscard]] bool alive(combat::Ship ship) const;
     [[nodiscard]] combat::Snapshot health() const { return arena_->snapshot(); }
     // Both borrowed prefixes live with this owner. Cases are append-only;
     // trace outcomes and reservations change as scheduled effects resolve.
@@ -100,7 +101,6 @@ class Encounter {
     };
     [[nodiscard]] Pilot *lookup(Control control);
     [[nodiscard]] Pilot *seat(combat::Ship ship);
-    [[nodiscard]] bool alive(combat::Ship ship) const;
     void enforce(Pilot &pilot, Tick until);
     void step_to(Tick tick);
     [[nodiscard]] Tick harm(const Trace &trace, combat::Ship victim);
