@@ -5,6 +5,7 @@
 #include "client/prediction/pilot.hpp"
 #include "security/encounter.hpp"
 #include "server/pilot_server.hpp"
+void encounter_restart(bool maintenance);
 #endif
 #include <algorithm>
 #include <array>
@@ -1129,6 +1130,10 @@ unsigned parse_number(std::string_view text) {
 
 int main(int argc, char **argv) try {
 #if defined(NGEN_NET_PILOT_TEST)
+    if (argc == 2 && std::string_view{argv[1]} == "--encounter-maintenance") {
+        encounter_restart(true);
+        return 0;
+    }
     if (argc == 4 || argc == 5) {
         const std::string_view mode{argv[1]};
         if (mode == "--adverse" || mode == "--security")
@@ -1139,6 +1144,9 @@ int main(int argc, char **argv) try {
     static_cast<void>(argv);
 #endif
     check(argc == 1, "unexpected session fixture argument");
+#if defined(NGEN_NET_PILOT_TEST)
+    encounter_restart(false);
+#endif
     run();
 #if defined(NGEN_NET_PILOT_TEST)
     pilot_over_udp();
