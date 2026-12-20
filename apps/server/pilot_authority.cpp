@@ -23,8 +23,7 @@ bool valid(Seat seat, AuthorityInstance instance, InputWindow window) {
 PilotAuthority::PilotAuthority(Seat seat, AuthorityInstance instance,
                                std::unique_ptr<flight::Flight> flight, InputWindow window,
                                bool empty_space)
-    : seat_(seat), instance_(instance), flight_(std::move(flight)), window_(window),
-      empty_space_(empty_space) {}
+    : control_(seat, instance, window), flight_(std::move(flight)), empty_space_(empty_space) {}
 
 Result<std::unique_ptr<PilotAuthority>>
 PilotAuthority::create(Seat seat, AuthorityInstance instance,
@@ -59,9 +58,9 @@ Result<pilot::Checkpoint> PilotAuthority::stop() {
     pilot::Checkpoint bytes{};
     std::ranges::copy(header, bytes.begin());
     pilot::detail::Writer out(std::span{bytes}.subspan(header.size()));
-    out.write(seat_.identity);
-    out.write(seat_.vessel);
-    out.write(instance_.value);
+    out.write(control_.seat.identity);
+    out.write(control_.seat.vessel);
+    out.write(control_.instance.value);
     out.write(state.tick.value);
     out.real(state.body.position_metres);
     out.real(state.body.rotation_xyzw);
@@ -71,7 +70,7 @@ Result<pilot::Checkpoint> PilotAuthority::stop() {
     if (!checksum(std::span{bytes}.first(payload), digest))
         return Error::closed;
     std::ranges::copy(digest, bytes.begin() + payload);
-    revoke(peer_);
+    control_.clear();
     closed_ = true;
     return bytes;
 }
@@ -116,29 +115,47 @@ PilotAuthority::restore(Seat seat, AuthorityInstance instance, Tick expected,
 Result<pilot::Snapshot> PilotAuthority::grant(net::Peer peer) {
     if (closed_)
         return Error::closed;
-    if (peer.identity != seat_.identity || !peer.admission)
+    return control_.grant(peer, flight_->snapshot().body);
+}
+
+Result<pilot::Snapshot> PilotControl::grant(net::Peer peer, const physics::BodyState &body) {
+    if (peer.identity != seat.identity || !peer.admission || !valid(seat, instance, window_))
         return Error::invalid;
     if (peer_.admission)
-        return peer_ == peer ? Result<pilot::Snapshot>{publish()}
+        return peer_ == peer ? Result<pilot::Snapshot>{publish(body)}
                              : Result<pilot::Snapshot>{Error::busy};
     if (peer.admission <= lease_version_)
         return Error::stale;
     lease_version_ = peer.admission;
     peer_ = peer;
     applied_ = 0;
-    return publish();
+    return publish(body);
 }
 
-void PilotAuthority::revoke(net::Peer peer) {
-    if (peer_.admission && peer == peer_) {
-        pending_ = {};
-        peer_ = {};
-    }
+void PilotAuthority::revoke(net::Peer peer) { control_.revoke(peer); }
+
+void PilotControl::revoke(net::Peer peer) {
+    if (peer_.admission && peer == peer_)
+        clear();
+}
+
+void PilotControl::clear() {
+    pending_ = {};
+    peer_ = {};
+}
+
+bool PilotControl::controls(net::Peer peer, pilot::Lease lease) const {
+    return peer_.admission && peer == peer_ &&
+           lease == pilot::Lease{instance.value, lease_version_, seat.vessel};
 }
 
 std::optional<pilot::Receipt> PilotAuthority::submit(net::Peer peer,
                                                      std::span<const unsigned char> frame) {
-    const auto tick = flight_->snapshot().tick;
+    return control_.submit(closed_ ? net::Peer{} : peer, flight_->snapshot().tick, frame);
+}
+
+std::optional<pilot::Receipt> PilotControl::submit(net::Peer peer, Tick tick,
+                                                   std::span<const unsigned char> frame) {
     const auto decoded = pilot::decode_input(frame);
     const auto *input = std::get_if<pilot::Input>(&decoded);
     if (!input)
@@ -146,8 +163,7 @@ std::optional<pilot::Receipt> PilotAuthority::submit(net::Peer peer,
     const auto refuse = [&](pilot::Verdict why) {
         return pilot::Receipt{tick, input->sequence, why};
     };
-    if (closed_ || !peer_.admission || peer != peer_ ||
-        input->lease != pilot::Lease{instance_.value, lease_version_, seat_.vessel})
+    if (!controls(peer, input->lease))
         return refuse(pilot::Verdict::denied);
     const auto slots = std::span{pending_}.first(window_.ticks);
     if (input->sequence <= applied_ || std::ranges::any_of(slots, [&](const auto &queued) {
@@ -178,10 +194,7 @@ Result<PilotTick> PilotAuthority::step() {
     const auto tick = std::get<Tick>(next_tick);
     // Controls are leased for one tick. Without a fresh input, coast instead
     // of inheriting thrust from a disconnected or previous controller.
-    auto &pending = pending_.at(tick.value % window_.ticks);
-    const auto intent = pending ? flight::Pilot{pending->thrust, pending->rotation, pending->brake}
-                                : flight::Pilot{};
-    const auto submitted = flight_->submit({tick, tick.value, prior.entity, intent});
+    const auto submitted = flight_->submit({tick, tick.value, prior.entity, control_.intent(tick)});
     if (const auto *error = std::get_if<Error>(&submitted)) {
         closed_ = true;
         return *error;
@@ -198,31 +211,52 @@ Result<PilotTick> PilotAuthority::step() {
         closed_ = true;
         return Error::overflow;
     }
+    return control_.complete(state.body);
+}
+
+flight::Pilot PilotControl::intent(Tick tick) const {
+    if (!peer_.admission)
+        return {};
+    const auto &pending = pending_.at(tick.value % window_.ticks);
+    return pending ? flight::Pilot{pending->thrust, pending->rotation, pending->brake}
+                   : flight::Pilot{};
+}
+
+PilotTick PilotControl::complete(const physics::BodyState &body) {
+    if (!peer_.admission)
+        return {};
+    const auto tick = body.tick;
+    auto &pending = pending_.at(tick.value % window_.ticks);
     std::optional<pilot::Receipt> receipt;
     if (pending) {
         applied_ = pending->sequence;
         receipt = pilot::Receipt{tick, applied_, pilot::Verdict::applied};
         pending.reset();
     }
-    return PilotTick{snapshot(), receipt};
+    return {publish(body), receipt};
 }
 
 std::optional<pilot::Snapshot> PilotAuthority::snapshot() const {
-    if (!peer_.admission || closed_)
+    if (closed_)
         return {};
-    return publish();
+    return control_.snapshot(flight_->snapshot().body);
 }
 
-pilot::Snapshot PilotAuthority::publish() const {
-    const auto local = flight_->snapshot();
-    return pilot::Snapshot{{instance_.value, lease_version_, seat_.vessel},
-                           local.tick,
+std::optional<pilot::Snapshot> PilotControl::snapshot(const physics::BodyState &body) const {
+    if (!peer_.admission)
+        return {};
+    return publish(body);
+}
+
+pilot::Snapshot PilotControl::publish(const physics::BodyState &body) const {
+    return pilot::Snapshot{{instance.value, lease_version_, seat.vessel},
+                           body.tick,
                            applied_,
-                           local.frame.stamp.id,
-                           local.frame.stamp.epoch,
-                           local.body.position_metres,
-                           local.body.rotation_xyzw,
-                           local.body.velocity_mps,
-                           local.body.angular_velocity_rps};
+                           body.frame.id,
+                           body.frame.epoch,
+                           body.position_metres,
+                           body.rotation_xyzw,
+                           body.velocity_mps,
+                           body.angular_velocity_rps};
 }
 } // namespace ngen::server

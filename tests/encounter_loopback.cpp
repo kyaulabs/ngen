@@ -75,19 +75,25 @@ void host_process(int directory, Endpoint endpoint, bool restart) {
     const auto [fd, port] = endpoint;
     const auto credentials = receive_credentials(fd);
     Events events;
+    constexpr std::array wall{physics::Box{.position_metres = {3.0805, 0, 0}, .dynamic = false}};
+    const server::EncounterField field{{{{-4.1605, 0, 0}, {}}}, wall};
+    constexpr EncounterAuthority::Contacts pressed{true, {false, true}};
     if (restart) {
         const auto digest = receive_value<EncounterAuthority::Digest>(fd);
-        events.owner =
-            value(EncounterAuthority::restore(seats, {12}, cut_tick, digest,
-                                              load<EncounterAuthority::Checkpoint>(directory)),
-                  "encounter restore failed");
+        events.owner = value(
+            EncounterAuthority::restore(seats, {12}, cut_tick, digest,
+                                        load<EncounterAuthority::Checkpoint>(directory), field),
+            "encounter restore failed");
+        check(value(events.owner->contacts(), "restored contacts") == pressed,
+              "restart dropped the active contact group");
         const auto &game = events.owner->encounter();
         check(game.boundary().tick == cut_tick && game.crimes().size() == 1 &&
                   game.traces().size() == 1 && game.traces()[0].reserved &&
                   game.health() == combat::Snapshot{},
               "pending chain lost or applied during maintenance");
     } else {
-        events.owner = value(EncounterAuthority::create(seats, {11}), "encounter creation failed");
+        events.owner =
+            value(EncounterAuthority::create(seats, {11}, field), "encounter creation failed");
     }
     auto listener = value(net::Listener::open(credentials, port, approved, 2, &events),
                           "encounter listener failed");
@@ -136,6 +142,8 @@ void host_process(int directory, Endpoint endpoint, bool restart) {
             check(completed && receive_value<char>(fd) == (restart ? 'q' : 'm'),
                   "encounter did not complete");
             if (!restart) {
+                check(value(events.owner->contacts(), "source contacts") == pressed,
+                      "source did not reach both contacts");
                 const auto cut = value(events.owner->stop(), "encounter stop failed");
                 listener.reset();
                 check(send_value(fd, cut.digest) && receive_value<char>(fd) == 'w',
@@ -160,7 +168,8 @@ void fly(Endpoint endpoint, std::size_t seat) {
               "wrong seat or admission order");
         check(send_value(fd, 'j'), "join confirmation failed");
         const float sign = seat == 0 ? 1.F : -1.F;
-        const pilot::Input input{state.lease, Tick{state.tick.value + 1}, 1, {sign}, {0, sign}};
+        const pilot::Input input{
+            state.lease, Tick{state.tick.value + 1}, 1, {seat == 0 ? 1.F : .5F}, {sign}};
         if (restart) {
             check(previous.lease.authority != state.lease.authority && state.tick == cut_tick &&
                       previous.position_metres == state.position_metres &&
@@ -181,8 +190,9 @@ void fly(Endpoint endpoint, std::size_t seat) {
               "new control not applied");
         previous = receive<pilot::Snapshot>(*client, pilot::decode_snapshot);
         check(previous.lease == state.lease && previous.tick == input.tick &&
-                  previous.applied_sequence == 1 && previous.position_metres[0] * sign > 0 &&
-                  previous.angular_velocity_rps[1] != 0,
+                  previous.applied_sequence == 1 &&
+                  previous.position_metres != state.position_metres &&
+                  previous.angular_velocity_rps[0] * sign > 0,
               "wrong pilot motion");
         check(send_value(fd, previous.tick) &&
                   receive_value<char>(fd, 12s) == (restart ? 'q' : 'c'),
@@ -250,5 +260,6 @@ void encounter_restart(bool maintenance) {
     first.finish();
     second.finish();
     if (!maintenance)
-        std::puts("Two pilots resumed in reverse order; chain 3/4, defense 3, police 302/542");
+        std::puts("Two pilots resumed in reverse order under ship and station repulsion; chain "
+                  "3/4, defense 3, police 302/542");
 }
