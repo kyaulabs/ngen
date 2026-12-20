@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.53.0](https://github.com/kyaulabs/ngen/releases/tag/v0.53.0)
+
+#### 🚀 Features
+
+- **multiplayer:** Resume two pilots during a protected encounter ([56674da](https://github.com/kyaulabs/ngen/commit/56674dafb6ea8f74972c3dc6730bba797ec31e23))
+
+- **multiplayer:** Resume two pilots during a protected encounter (#314) ([7518f80](https://github.com/kyaulabs/ngen/commit/7518f806709c9efeb021dea95f030a1b34042288))
+
 ### [0.52.0](https://github.com/kyaulabs/ngen/releases/tag/v0.52.0)
 
 #### 🎨 Style
