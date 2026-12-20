@@ -1,14 +1,8 @@
-#include "local_process.hpp"
-#include <algorithm>
-#include <cstdlib>
-#include <fcntl.h>
-#include <net/dev/issuer.hpp>
+#include "maintenance.hpp"
 #include <net/pilot_session.hpp>
 #include <net/replication/channel.hpp>
-#include <poll.h>
 #include <string_view>
 #include <sys/stat.h>
-#include <utility>
 
 using namespace ngen;
 namespace pilot = net::pilot;
@@ -16,60 +10,16 @@ namespace rep = net::replication;
 namespace dev = net::dev;
 namespace loop = ngen::test::loopback;
 using namespace std::chrono_literals;
+using loop::barrier;
 using loop::check;
+using loop::detach_barrier;
+using loop::Endpoint;
+using loop::receive;
+using loop::receive_credentials;
+using loop::sign_request;
+using loop::value;
 
 namespace {
-template <class T> T value(Result<T> result, const char *message) {
-    if (auto *ok = std::get_if<T>(&result))
-        return std::move(*ok);
-    throw std::runtime_error(message);
-}
-
-template <std::size_t Capacity> struct PublicBytes {
-    std::array<unsigned char, Capacity> bytes{};
-    std::size_t size{};
-};
-using Request = PublicBytes<dev::Issuer::request_capacity>;
-using Leaf = PublicBytes<dev::Issuer::leaf_capacity>;
-
-net::Credentials receive_credentials(int fd) {
-    const auto root = loop::receive_value<std::array<unsigned char, 32>>(fd);
-    return {root, [fd](std::span<const unsigned char> request, std::span<unsigned char> output) {
-                Request packet;
-                check(request.size() <= packet.bytes.size(), "public request exceeds IPC budget");
-                packet.size = request.size();
-                std::ranges::copy(request, packet.bytes.begin());
-                check(loop::send_value(fd, packet), "could not submit public request");
-                const auto leaf = loop::receive_value<Leaf>(fd);
-                check(leaf.size && leaf.size <= leaf.bytes.size() && leaf.size <= output.size(),
-                      "launcher did not issue a bounded leaf");
-                std::ranges::copy(std::span{leaf.bytes}.first(leaf.size), output.begin());
-                return leaf.size;
-            }};
-}
-
-void sign_request(const dev::Issuer &issuer, int fd, dev::Subject subject,
-                  std::chrono::seconds lifetime) {
-    const auto request = loop::receive_value<Request>(fd);
-    check(request.size <= request.bytes.size(), "launcher received an oversized request");
-    Leaf reply;
-    reply.size = value(
-        issuer.issue(subject, std::span{request.bytes}.first(request.size), reply.bytes, lifetime),
-        "issuer rejected authorized request");
-    check(loop::send_value(fd, reply), "could not return the signed leaf");
-}
-
-template <class T, class Decode> T receive(net::Client &client, Decode decode) {
-    std::array<unsigned char, net::payload_capacity> bytes{};
-    const auto end = std::chrono::steady_clock::now() + 3s;
-    while (std::chrono::steady_clock::now() < end) {
-        const auto count = value(client.receive(bytes), "client receive failed");
-        if (count)
-            return value<T>(decode(std::span{bytes}.first(count)), "reply decode failed");
-        std::this_thread::sleep_for(2ms);
-    }
-    throw std::runtime_error("authoritative reply timed out");
-}
 
 struct Events final : net::ListenerEvents {
     std::unique_ptr<net::PilotAuthority> authority;
@@ -100,32 +50,6 @@ struct Events final : net::ListenerEvents {
     }
 };
 
-void save(int directory, const pilot::Checkpoint &bytes) {
-    const int file = openat(directory, "pilot", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
-    check(file >= 0, "checkpoint creation failed");
-    const bool written =
-        write(file, bytes.data(), bytes.size()) == static_cast<ssize_t>(bytes.size()) &&
-        fsync(file) == 0;
-    check(close(file) == 0 && written && fsync(directory) == 0, "checkpoint not durable");
-}
-
-pilot::Checkpoint load(int directory) {
-    const int file = openat(directory, "pilot", O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    check(file >= 0, "checkpoint missing");
-    pilot::Checkpoint bytes{};
-    unsigned char extra{};
-    const bool complete =
-        read(file, bytes.data(), bytes.size()) == static_cast<ssize_t>(bytes.size()) &&
-        read(file, &extra, 1) == 0;
-    check(close(file) == 0 && complete, "incomplete or oversized checkpoint");
-    return bytes;
-}
-
-struct Endpoint {
-    int channel;
-    std::uint16_t port;
-};
-
 void host_process(int directory, Endpoint endpoint, bool restart) {
     const auto [fd, port] = endpoint;
     const auto credentials = receive_credentials(fd);
@@ -133,10 +57,11 @@ void host_process(int directory, Endpoint endpoint, bool restart) {
     Events events;
     constexpr net::PilotSeat seat{7, 42, 2};
     const auto expected = restart ? loop::receive_value<Tick>(fd) : Tick{};
-    events.authority = restart
-                           ? value(net::PilotAuthority::restore(seat, expected, load(directory)),
-                                   "authority restore failed")
-                           : value(net::PilotAuthority::open(seat), "authority creation failed");
+    events.authority =
+        restart ? value(net::PilotAuthority::restore(seat, expected,
+                                                     loop::load<pilot::Checkpoint>(directory)),
+                        "authority restore failed")
+                : value(net::PilotAuthority::open(seat), "authority creation failed");
     auto listener = value(net::Listener::open(credentials, port, approved, 1, &events),
                           "listener creation failed");
     Tick completed{};
@@ -178,7 +103,7 @@ void host_process(int directory, Endpoint endpoint, bool restart) {
                 listener.reset();
                 check(loop::send_value(fd, completed) && loop::receive_value<char>(fd) == 'w',
                       "maintenance cut not confirmed");
-                save(directory, checkpoint);
+                loop::save(directory, checkpoint);
                 return;
             }
             if (command == 'q')
@@ -198,18 +123,7 @@ void host_process(int directory, Endpoint endpoint, bool restart) {
 void client_process(Endpoint endpoint) {
     const auto [fd, port] = endpoint;
     const auto credentials = receive_credentials(fd);
-    const auto connect = [&]() {
-        auto client = value(net::Client::connect(credentials, port, 4), "client creation failed");
-        const auto end = std::chrono::steady_clock::now() + 3s;
-        while (std::chrono::steady_clock::now() < end) {
-            const auto status = client->poll();
-            if (status == net::ClientStatus::admitted)
-                return client;
-            check(status == net::ClientStatus::pending, "client was refused");
-            std::this_thread::sleep_for(2ms);
-        }
-        throw std::runtime_error("client admission timed out");
-    };
+    const auto connect = [&]() { return loop::connect_client(credentials, port); };
     auto client = connect();
     const auto initial = receive<pilot::Snapshot>(*client, pilot::decode_snapshot);
     check(initial.lease.vessel == 42, "wrong vessel for authenticated client");
@@ -298,25 +212,6 @@ void client_process(Endpoint endpoint) {
     check(loop::receive_value<char>(fd) == 'q', "client did not receive its stop command");
 }
 
-// Optional external fixture: do not persist or readmit until the independent
-// economy and encounter checks have completed. Not part of the SDK protocol.
-void barrier(const char *message) {
-    std::puts(message);
-    std::fflush(stdout);
-    pollfd ready{STDIN_FILENO, POLLIN, 0};
-    std::array<char, 3> answer{};
-    check(poll(&ready, 1, 4000) == 1 && read(STDIN_FILENO, answer.data(), answer.size()) == 3 &&
-              std::string_view{answer.data(), answer.size()} == "ok\n",
-          "maintenance barrier refused");
-}
-
-void detach_barrier() {
-    const int sink = open("/dev/null", O_RDWR | O_CLOEXEC);
-    check(sink > STDERR_FILENO && dup2(sink, STDIN_FILENO) == STDIN_FILENO &&
-              dup2(sink, STDOUT_FILENO) == STDOUT_FILENO && close(sink) == 0,
-          "could not isolate maintenance pipes");
-}
-
 void authorized_loopback(bool maintenance) {
     constexpr dev::Subject server{net::EndpointRole::server, 4};
     constexpr dev::Subject pilot_subject{net::EndpointRole::client, 7};
@@ -327,17 +222,7 @@ void authorized_loopback(bool maintenance) {
     loop::Child host([&](int fd) {
         if (maintenance)
             detach_barrier();
-        char path[] = "maintenance-XXXXXX";
-        check(mkdtemp(path) != nullptr, "private checkpoint directory failed");
-        const int directory = open(path, O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-        check(directory >= 0, "checkpoint directory unavailable");
-        loop::Child source([&](int) { host_process(directory, {fd, port}, false); });
-        source.join(18s);
-        check(loop::send_value(fd, 'x'), "could not report server exit");
-        loop::Child restarted([&](int) { host_process(directory, {fd, port}, true); });
-        restarted.join(8s);
-        check(unlinkat(directory, "pilot", 0) == 0 && close(directory) == 0 && rmdir(path) == 0,
-              "checkpoint cleanup failed");
+        loop::restart_servers({fd, port}, host_process);
     });
     loop::Child client([&](int fd) {
         close(host.channel); // The client must not inherit the server's issuer channel.

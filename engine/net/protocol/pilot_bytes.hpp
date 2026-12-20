@@ -17,6 +17,7 @@ using Bits = std::conditional_t<std::is_same_v<T, float>, std::uint32_t, std::ui
 class Writer {
   public:
     explicit Writer(std::span<unsigned char> bytes) : bytes_(bytes) {}
+    void write(unsigned char value) { bytes_[offset_++] = value; }
     template <class U> void write(U value) {
         for (std::size_t i = 0; i < sizeof(U); ++i) {
             bytes_[offset_++] = static_cast<unsigned char>(value & 0xffU);
@@ -35,6 +36,7 @@ class Writer {
 class Reader {
   public:
     explicit Reader(std::span<const unsigned char> bytes) : bytes_(bytes) {}
+    unsigned char byte() { return bytes_[offset_++]; }
     template <class U> U read() {
         U value{};
         for (std::size_t i = 0; i < sizeof(U); ++i)
