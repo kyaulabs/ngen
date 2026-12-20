@@ -22,6 +22,32 @@ struct PilotTick {
     std::optional<pilot::Receipt> receipt;
 };
 
+// Owner-local seat state. Stage intent before the native step and acknowledge
+// only once the entire contact domain has advanced successfully.
+class PilotControl {
+  public:
+    PilotControl(Seat binding, AuthorityInstance owner, InputWindow window = {})
+        : seat(binding), instance(owner), window_(window) {}
+    const Seat seat;
+    const AuthorityInstance instance;
+    [[nodiscard]] Result<pilot::Snapshot> grant(net::Peer peer, const physics::BodyState &body);
+    void revoke(net::Peer peer);
+    void clear();
+    [[nodiscard]] bool controls(net::Peer peer, pilot::Lease lease) const;
+    [[nodiscard]] std::optional<pilot::Receipt> submit(net::Peer peer, Tick tick,
+                                                       std::span<const unsigned char> frame);
+    [[nodiscard]] flight::Pilot intent(Tick tick) const;
+    [[nodiscard]] PilotTick complete(const physics::BodyState &body);
+    [[nodiscard]] std::optional<pilot::Snapshot> snapshot(const physics::BodyState &body) const;
+
+  private:
+    [[nodiscard]] pilot::Snapshot publish(const physics::BodyState &body) const;
+    net::Peer peer_{};
+    std::uint64_t lease_version_{}, applied_{};
+    const InputWindow window_;
+    std::array<std::optional<pilot::Input>, InputWindow::capacity> pending_{};
+};
+
 // One caller-owned flight domain. Only the trusted host grants/revokes a seat
 // using a Peer from its authenticated listener, not a value decoded from wire.
 class PilotAuthority {
@@ -47,14 +73,8 @@ class PilotAuthority {
   private:
     PilotAuthority(Seat seat, AuthorityInstance instance, std::unique_ptr<flight::Flight> flight,
                    InputWindow window, bool empty_space);
-    [[nodiscard]] pilot::Snapshot publish() const;
-    const Seat seat_;
-    const AuthorityInstance instance_;
+    PilotControl control_;
     std::unique_ptr<flight::Flight> flight_;
-    net::Peer peer_{};
-    std::uint64_t lease_version_{}, applied_{};
-    InputWindow window_;
-    std::array<std::optional<pilot::Input>, InputWindow::capacity> pending_{};
     const bool empty_space_;
     bool closed_{};
 };

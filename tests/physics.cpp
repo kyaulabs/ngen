@@ -39,6 +39,54 @@ TEST_CASE("opposed ship fields rebound and a forced ship cannot crush another in
     CHECK(std::abs(position(pushed).velocity_mps[0]) < .3F);
 }
 
+TEST_CASE("a maintained ship pair retains active repulsion against a station",
+          "[contact-restart]") {
+    const physics::Box wall{.position_metres = {6, 0, 0}, .dynamic = false};
+    auto world = std::get<std::unique_ptr<World>>(World::create({}, {}, World::Contact::buffered));
+    const auto a = std::get<BodyId>(world->add_box({}));
+    const auto b = std::get<BodyId>(world->add_box({.position_metres = {3, 0, 0}}));
+    const auto obstacle = std::get<BodyId>(world->add_box(wall));
+    const auto push = [](World &domain, BodyId ship) {
+        REQUIRE(std::holds_alternative<std::monostate>(domain.apply(ship, {6000, 0, 0})));
+        REQUIRE(std::holds_alternative<Tick>(domain.step()));
+    };
+    for (int i = 0; i < 180; ++i)
+        push(*world, a);
+    REQUIRE(std::get<bool>(world->in_contact(a, b)));
+    REQUIRE(std::get<bool>(world->in_contact(b, obstacle)));
+    auto resumed =
+        std::get<std::unique_ptr<World>>(World::create({}, {180}, World::Contact::buffered));
+    const auto x = std::get<BodyId>(resumed->add_box({}));
+    const auto y = std::get<BodyId>(resumed->add_box({.position_metres = {3, 0, 0}}));
+    const auto station = std::get<BodyId>(resumed->add_box(wall));
+    std::array<unsigned char, 8192> bytes{};
+    CHECK(std::get<Error>(world->save_solver(std::span{bytes}.first(1))) == Error::capacity);
+    const auto used = std::get<std::size_t>(world->save_solver(bytes));
+    const auto record = std::span{bytes}.first(used);
+    REQUIRE(std::holds_alternative<std::monostate>(resumed->restore_trusted_solver(record)));
+    CHECK(std::get<Error>(resumed->restore_trusted_solver(record)) == Error::invalid);
+    CHECK(std::get<bool>(resumed->in_contact(x, y)));
+    CHECK(std::get<bool>(resumed->in_contact(y, station)));
+    const auto compare = [&](BodyId old, BodyId fresh) {
+        const auto before = std::get<BodyState>(world->state(old));
+        const auto after = std::get<BodyState>(resumed->state(fresh));
+        REQUIRE(before.tick == after.tick);
+        REQUIRE(before.position_metres == after.position_metres);
+        REQUIRE(before.rotation_xyzw == after.rotation_xyzw);
+        REQUIRE(before.velocity_mps == after.velocity_mps);
+        REQUIRE(before.angular_velocity_rps == after.angular_velocity_rps);
+    };
+    for (int i = 0; i <= 120; ++i) {
+        CAPTURE(i);
+        compare(a, x);
+        compare(b, y);
+        if (i < 120) {
+            push(*world, a);
+            push(*resumed, x);
+        }
+    }
+}
+
 TEST_CASE("cosmetic particles follow a live physics frame without changing the hull trajectory",
           "[particles]") {
     auto world = std::get<std::unique_ptr<World>>(World::create());

@@ -1,5 +1,7 @@
 # Planned restart during a two-pilot encounter
 
+This records the [v0.53.0 reference](https://github.com/kyaulabs/ngen/tree/v0.53.0). The later [shared contact restart](contact-restart.md) replaces its independent flight domains and rejects its v1 encounter files.
+
 On 2026-12-20 two authenticated pilots stopped at tick 2 with a chain projectile pending. After the original server exited, the same clients reconnected in reverse order. Each recovered its own vessel, position, quaternion and both velocities exactly. Both old leases were denied. Both new leases applied sequence 1 at tick 3.
 
 The [server reference](../../../apps/server/encounter_authority.hpp) couples two obstacle-free flight domains to **one** protected-space encounter. They share a clock, combat history and police response, not a collision world. Combat uses the fixed arena rather than flight positions. The bystander is not a third network pilot. This is not a new installed SDK interface, a Nullfield save or an M10/M13 acceptance result.

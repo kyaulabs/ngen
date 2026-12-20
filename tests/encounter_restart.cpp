@@ -1,5 +1,6 @@
 #include "server/encounter_authority.hpp"
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <stdexcept>
 #include <utility>
 
@@ -153,6 +154,10 @@ TEST_CASE("same admission numbers cannot revive combat or staged thrust", "[enco
     CHECK(accepted(owner->grant(player)).position_metres == a.position_metres);
     CHECK(std::get<Error>(owner->act(rival, fresh.lease, {2}, defend)) == Error::stale);
     const auto mid = accepted(owner->stop());
+    // The next listener can reuse the first admission number. Reusing its
+    // authority as well would make the original lease current again.
+    REQUIRE(std::holds_alternative<Error>(
+        EncounterAuthority::restore(seats, {11}, {2}, mid.digest, mid.bytes)));
     owner = accepted(EncounterAuthority::restore(seats, {13}, {2}, mid.digest, mid.bytes));
     CHECK(owner->encounter().health().player.hull == 80);
     CHECK(owner->encounter().health().rival.hull == 80);
@@ -220,5 +225,138 @@ TEST_CASE("even an encounter without survivors binds both vessels and the comple
         CHECK(std::get<Error>(owner->grant(peer)) == Error::invalid);
     CHECK(owner->encounter().health().bystander.hull == 60);
     CHECK(owner->encounter().crimes().size() == 2);
+}
+
+TEST_CASE("encounter pilots approach and rebound in one frame without harm", "[contact-restart]") {
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    const auto a = accepted(owner->grant(player));
+    const auto b = accepted(owner->grant(rival));
+    REQUIRE(a.frame == b.frame);
+    REQUIRE(a.position_metres[0] - b.position_metres[0] == 24.0);
+    bool bounced = false;
+    for (std::uint64_t n = 1; n <= 120; ++n) {
+        const auto push = [&](net::Peer peer, pilot::Lease lease, float sign) {
+            const pilot::Input input{lease, {n + 1}, n, {sign}};
+            REQUIRE_FALSE(owner->submit(peer, accepted(pilot::encode(input))));
+        };
+        push(player, a.lease, -1);
+        push(rival, b.lease, 1);
+        accepted(owner->step());
+        const auto right = accepted(owner->grant(player));
+        const auto left = accepted(owner->grant(rival));
+        REQUIRE(right.position_metres[0] - left.position_metres[0] > 4);
+        if (right.velocity_mps[0] > 0 && left.velocity_mps[0] < 0) {
+            bounced = true;
+            break;
+        }
+    }
+    CHECK(bounced);
+    CHECK(owner->encounter().health() == combat::Snapshot{});
+    CHECK(owner->encounter().crimes().empty());
+}
+
+TEST_CASE("a station push survives maintenance without changing either trajectory",
+          "[contact-restart]") {
+    const std::array wall{physics::Box{.position_metres = {9, 0, 0}, .dynamic = false}};
+    const server::EncounterField field{{{{}, {5, 0, 0}}}, wall};
+    auto baseline = accepted(EncounterAuthority::create(seats, {11}, field));
+    auto owner = accepted(EncounterAuthority::create(seats, {12}, field));
+    const auto push = [](EncounterAuthority &domain, std::uint64_t n) {
+        const auto state = accepted(domain.grant(player));
+        const pilot::Input input{state.lease, {n + 1}, n, {1}};
+        REQUIRE_FALSE(domain.submit(player, accepted(pilot::encode(input))));
+        accepted(domain.step());
+    };
+    const bool loss = GENERATE(false, true);
+    CAPTURE(loss);
+    const auto hit = [](EncounterAuthority &domain) {
+        const auto pilot = accepted(domain.grant(rival));
+        accepted(
+            domain.act(rival, pilot.lease, pilot.tick, {security::Source::direct, Ship::player}));
+    };
+    for (std::uint64_t n = 1; n <= 240; ++n) {
+        if (loss && n >= 237) {
+            hit(*baseline);
+            hit(*owner);
+        }
+        push(*baseline, n);
+        push(*owner, n);
+    }
+    const auto id = accepted(owner->grant(player));
+    const auto pushed = accepted(owner->grant(rival));
+    REQUIRE(pushed.position_metres[0] > 5.8);
+    REQUIRE(pushed.position_metres[0] < 6);
+    REQUIRE(pushed.position_metres[0] - id.position_metres[0] > 4);
+    REQUIRE(accepted(owner->contacts()) == EncounterAuthority::Contacts{true, {false, true}});
+    if (loss) {
+        hit(*baseline);
+        hit(*owner);
+        REQUIRE(accepted(owner->contacts()) == EncounterAuthority::Contacts{false, {false, true}});
+    }
+    const auto cut = accepted(owner->stop());
+    REQUIRE(std::holds_alternative<Error>(
+        EncounterAuthority::restore(seats, {13}, {241}, cut.digest, cut.bytes)));
+    owner = accepted(EncounterAuthority::restore(seats, {13}, {241}, cut.digest, cut.bytes, field));
+    for (std::uint64_t n = 241; n <= 361; ++n) {
+        CAPTURE(n);
+        REQUIRE(accepted(owner->contacts()) == accepted(baseline->contacts()));
+        for (const auto peer : {rival, player}) {
+            if (loss && peer == player) {
+                REQUIRE(std::get<Error>(owner->grant(player)) == Error::invalid);
+                continue;
+            }
+            const auto control = accepted(baseline->grant(peer));
+            const auto restored = accepted(owner->grant(peer));
+            REQUIRE(restored.frame != control.frame);
+            REQUIRE(restored.tick == control.tick);
+            REQUIRE(restored.position_metres == control.position_metres);
+            REQUIRE(restored.rotation_xyzw == control.rotation_xyzw);
+            REQUIRE(restored.velocity_mps == control.velocity_mps);
+            REQUIRE(restored.angular_velocity_rps == control.angular_velocity_rps);
+        }
+        if (n == 361)
+            break;
+        if (loss) {
+            accepted(baseline->step());
+            accepted(owner->step());
+        } else {
+            push(*baseline, n);
+            push(*owner, n);
+        }
+    }
+    CHECK(owner->encounter().health() == baseline->encounter().health());
+    CHECK(owner->encounter().crimes().size() == (loss ? 5 : 0));
+}
+
+TEST_CASE("restart is bound to the ordered static field and authored spawns", "[contact-restart]") {
+    std::array<physics::Box, server::EncounterField::limit + 1> boxes{};
+    for (std::size_t i = 0; i < boxes.size(); ++i) {
+        boxes[i].dynamic = false;
+        boxes[i].position_metres[0] = 10 + 5 * static_cast<double>(i);
+    }
+    server::EncounterField field{.obstacles = boxes};
+    REQUIRE(std::get<Error>(EncounterAuthority::create(seats, {1}, field)) == Error::capacity);
+    field.obstacles = field.obstacles.first(server::EncounterField::limit);
+    auto owner = accepted(EncounterAuthority::create(seats, {1}, field));
+    const auto cut = accepted(owner->stop());
+    const auto resume = [&] {
+        return EncounterAuthority::restore(seats, {2}, {1}, cut.digest, cut.bytes, field);
+    };
+    owner = accepted(resume());
+    std::swap(boxes[0], boxes[1]);
+    CHECK(std::get<Error>(resume()) == Error::invalid);
+    std::swap(boxes[0], boxes[1]);
+    boxes[0].half_extent_metres[1] = 2;
+    CHECK(std::get<Error>(resume()) == Error::invalid);
+    boxes[0].half_extent_metres[1] = 1;
+    field.starts[0][1] = 1;
+    CHECK(std::get<Error>(resume()) == Error::invalid);
+    field.starts[0] = field.starts[1];
+    CHECK(std::get<Error>(EncounterAuthority::create(seats, {2}, field)) == Error::busy);
+    field.starts[0] = boxes[0].position_metres;
+    CHECK(std::get<Error>(EncounterAuthority::create(seats, {2}, field)) == Error::busy);
+    field.starts[0] = {};
+    boxes[0].dynamic = true;
+    CHECK(std::get<Error>(EncounterAuthority::create(seats, {2}, field)) == Error::invalid);
 }
 } // namespace

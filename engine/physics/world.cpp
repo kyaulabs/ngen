@@ -11,6 +11,7 @@
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Constraints/DistanceConstraint.h>
 #include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/Physics/StateRecorderImpl.h>
 #include <Jolt/RegisterTypes.h>
 #include <algorithm>
 #include <atomic>
@@ -96,7 +97,7 @@ struct World::Impl {
     std::vector<std::array<double, 3>> positions;
     std::array<JPH::Ref<JPH::TwoBodyConstraint>, body_capacity> constraints{};
     std::size_t constraint_count{};
-    bool failed{}, optimize_first_step;
+    bool failed{}, started{}, optimize_first_step;
     const Contact contact;
     // Destroy the system before its borrowed filters, scratch and job owner.
     JPH::PhysicsSystem physics;
@@ -204,6 +205,49 @@ Result<bool> World::in_contact(BodyId a, BodyId b) const {
     return impl_->physics.WereBodiesInContact(impl_->slots[a.slot].native,
                                               impl_->slots[b.slot].native);
 }
+Result<std::size_t> World::save_solver(std::span<unsigned char> output) const try {
+    if (!impl_->owns_thread())
+        return Error::order;
+    if (impl_->failed)
+        return Error::closed;
+    JPH::StateRecorderImpl recorder;
+    impl_->physics.SaveState(recorder);
+    if (recorder.IsFailed() || recorder.GetDataSize() > output.size())
+        return Error::capacity;
+    const auto bytes = recorder.GetData();
+    std::ranges::copy(bytes, output.begin());
+    return bytes.size();
+} catch (const std::bad_alloc &) {
+    return Error::capacity;
+}
+
+Result<std::monostate> World::restore_trusted_solver(std::span<const unsigned char> state) try {
+    if (!impl_->owns_thread())
+        return Error::order;
+    if (impl_->failed)
+        return Error::closed;
+    if (impl_->started || state.empty())
+        return Error::invalid;
+    JPH::StateRecorderImpl recorder;
+    recorder.WriteBytes(state.data(), state.size());
+    recorder.Rewind();
+    if (recorder.IsFailed())
+        return Error::capacity;
+    impl_->started = true;
+    // Native restoration can mutate bodies before encountering a failure.
+    impl_->failed = true;
+    if (!impl_->physics.RestoreState(recorder) || recorder.IsFailed())
+        return Error::invalid;
+    unsigned char extra{};
+    recorder.ReadBytes(&extra, 1);
+    if (!recorder.IsEOF())
+        return Error::invalid;
+    impl_->failed = false;
+    return std::monostate{};
+} catch (const std::bad_alloc &) {
+    return Error::capacity;
+}
+
 Result<std::monostate> World::retire(BodyId id) {
     if (!impl_->owns_thread())
         return Error::order;
@@ -378,6 +422,7 @@ Result<Tick> World::step() {
         impl_->physics.OptimizeBroadPhase();
         impl_->optimize_first_step = false;
     }
+    impl_->started = true;
     if (impl_->physics.Update(1.0F / ticks_per_second, 1, &impl_->temporary, &impl_->jobs) !=
         JPH::EPhysicsUpdateError::None) {
         impl_->failed = true;
