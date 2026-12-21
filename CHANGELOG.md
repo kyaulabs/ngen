@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.54.1](https://github.com/kyaulabs/ngen/releases/tag/v0.54.1)
+
+#### 🐛 Fixes
+
+- **multiplayer:** Retain the stopped encounter through interrupted checkpoint writes ([c354912](https://github.com/kyaulabs/ngen/commit/c35491293895626ac42ec1ca213f0d32beb232a2))
+
+- **multiplayer:** Retain the stopped encounter through interrupted checkpoint writes (#320) ([1ab27e2](https://github.com/kyaulabs/ngen/commit/1ab27e2bb5992e391c8b5b5b6086163bc2c47cb0))
+
 ### [0.54.0](https://github.com/kyaulabs/ngen/releases/tag/v0.54.0)
 
 #### 🚀 Features

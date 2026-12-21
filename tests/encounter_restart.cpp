@@ -1,7 +1,11 @@
+#include "sdk_consumer/maintenance.hpp"
 #include "server/encounter_authority.hpp"
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <cerrno>
 #include <stdexcept>
+#include <sys/resource.h>
+#include <sys/stat.h>
 #include <utility>
 
 namespace {
@@ -358,5 +362,117 @@ TEST_CASE("restart is bound to the ordered static field and authored spawns", "[
     field.starts[0] = {};
     boxes[0].dynamic = true;
     CHECK(std::get<Error>(EncounterAuthority::create(seats, {2}, field)) == Error::invalid);
+}
+
+namespace loop = test::loopback;
+using Checkpoint = EncounterAuthority::Checkpoint;
+
+TEST_CASE("a short write never publishes part of the stopped encounter", "[publication]") {
+    loop::CheckpointStore store;
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    const auto actor = accepted(owner->grant(player));
+    accepted(owner->act(player, actor.lease, actor.tick, shot));
+    const auto cut = accepted(owner->stop());
+    // Only the disposable writer has a file-size limit. The stopped owner
+    // retains the original bytes, not a second simulation or a second stop.
+    loop::Child writer([&](int) {
+        const rlimit limit{cut.bytes.size() / 2, cut.bytes.size() / 2};
+        loop::check(setrlimit(RLIMIT_FSIZE, &limit) == 0, "could not limit checkpoint write");
+        try {
+            loop::save(store.directory, cut.bytes);
+        } catch (const loop::Unpublished &) {
+            return;
+        }
+        throw std::runtime_error("short checkpoint write reported success");
+    });
+    writer.join(std::chrono::seconds{3});
+    struct stat file = {};
+    REQUIRE(fstatat(store.directory, "pilot", &file, AT_SYMLINK_NOFOLLOW) == -1);
+    REQUIRE(errno == ENOENT);
+    REQUIRE_THROWS_AS(loop::load<Checkpoint>(store.directory), std::runtime_error);
+    loop::save(store.directory, cut.bytes);
+    const auto bytes = loop::load<Checkpoint>(store.directory);
+    REQUIRE(bytes == cut.bytes);
+    auto resumed =
+        accepted(EncounterAuthority::restore(seats, {12}, actor.tick, cut.digest, bytes));
+    REQUIRE(resumed->encounter().crimes().size() == 1);
+    accepted(resumed->step());
+    CHECK(resumed->encounter().health().rival.hull == 80);
+}
+
+TEST_CASE("an interrupted writer cannot publish a synchronized staging file", "[publication]") {
+    loop::CheckpointStore store;
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    const auto cut = accepted(owner->stop());
+    {
+        loop::Child writer([&](int channel) {
+            loop::save(store.directory, cut.bytes, [channel](int file) {
+                if (fsync(file) == 0 && loop::send_value(channel, 's'))
+                    pause();
+                return -1;
+            });
+        });
+        REQUIRE(loop::receive_value<char>(writer.channel) == 's');
+        REQUIRE(kill(writer.process, SIGKILL) == 0);
+        const int status = writer.wait_status(std::chrono::seconds{3});
+        REQUIRE(WIFSIGNALED(status));
+        REQUIRE(WTERMSIG(status) == SIGKILL);
+    }
+    REQUIRE_THROWS_AS(loop::load<Checkpoint>(store.directory), std::runtime_error);
+    // A retry must rebuild from the retained cut, not promote the orphan.
+    const int orphan =
+        openat(store.directory, ".pilot.pending", O_WRONLY | O_TRUNC | O_NOFOLLOW | O_CLOEXEC);
+    REQUIRE(orphan >= 0);
+    REQUIRE(close(orphan) == 0);
+    loop::save(store.directory, cut.bytes);
+    CHECK(loop::load<Checkpoint>(store.directory) == cut.bytes);
+    struct stat entry = {};
+    REQUIRE(fstatat(store.directory, ".pilot.pending", &entry, AT_SYMLINK_NOFOLLOW) == -1);
+    REQUIRE(errno == ENOENT);
+}
+
+TEST_CASE("an uncertain publication can only confirm the exact retained cut", "[publication]") {
+    loop::CheckpointStore store;
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    auto earlier = accepted(EncounterAuthority::create(seats, {11}));
+    const auto quiet = accepted(earlier->stop());
+    const auto actor = accepted(owner->grant(player));
+    accepted(owner->act(player, actor.lease, actor.tick, shot));
+    const auto cut = accepted(owner->stop());
+    // Linux O_PATH permits relative opens and rename but not directory fsync.
+    const int path = openat(store.directory, ".", O_PATH | O_DIRECTORY | O_CLOEXEC);
+    REQUIRE(path >= 0);
+    CHECK_THROWS_AS(loop::save(path, cut.bytes), loop::Unconfirmed);
+    CHECK(loop::load<Checkpoint>(store.directory) == cut.bytes);
+    CHECK_THROWS_AS(loop::save(path, cut.bytes), loop::Unconfirmed);
+    REQUIRE(close(path) == 0);
+    CHECK_THROWS_AS(loop::save(store.directory, quiet.bytes), std::runtime_error);
+    REQUIRE(loop::load<Checkpoint>(store.directory) == cut.bytes);
+    loop::save(store.directory, cut.bytes);
+    CHECK(loop::load<Checkpoint>(store.directory) == cut.bytes);
+}
+
+TEST_CASE("publication refuses an unsafe or damaged destination instead of replacing it",
+          "[publication]") {
+    loop::CheckpointStore store;
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    const auto cut = accepted(owner->stop());
+    const int directory = store.directory;
+    loop::save(directory, cut.bytes);
+    SECTION("truncated file") {
+        const int file = openat(directory, "pilot", O_WRONLY | O_TRUNC | O_NOFOLLOW | O_CLOEXEC);
+        REQUIRE(file >= 0);
+        REQUIRE(close(file) == 0);
+    }
+    SECTION("additional hard link") {
+        REQUIRE(linkat(directory, "pilot", directory, ".pilot.pending", 0) == 0);
+    }
+    SECTION("symlink to the exact bytes") {
+        REQUIRE(renameat(directory, "pilot", directory, ".pilot.pending") == 0);
+        REQUIRE(symlinkat(".pilot.pending", directory, "pilot") == 0);
+    }
+    REQUIRE_THROWS_AS(loop::load<Checkpoint>(directory), std::runtime_error);
+    REQUIRE_THROWS_AS(loop::save(directory, cut.bytes), std::runtime_error);
+    REQUIRE_THROWS_AS(loop::load<Checkpoint>(directory), std::runtime_error);
 }
 } // namespace
