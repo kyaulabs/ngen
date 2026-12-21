@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -88,7 +89,9 @@ struct Child {
     ~Child() {
         if (process != -1) {
             kill(process, SIGKILL);
-            waitpid(process, nullptr, 0);
+            while (waitpid(process, nullptr, 0) < 0 && errno == EINTR) {
+                // Do not release the workspace while a killed writer is still exiting.
+            }
         }
         if (channel != -1)
             close(channel);
@@ -100,13 +103,16 @@ struct Child {
         join(5s);
     }
     void join(std::chrono::seconds timeout) {
+        const int status = wait_status(timeout);
+        check(WIFEXITED(status) && WEXITSTATUS(status) == 0, "fixture child failed");
+    }
+    [[nodiscard]] int wait_status(std::chrono::seconds timeout) {
         const auto end = std::chrono::steady_clock::now() + timeout;
         while (std::chrono::steady_clock::now() < end) {
             int status{};
             if (waitpid(process, &status, WNOHANG) == process) {
                 process = -1;
-                check(WIFEXITED(status) && WEXITSTATUS(status) == 0, "fixture child failed");
-                return;
+                return status;
             }
             std::this_thread::sleep_for(2ms);
         }

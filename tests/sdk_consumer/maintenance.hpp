@@ -1,10 +1,13 @@
 #pragma once
 #include "local_process.hpp"
 #include <algorithm>
+#include <cerrno>
 #include <cstdlib>
 #include <fcntl.h>
 #include <net/dev/issuer.hpp>
+#include <optional>
 #include <string_view>
+#include <sys/stat.h>
 #include <utility>
 
 namespace ngen::test::loopback {
@@ -76,25 +79,67 @@ template <class T, class Decode> T receive(net::Client &client, Decode decode) {
     throw std::runtime_error("authoritative reply timed out");
 }
 
-inline void save(int directory, std::span<const unsigned char> bytes) {
-    const int file = openat(directory, "pilot", O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
-    check(file >= 0, "checkpoint creation failed");
-    const bool written =
-        write(file, bytes.data(), bytes.size()) == static_cast<ssize_t>(bytes.size()) &&
-        fsync(file) == 0;
-    check(close(file) == 0 && written && fsync(directory) == 0, "checkpoint not durable");
+template <class Checkpoint> std::optional<Checkpoint> read_checkpoint(int directory) {
+    const int file = openat(directory, "pilot", O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+    if (file < 0 && errno == ENOENT)
+        return {};
+    check(file >= 0, "checkpoint unavailable");
+    Checkpoint bytes{};
+    struct stat info = {};
+    const bool complete =
+        fstat(file, &info) == 0 && S_ISREG(info.st_mode) && info.st_uid == geteuid() &&
+        info.st_nlink == 1 && (info.st_mode & 0777U) == 0600U &&
+        info.st_size == static_cast<off_t>(bytes.size()) &&
+        read(file, bytes.data(), bytes.size()) == static_cast<ssize_t>(bytes.size());
+    check(close(file) == 0 && complete, "invalid or incomplete checkpoint");
+    return bytes;
 }
 
 template <class Checkpoint> Checkpoint load(int directory) {
-    const int file = openat(directory, "pilot", O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    check(file >= 0, "checkpoint missing");
-    Checkpoint bytes{};
-    unsigned char extra{};
-    const bool complete =
-        read(file, bytes.data(), bytes.size()) == static_cast<ssize_t>(bytes.size()) &&
-        read(file, &extra, 1) == 0;
-    check(close(file) == 0 && complete, "incomplete or oversized checkpoint");
-    return bytes;
+    const auto saved = read_checkpoint<Checkpoint>(directory);
+    if (!saved)
+        throw std::runtime_error("checkpoint missing");
+    return *saved;
+}
+
+struct Unpublished final : std::runtime_error {
+    Unpublished() : std::runtime_error("checkpoint not published") {}
+};
+
+struct Unconfirmed final : std::runtime_error {
+    Unconfirmed() : std::runtime_error("checkpoint publication unconfirmed") {}
+};
+
+template <class Sync> void stage(int directory, std::span<const unsigned char> bytes, Sync &sync) {
+    // One private directory per cut, one writer at a time. Reap the old
+    // writer before retrying. Never recover from unconfirmed staging bytes.
+    constexpr auto pending = ".pilot.pending";
+    if (unlinkat(directory, pending, 0) != 0 && errno != ENOENT)
+        throw Unpublished{};
+    const int file = openat(directory, pending, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (file < 0)
+        throw Unpublished{};
+    const bool written =
+        fchmod(file, 0600) == 0 &&
+        write(file, bytes.data(), bytes.size()) == static_cast<ssize_t>(bytes.size()) &&
+        sync(file) == 0;
+    if (close(file) != 0 || !written ||
+        renameat2(directory, pending, directory, "pilot", RENAME_NOREPLACE) != 0) {
+        unlinkat(directory, pending, 0);
+        throw Unpublished{};
+    }
+}
+
+template <class Checkpoint, class Sync = decltype(&fsync)>
+void save(int directory, const Checkpoint &bytes, Sync sync = fsync) {
+    // A previous attempt may have renamed the synchronized file but failed
+    // before the directory sync was acknowledged. Never replace a conflict.
+    if (const auto prior = read_checkpoint<Checkpoint>(directory))
+        check(*prior == bytes, "checkpoint conflict");
+    else
+        stage(directory, bytes, sync);
+    if (sync(directory) != 0)
+        throw Unconfirmed{};
 }
 
 struct Endpoint {
@@ -102,20 +147,50 @@ struct Endpoint {
     std::uint16_t port;
 };
 
+// Test workspace only. Declare before the children so that a failed rehearsal
+// reaps them before removing either of the two reserved names.
+class CheckpointStore {
+  public:
+    CheckpointStore() {
+        check(mkdtemp(path_) != nullptr, "private checkpoint directory failed");
+        directory = open(path_, O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+        if (directory < 0) {
+            rmdir(path_);
+            throw std::runtime_error("checkpoint directory unavailable");
+        }
+    }
+    CheckpointStore(const CheckpointStore &) = delete;
+    CheckpointStore &operator=(const CheckpointStore &) = delete;
+    ~CheckpointStore() {
+        if (directory >= 0) {
+            unlinkat(directory, ".pilot.pending", 0);
+            unlinkat(directory, "pilot", 0);
+            close(directory);
+            rmdir(path_);
+        }
+    }
+    void finish() {
+        check(unlinkat(directory, "pilot", 0) == 0 && rmdir(path_) == 0 &&
+                  close(std::exchange(directory, -1)) == 0,
+              "checkpoint cleanup failed");
+    }
+    int directory{-1};
+
+  private:
+    char path_[sizeof("maintenance-XXXXXX")] = "maintenance-XXXXXX";
+};
+
 // Clients inherit no directory descriptor. This is not a same-UID sandbox.
 // Reap the old server before provisioning its replacement.
 template <class Host> void restart_servers(Endpoint endpoint, Host host) {
-    char path[] = "maintenance-XXXXXX";
-    check(mkdtemp(path) != nullptr, "private checkpoint directory failed");
-    const int directory = open(path, O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    check(directory >= 0, "checkpoint directory unavailable");
+    CheckpointStore store;
+    const int directory = store.directory;
     Child source([&](int) { host(directory, endpoint, false); });
     source.join(18s);
     check(send_value(endpoint.channel, 'x'), "could not report server exit");
     Child restarted([&](int) { host(directory, endpoint, true); });
     restarted.join(8s);
-    check(unlinkat(directory, "pilot", 0) == 0 && close(directory) == 0 && rmdir(path) == 0,
-          "checkpoint cleanup failed");
+    store.finish();
 }
 
 // Optional external rehearsal, not part of the SDK protocol.
