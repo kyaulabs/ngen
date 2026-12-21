@@ -71,6 +71,44 @@ void resolve(Events &events) {
           "damage repeated or police timeline changed");
 }
 
+// Run only after closing the listener and joining its service thread. The
+// stopped owner keeps the cut, never the disposable storage process alone.
+void publish(int directory, const EncounterAuthority::Checkpoint &bytes, int launcher) {
+    enum class Fault : std::uint8_t { file_sync, interrupt, lose_ack, none };
+    for (const auto fault :
+         {Fault::file_sync, Fault::interrupt, Fault::lose_ack, Fault::lose_ack, Fault::none}) {
+        check(receive_value<char>(launcher) == 'w', "checkpoint publication refused");
+        Child writer([&](int channel) {
+            close(launcher);
+            char result = 'c';
+            try {
+                save(directory, bytes, [=](int file) {
+                    if ((file != directory && fault == Fault::file_sync) || fsync(file) != 0)
+                        return -1;
+                    if (file != directory && fault == Fault::interrupt)
+                        raise(SIGKILL);
+                    return file == directory && fault == Fault::lose_ack ? -1 : 0;
+                });
+            } catch (const Unpublished &) {
+                result = 'p';
+            } catch (const Unconfirmed &) {
+                result = 'u';
+            }
+            check(send_value(channel, result), "storage report failed");
+        });
+        const int status = writer.wait_status(3s);
+        char outcome = 'k';
+        if (WIFEXITED(status) && WEXITSTATUS(status) == 0)
+            outcome = receive_value<char>(writer.channel);
+        else
+            check(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL, "checkpoint writer failed");
+        if (outcome == 'c')
+            return;
+        check(send_value(launcher, outcome), "could not request a checkpoint retry");
+    }
+    throw std::runtime_error("checkpoint publication not confirmed");
+}
+
 void host_process(int directory, Endpoint endpoint, bool restart) {
     const auto [fd, port] = endpoint;
     const auto credentials = receive_credentials(fd);
@@ -146,9 +184,8 @@ void host_process(int directory, Endpoint endpoint, bool restart) {
                       "source did not reach both contacts");
                 const auto cut = value(events.owner->stop(), "encounter stop failed");
                 listener.reset();
-                check(send_value(fd, cut.digest) && receive_value<char>(fd) == 'w',
-                      "checkpoint publication refused");
-                save(directory, cut.bytes);
+                check(send_value(fd, cut.digest), "could not retain the trusted digest");
+                publish(directory, cut.bytes, fd);
             }
             return;
         }
@@ -250,8 +287,13 @@ void encounter_restart(bool maintenance) {
             latest = receive_value<EncounterAuthority::Digest>(host.channel);
             if (maintenance)
                 barrier("stopped 2");
+            // Failed file sync, killed writer, then two lost directory sync replies.
+            for (const char expected : {'p', 'k', 'u', 'u'})
+                check(send_value(host.channel, 'w') &&
+                          receive_value<char>(host.channel) == expected,
+                      "source did not retain the cut for a storage retry");
             check(send_value(host.channel, 'w') && receive_value<char>(host.channel) == 'x',
-                  "source did not save and exit");
+                  "source did not confirm the retained cut and exit");
             if (maintenance)
                 barrier("exited");
         }
@@ -260,6 +302,6 @@ void encounter_restart(bool maintenance) {
     first.finish();
     second.finish();
     if (!maintenance)
-        std::puts("Two pilots resumed in reverse order under ship and station repulsion; chain "
-                  "3/4, defense 3, police 302/542");
+        std::puts("Publication retry confirmed; two pilots resumed in reverse order under ship "
+                  "and station repulsion; chain 3/4, defense 3, police 302/542");
 }
