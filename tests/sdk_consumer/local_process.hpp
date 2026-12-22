@@ -46,7 +46,9 @@ template <class T> T receive_value(int fd, std::chrono::milliseconds timeout = 5
               (static_cast<unsigned>(ready.revents) & POLLIN),
           "fixture child failed to report");
     T value{};
-    check(recv(fd, &value, sizeof(value), 0) == static_cast<ssize_t>(sizeof(value)),
+    // Linux SOCK_SEQPACKET: compare the whole packet length, not just the
+    // prefix copied into value. An oversized checkpoint must not look exact.
+    check(recv(fd, &value, sizeof(value), MSG_TRUNC) == static_cast<ssize_t>(sizeof(value)),
           "fixture child sent an invalid report");
     return value;
 }

@@ -1,3 +1,4 @@
+#include "encounter_handoff.hpp"
 #include "sdk_consumer/maintenance.hpp"
 #include "server/encounter_authority.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -366,6 +367,48 @@ TEST_CASE("restart is bound to the ordered static field and authored spawns", "[
 
 namespace loop = test::loopback;
 using Checkpoint = EncounterAuthority::Checkpoint;
+
+TEST_CASE("launcher handoff refuses loss before the complete cut", "[publication]") {
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    const auto cut = accepted(owner->stop());
+    loop::Child source([&](int channel) {
+        loop::check(loop::send_value(channel, cut.digest), "could not send digest");
+        raise(SIGKILL);
+    });
+    const int status = source.wait_status(std::chrono::seconds{3});
+    REQUIRE(WIFSIGNALED(status));
+    REQUIRE(WTERMSIG(status) == SIGKILL);
+    REQUIRE_THROWS_AS(loop::receive_handoff(source.channel), std::runtime_error);
+}
+
+TEST_CASE("launcher handoff requires the exact latest checkpoint", "[publication]") {
+    auto quiet = accepted(EncounterAuthority::create(seats, {11}));
+    const auto earlier = accepted(quiet->stop());
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    const auto actor = accepted(owner->grant(player));
+    accepted(owner->act(player, actor.lease, actor.tick, shot));
+    const auto cut = accepted(owner->stop());
+    const auto attempt = [&](const auto &bytes, bool valid) {
+        loop::Child source([&](int channel) {
+            loop::check(loop::send_value(channel, cut.digest) && loop::send_value(channel, bytes),
+                        "could not send checkpoint");
+        });
+        source.join(std::chrono::seconds{3});
+        if (!valid) {
+            REQUIRE_THROWS_AS(loop::receive_handoff(source.channel), std::runtime_error);
+            return;
+        }
+        const auto retained = loop::receive_handoff(source.channel);
+        CHECK(retained.digest == cut.digest);
+        CHECK(retained.bytes == cut.bytes);
+    };
+    std::array<unsigned char, Checkpoint{}.size() + 1> oversized{};
+    std::ranges::copy(cut.bytes, oversized.begin());
+    attempt(oversized, false);
+    attempt(earlier.bytes, false);
+    attempt(std::array<unsigned char, 1>{}, false);
+    attempt(cut.bytes, true);
+}
 
 TEST_CASE("a short write never publishes part of the stopped encounter", "[publication]") {
     loop::CheckpointStore store;
