@@ -1,3 +1,4 @@
+#include "encounter_handoff.hpp"
 #include "sdk_consumer/maintenance.hpp"
 #include "server/encounter_authority.hpp"
 
@@ -71,21 +72,36 @@ void resolve(Events &events) {
           "damage repeated or police timeline changed");
 }
 
-// Run only after closing the listener and joining its service thread. The
-// stopped owner keeps the cut, never the disposable storage process alone.
-void publish(int directory, const EncounterAuthority::Checkpoint &bytes, int launcher) {
-    enum class Fault : std::uint8_t { file_sync, interrupt, lose_ack, none };
+enum class SourceExit : std::uint8_t { orderly, before_write, during_retry };
+
+// Inject loss only after the launcher has received the complete cut. Wait for
+// channel closure so a fast writer can't overtake the interruption.
+void interrupt(const Child &source) {
+    check(kill(source.process, SIGKILL) == 0, "source interruption failed");
+    pollfd ready{source.channel, POLLIN, 0};
+    check(poll(&ready, 1, 3000) == 1 && (static_cast<unsigned>(ready.revents) & POLLHUP),
+          "stopped source did not close its channel");
+}
+
+// The launcher, not the stopped source, owns all storage attempts.
+void publish(int directory, const EncounterAuthority::Checkpoint &bytes, int launcher,
+             const Child &source, SourceExit exit) {
+    enum class Fault : std::uint8_t { file_sync, kill_writer, lose_ack, none };
+    if (exit == SourceExit::before_write)
+        interrupt(source);
+    bool interrupt_on_retry = exit == SourceExit::during_retry;
     for (const auto fault :
-         {Fault::file_sync, Fault::interrupt, Fault::lose_ack, Fault::lose_ack, Fault::none}) {
+         {Fault::file_sync, Fault::kill_writer, Fault::lose_ack, Fault::lose_ack, Fault::none}) {
         check(receive_value<char>(launcher) == 'w', "checkpoint publication refused");
         Child writer([&](int channel) {
             close(launcher);
+            close(source.channel);
             char result = 'c';
             try {
                 save(directory, bytes, [=](int file) {
                     if ((file != directory && fault == Fault::file_sync) || fsync(file) != 0)
                         return -1;
-                    if (file != directory && fault == Fault::interrupt)
+                    if (file != directory && fault == Fault::kill_writer)
                         raise(SIGKILL);
                     return file == directory && fault == Fault::lose_ack ? -1 : 0;
                 });
@@ -104,12 +120,16 @@ void publish(int directory, const EncounterAuthority::Checkpoint &bytes, int lau
             check(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL, "checkpoint writer failed");
         if (outcome == 'c')
             return;
+        if (outcome == 'u' && interrupt_on_retry) {
+            interrupt(source);
+            interrupt_on_retry = false;
+        }
         check(send_value(launcher, outcome), "could not request a checkpoint retry");
     }
     throw std::runtime_error("checkpoint publication not confirmed");
 }
 
-void host_process(int directory, Endpoint endpoint, bool restart) {
+void host_process(Endpoint endpoint, int channel, const CheckpointStore *restart) {
     const auto [fd, port] = endpoint;
     const auto credentials = receive_credentials(fd);
     Events events;
@@ -118,10 +138,10 @@ void host_process(int directory, Endpoint endpoint, bool restart) {
     constexpr EncounterAuthority::Contacts pressed{true, {false, true}};
     if (restart) {
         const auto digest = receive_value<EncounterAuthority::Digest>(fd);
-        events.owner = value(
-            EncounterAuthority::restore(seats, {12}, cut_tick, digest,
-                                        load<EncounterAuthority::Checkpoint>(directory), field),
-            "encounter restore failed");
+        events.owner = value(EncounterAuthority::restore(
+                                 seats, {12}, cut_tick, digest,
+                                 load<EncounterAuthority::Checkpoint>(restart->directory), field),
+                             "encounter restore failed");
         check(value(events.owner->contacts(), "restored contacts") == pressed,
               "restart dropped the active contact group");
         const auto &game = events.owner->encounter();
@@ -184,14 +204,40 @@ void host_process(int directory, Endpoint endpoint, bool restart) {
                       "source did not reach both contacts");
                 const auto cut = value(events.owner->stop(), "encounter stop failed");
                 listener.reset();
-                check(send_value(fd, cut.digest), "could not retain the trusted digest");
-                publish(directory, cut.bytes, fd);
+                close(fd);
+                check(send_value(channel, cut.digest) && send_value(channel, cut.bytes),
+                      "checkpoint handoff failed");
+                check(receive_value<char>(channel, 12s) == 'x', "publication not confirmed");
             }
             return;
         }
         std::this_thread::sleep_for(2ms);
     }
     throw std::runtime_error("encounter exchange timed out");
+}
+
+void restart_encounter(Endpoint endpoint, SourceExit exit) {
+    CheckpointStore store;
+    {
+        Child source([&](int channel) {
+            close(store.directory);
+            host_process(endpoint, channel, nullptr);
+        });
+        const auto cut = receive_handoff(source.channel);
+        check(send_value(endpoint.channel, cut.digest), "could not retain the trusted digest");
+        publish(store.directory, cut.bytes, endpoint.channel, source, exit);
+        // Lost acknowledgement is harmless only after verified publication
+        // and an observed source exit. Never infer exit from a broken pipe.
+        const bool notified = send_value(source.channel, 'x');
+        const int status = source.wait_status(3s);
+        const bool killed = WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL;
+        check(killed || (notified && WIFEXITED(status) && WEXITSTATUS(status) == 0),
+              "unexpected source exit");
+        check(send_value(endpoint.channel, killed ? 's' : 'x'), "could not report server exit");
+    }
+    Child restarted([&](int channel) { host_process(endpoint, channel, &store); });
+    restarted.join(8s);
+    store.finish();
 }
 
 void fly(Endpoint endpoint, std::size_t seat) {
@@ -236,14 +282,13 @@ void fly(Endpoint endpoint, std::size_t seat) {
               "missing launcher acknowledgement");
     }
 }
-} // namespace
 
-void encounter_restart(bool maintenance) {
+void rehearse(bool maintenance, SourceExit exit) {
     const auto port = free_port();
     Child host([&](int fd) {
         if (maintenance)
             detach_barrier();
-        restart_servers({fd, port}, host_process);
+        restart_encounter({fd, port}, exit);
     });
     Child first([&](int fd) {
         close(host.channel);
@@ -291,9 +336,11 @@ void encounter_restart(bool maintenance) {
             for (const char expected : {'p', 'k', 'u', 'u'})
                 check(send_value(host.channel, 'w') &&
                           receive_value<char>(host.channel) == expected,
-                      "source did not retain the cut for a storage retry");
-            check(send_value(host.channel, 'w') && receive_value<char>(host.channel) == 'x',
-                  "source did not confirm the retained cut and exit");
+                      "launcher did not retain the cut for a storage retry");
+            const char expected_exit = exit == SourceExit::orderly ? 'x' : 's';
+            check(send_value(host.channel, 'w') &&
+                      receive_value<char>(host.channel) == expected_exit,
+                  "launcher did not confirm publication and source exit");
             if (maintenance)
                 barrier("exited");
         }
@@ -301,7 +348,16 @@ void encounter_restart(bool maintenance) {
     host.finish();
     first.finish();
     second.finish();
+}
+} // namespace
+
+void encounter_restart(bool maintenance) {
+    if (!maintenance) {
+        rehearse(false, SourceExit::orderly);
+        rehearse(false, SourceExit::during_retry);
+    }
+    rehearse(maintenance, SourceExit::before_write);
     if (!maintenance)
-        std::puts("Publication retry confirmed; two pilots resumed in reverse order under ship "
-                  "and station repulsion; chain 3/4, defense 3, police 302/542");
+        std::puts("Publication retry confirmed after orderly exit and source loss; two pilots "
+                  "resumed under ship and station repulsion; chain 3/4, defense 3, police 302/542");
 }

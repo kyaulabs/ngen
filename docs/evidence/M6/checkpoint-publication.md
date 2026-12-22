@@ -1,5 +1,7 @@
 # Interrupted checkpoint publication
 
+This records the [v0.54.1 reference](https://github.com/kyaulabs/ngen/tree/v0.54.1). The later [launcher recovery rehearsal](launcher-recovery.md) moves the retry copy and storage writers to the launcher. The file contract below still applies.
+
 On 2026-12-21 the Linux [two-pilot rehearsal](../../../tests/encounter_loopback.cpp) stopped at tick 2 with both [ship and station contacts](contact-restart.md) active and a chain attack pending. Four storage attempts failed or lacked confirmation. The fifth confirmed the original 8,604 bytes. Neither pilot could rejoin until the old server exited and the replacement verified that checkpoint.
 
 ## What survived
