@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.55.0](https://github.com/kyaulabs/ngen/releases/tag/v0.55.0)
+
+#### 🚀 Features
+
+- **multiplayer:** Resume a stopped encounter after losing the source server ([21ab0bd](https://github.com/kyaulabs/ngen/commit/21ab0bd354c025aca447ace01f009552f8d4241d))
+
+- **multiplayer:** Resume a stopped encounter after losing the source server (#323) ([f1837a3](https://github.com/kyaulabs/ngen/commit/f1837a3a838e3bbbb362d688749f1f12670659ae))
+
 ### [0.54.1](https://github.com/kyaulabs/ngen/releases/tag/v0.54.1)
 
 #### 🐛 Fixes
