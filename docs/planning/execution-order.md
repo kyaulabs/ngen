@@ -26,7 +26,7 @@ engine, game or MCP implementation.
 |---|---|
 | Last verified step | **56 — [M11-E #54](https://github.com/kyaulabs/ngen/issues/54)**: [distant nebula](../evidence/M11/distant-nebula.md) accepted on the X1. The contiguous sequence through [step 46](../evidence/M9/acceptance.md) remains complete. |
 | Release scope | [Game-only](../adr/0012-optional-currency-settlement.md#game-only-release-scope): keep the internal economy and exclude external deposits and withdrawals. M12 (57–61, including 57a) is deferred. |
-| Maintenance | The owner allows planned restarts. The [single-pilot checkpoint](../evidence/M6/pilot-restart.md) and [two-pilot shared contact restart](../evidence/M6/contact-restart.md) passed at reference scope. The [launcher](../evidence/M6/launcher-recovery.md) can now finish publication after losing the stopped server, but only after receiving the full checkpoint. This is not a live game or M10 transfer. |
+| Maintenance | The owner allows planned restarts. The [single-pilot checkpoint](../evidence/M6/pilot-restart.md) and [two-pilot shared contact restart](../evidence/M6/contact-restart.md) passed at reference scope. After [full handoff](../evidence/M6/launcher-recovery.md), the launcher survived loss of the stopped server and [retried a killed replacement](../evidence/M6/startup-retry.md) before pilot admission. This is not a live game or M10 transfer. |
 | Next decision | No further implementation step is selected. M10 (47–51) and M11-A–D (52–55) remain deferred. M13 still requires M10. Revisit #45 only for an operational handoff need. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -391,6 +391,7 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | Active repulsion restart | [Shared-world rehearsal](../evidence/M6/contact-restart.md) | Two ships and a station retained both contacts on the same executable. Motion matched uninterrupted flight through 120 more steps, including a separate cut at ship loss. No live handoff or cross-build restore. |
 | Interrupted publication | [Storage retry rehearsal](../evidence/M6/checkpoint-publication.md) | The stopped server kept one checkpoint through a file sync failure, a killed writer and two lost directory sync replies. Only confirmation and source exit allowed replacement. No host-loss recovery. |
 | Launcher recovery | [Source loss rehearsal](../evidence/M6/launcher-recovery.md) | The launcher retained the verified checkpoint through source loss before writing or during retries. Digest-only loss blocked recovery. Both contacts, the attack and separate economic receipts survived a complete handoff. |
+| Startup retry | [Pre-admission interruption](../evidence/M6/startup-retry.md) | The launcher reaped instance 12 before restoring the same checkpoint as 13. Both pilots rejected controls marked 12. Combat and payments occurred once. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
