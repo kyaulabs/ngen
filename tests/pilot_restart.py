@@ -18,6 +18,12 @@ def barrier(launcher, message):
     expect(launcher.stdout.readline().strip(), message)
 
 
+def check_payments(db):
+    expect(db.balances(), '91\n44')
+    expect(db.query('SELECT operation_id, amount FROM ngen_ledger_v1.journal ORDER BY 1'),
+           '711|8\n712|1')
+
+
 def rehearse(launcher, db, market, police, purchase):
     # 7/42 is actor 1; in the shared encounter 8/43 is actor 2. Only the
     # single-pilot SDK rehearsal needs a separate encounter probe.
@@ -41,15 +47,17 @@ def rehearse(launcher, db, market, police, purchase):
             expect(commit(db, owner, 2, 2, 'clock'), offense)
         expect(market.apply(711, 1, 'fill', 'sell', 1, 2), purchase)
         expect(db.probe(*transfer), 'ok 712 91 44')
-        expect(db.balances(), '91\n44')
+        check_payments(db)
         expect(market.listings('sell'), '1|2|4')
         expect(db.query('SELECT station, vessel FROM ngen_market_v1.inventory ORDER BY actor'),
                '5|0\n8|0\n5|2')
-        expect(db.query('SELECT operation_id, amount FROM ngen_ledger_v1.journal ORDER BY 1'),
-               '711|8\n712|1')
-        # Only now may the listener reopen and accept fresh pilot input.
         send(launcher, 'ok')
+        if not owner:
+            # Instance 12 must be gone and 13 restored before either pilot rejoins.
+            barrier(launcher, 'restored 13')
+            send(launcher, 'ok')
         expect(launcher.wait(timeout=10), 0)
+        check_payments(db)
         if owner:
             expect(commit(db, owner, 3, 3, 'clock'), offense)
             expect(commit(db, owner, 4, 302, 'clock'), (1, 2, 302, 0, 100, 80, 1, 1))
