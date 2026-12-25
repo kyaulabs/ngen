@@ -1,5 +1,7 @@
 # Restart after losing the stopped server
 
+This records the [v0.55.0 reference](https://github.com/kyaulabs/ngen/tree/v0.55.0). The later [startup retry](startup-retry.md) also interrupts the first replacement in the before-write case.
+
 On 2026-12-22 the Linux [two-pilot rehearsal](../../../tests/encounter_loopback.cpp) resumed an encounter after the stopped server was killed **before the first write** and, in a separate run, **after rename but before confirmation**. The trusted launcher already held the complete checkpoint. When the sender died after sending only the digest, the launcher refused the handoff.
 
 ## Recovery boundary

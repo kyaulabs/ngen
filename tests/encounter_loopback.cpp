@@ -129,17 +129,21 @@ void publish(int directory, const EncounterAuthority::Checkpoint &bytes, int lau
     throw std::runtime_error("checkpoint publication not confirmed");
 }
 
-void host_process(Endpoint endpoint, int channel, const CheckpointStore *restart) {
+struct Replacement {
+    int directory;
+    EncounterAuthority::Digest latest;
+    server::AuthorityInstance instance;
+};
+
+void host_process(Endpoint endpoint, int channel, const Replacement *restart) {
     const auto [fd, port] = endpoint;
-    const auto credentials = receive_credentials(fd);
     Events events;
     constexpr std::array wall{physics::Box{.position_metres = {3.0805, 0, 0}, .dynamic = false}};
     const server::EncounterField field{{{{-4.1605, 0, 0}, {}}}, wall};
     constexpr EncounterAuthority::Contacts pressed{true, {false, true}};
     if (restart) {
-        const auto digest = receive_value<EncounterAuthority::Digest>(fd);
         events.owner = value(EncounterAuthority::restore(
-                                 seats, {12}, cut_tick, digest,
+                                 seats, restart->instance, cut_tick, restart->latest,
                                  load<EncounterAuthority::Checkpoint>(restart->directory), field),
                              "encounter restore failed");
         check(value(events.owner->contacts(), "restored contacts") == pressed,
@@ -149,10 +153,13 @@ void host_process(Endpoint endpoint, int channel, const CheckpointStore *restart
                   game.traces().size() == 1 && game.traces()[0].reserved &&
                   game.health() == combat::Snapshot{},
               "pending chain lost or applied during maintenance");
+        check(send_value(channel, restart->instance) && receive_value<char>(channel) == 'a',
+              "replacement admission not authorized");
     } else {
         events.owner =
             value(EncounterAuthority::create(seats, {11}, field), "encounter creation failed");
     }
+    const auto credentials = receive_credentials(fd);
     auto listener = value(net::Listener::open(credentials, port, approved, 2, &events),
                           "encounter listener failed");
     check(send_value(fd, 'r'), "listener readiness failed");
@@ -235,12 +242,32 @@ void restart_encounter(Endpoint endpoint, SourceExit exit) {
               "unexpected source exit");
         check(send_value(endpoint.channel, killed ? 's' : 'x'), "could not report server exit");
     }
-    Child restarted([&](int channel) { host_process(endpoint, channel, &store); });
-    restarted.join(8s);
+    const auto latest = receive_value<EncounterAuthority::Digest>(endpoint.channel);
+    // The checkpoint records 11, not previous attempts. Consume each instance
+    // even if the process never opened a listener. Allow one pre-admission retry.
+    for (const auto instance : {12U, 13U}) {
+        const Replacement restart{store.directory, latest, {instance}};
+        Child candidate([&](int channel) { host_process(endpoint, channel, &restart); });
+        const auto restored = receive_value<server::AuthorityInstance>(candidate.channel);
+        check(restored.value == instance && send_value(endpoint.channel, restored),
+              "replacement not restored");
+        const auto action = receive_value<char>(endpoint.channel);
+        if (action == 'k' && instance == 12) {
+            check(kill(candidate.process, SIGKILL) == 0, "replacement interruption failed");
+            const int status = candidate.wait_status(3s);
+            check(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL,
+                  "replacement interruption not confirmed");
+            continue;
+        }
+        // Once released, the candidate may have admitted pilots. Never retry it.
+        check(action == 'a' && send_value(candidate.channel, 'a'), "replacement not released");
+        candidate.join(8s);
+        break;
+    }
     store.finish();
 }
 
-void fly(Endpoint endpoint, std::size_t seat) {
+void fly(Endpoint endpoint, std::size_t seat, bool retry) {
     const auto [fd, port] = endpoint;
     pilot::Snapshot previous;
     for (const bool restart : {false, true}) {
@@ -260,12 +287,23 @@ void fly(Endpoint endpoint, std::size_t seat) {
                       previous.velocity_mps == state.velocity_mps &&
                       previous.angular_velocity_rps == state.angular_velocity_rps,
                   "restart did not preserve both native motions");
-            auto old = input;
-            old.lease = previous.lease;
-            value(client->send(value(pilot::encode(old), "encode old")), "send old");
-            check(receive<pilot::Receipt>(*client, pilot::decode_receipt) ==
-                      pilot::Receipt{cut_tick, 1, pilot::Verdict::denied},
-                  "old lease accepted");
+            const auto denied = [&](pilot::Lease lease, const char *message) {
+                auto old = input;
+                old.lease = lease;
+                value(client->send(value(pilot::encode(old), "encode old")), "send old");
+                check(receive<pilot::Receipt>(*client, pilot::decode_receipt) ==
+                          pilot::Receipt{cut_tick, 1, pilot::Verdict::denied},
+                      message);
+            };
+            denied(previous.lease, "old lease accepted");
+            if (retry) {
+                // The failed instance issued no leases. Even with the correct
+                // vessel and admission number, its authority must be unusable.
+                auto abandoned = input.lease;
+                abandoned.authority = 12;
+                denied(abandoned, "abandoned startup instance accepted");
+            }
+            check(state.lease.authority == (retry ? 13U : 12U), "wrong replacement instance");
         }
         value(client->send(value(pilot::encode(input), "encode fresh")), "send fresh");
         check(receive<pilot::Receipt>(*client, pilot::decode_receipt) ==
@@ -285,6 +323,7 @@ void fly(Endpoint endpoint, std::size_t seat) {
 
 void rehearse(bool maintenance, SourceExit exit) {
     const auto port = free_port();
+    const bool retry = exit == SourceExit::before_write;
     Child host([&](int fd) {
         if (maintenance)
             detach_barrier();
@@ -294,14 +333,14 @@ void rehearse(bool maintenance, SourceExit exit) {
         close(host.channel);
         if (maintenance)
             detach_barrier();
-        fly({fd, port}, 0);
+        fly({fd, port}, 0, retry);
     });
     Child second([&](int fd) {
         close(host.channel);
         close(first.channel);
         if (maintenance)
             detach_barrier();
-        fly({fd, port}, 1);
+        fly({fd, port}, 1, retry);
     });
     // Generate the root only after all endpoint launchers have forked.
     constexpr auto client = net::EndpointRole::client;
@@ -313,8 +352,20 @@ void rehearse(bool maintenance, SourceExit exit) {
     const std::array channels{first.channel, second.channel};
     EncounterAuthority::Digest latest{};
     for (const bool restart : {false, true}) {
-        check(send_value(host.channel, root) && (!restart || send_value(host.channel, latest)),
-              "host provisioning failed");
+        if (restart) {
+            check(send_value(host.channel, latest), "could not supply trusted digest");
+            check(receive_value<server::AuthorityInstance>(host.channel).value == 12,
+                  "first replacement did not restore");
+            if (retry) {
+                check(send_value(host.channel, 'k') &&
+                          receive_value<server::AuthorityInstance>(host.channel).value == 13,
+                      "replacement did not retry with a fresh instance");
+                if (maintenance)
+                    barrier("restored 13");
+            }
+            check(send_value(host.channel, 'a'), "could not authorize admission");
+        }
+        check(send_value(host.channel, root), "host provisioning failed");
         sign_request(*issuer, host.channel, subjects[0], 120s);
         check(receive_value<char>(host.channel) == 'r', "listener not ready");
         for (std::size_t n = 0; n < channels.size(); ++n) {
@@ -358,6 +409,7 @@ void encounter_restart(bool maintenance) {
     }
     rehearse(maintenance, SourceExit::before_write);
     if (!maintenance)
-        std::puts("Publication retry confirmed after orderly exit and source loss; two pilots "
-                  "resumed under ship and station repulsion; chain 3/4, defense 3, police 302/542");
+        std::puts("Publication retry confirmed after orderly exit and source loss; startup 12 "
+                  "killed before admission, 13 resumed both pilots under ship and station "
+                  "repulsion; chain 3/4, defense 3, police 302/542");
 }
