@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.56.0](https://github.com/kyaulabs/ngen/releases/tag/v0.56.0)
+
+#### 🚀 Features
+
+- **multiplayer:** Retry a restored encounter before admitting pilots ([511bb79](https://github.com/kyaulabs/ngen/commit/511bb79b34abc369d45be9a5dd0c1aada319445d))
+
+- **multiplayer:** Retry a restored encounter before admitting pilots (#326) ([1ecef9f](https://github.com/kyaulabs/ngen/commit/1ecef9fbd40b229ee04a3d59b22a79a9feb41c30))
+
 ### [0.55.0](https://github.com/kyaulabs/ngen/releases/tag/v0.55.0)
 
 #### 🚀 Features
