@@ -48,7 +48,7 @@ struct Events final : net::ListenerEvents {
 
 // Actions are scripted on the owner for the authenticated seats, not a new
 // wire command. Direct defense leaves 80 hull for four police penalties.
-void resolve(Events &events) {
+void defend(Events &events) {
     auto &owner = *events.owner;
     const auto &game = owner.encounter();
     const auto &victim = events.pilots[1];
@@ -58,8 +58,26 @@ void resolve(Events &events) {
     check(value(owner.act(victim.peer, victim.lease, {3}, {security::Source::direct, Ship::player}),
                 "defense refused") == security::Verdict::defense,
           "restart erased self-defense");
-    value(owner.step(), "collateral step failed");
-    check(game.crimes().size() == 2 && game.crimes()[1].actor == Ship::player &&
+}
+
+void check_defense(const security::Encounter &game) {
+    check(game.boundary().tick == Tick{3} && game.health().player.hull == 80 &&
+              game.health().rival.hull == 80 && game.health().bystander.hull == 100 &&
+              game.crimes().size() == 1 && game.traces().size() == 1 &&
+              game.traces()[0].primary == Tick{3} && game.traces()[0].secondary == Tick{} &&
+              game.traces()[0].reserved && game.response(Ship::player) == security::Response{{2}} &&
+              !game.response(Ship::rival),
+          "defense or pending collateral changed at the second stop");
+}
+
+void resolve(EncounterAuthority &owner) {
+    const auto &game = owner.encounter();
+    // In the single-stop controls the host, not fresh pilot input, advances tick 4.
+    if (game.boundary().tick == Tick{3})
+        value(owner.step(), "collateral step failed");
+    check(game.boundary().tick == Tick{4} && game.traces().size() == 1 &&
+              game.traces()[0].secondary == Tick{4} && !game.traces()[0].reserved &&
+              game.crimes().size() == 2 && game.crimes()[1].actor == Ship::player &&
               game.crimes()[1].victim == Ship::bystander && game.crimes()[1].cause == 1 &&
               game.health().bystander.hull == 80 && game.health().player.hull == 80,
           "chain attribution or defense damage changed");
@@ -129,9 +147,14 @@ void publish(int directory, const EncounterAuthority::Checkpoint &bytes, int lau
     throw std::runtime_error("checkpoint publication not confirmed");
 }
 
+struct ExpectedCut {
+    Tick tick;
+    EncounterAuthority::Digest digest;
+};
+
 struct Replacement {
     int directory;
-    EncounterAuthority::Digest latest;
+    ExpectedCut latest;
     server::AuthorityInstance instance;
 };
 
@@ -142,17 +165,22 @@ void host_process(Endpoint endpoint, int channel, const Replacement *restart) {
     const server::EncounterField field{{{{-4.1605, 0, 0}, {}}}, wall};
     constexpr EncounterAuthority::Contacts pressed{true, {false, true}};
     if (restart) {
-        events.owner = value(EncounterAuthority::restore(
-                                 seats, restart->instance, cut_tick, restart->latest,
-                                 load<EncounterAuthority::Checkpoint>(restart->directory), field),
-                             "encounter restore failed");
+        const auto &[tick, digest] = restart->latest;
+        const auto bytes = load<EncounterAuthority::Checkpoint>(restart->directory);
+        events.owner =
+            value(EncounterAuthority::restore(seats, restart->instance, tick, digest, bytes, field),
+                  "encounter restore failed");
         check(value(events.owner->contacts(), "restored contacts") == pressed,
               "restart dropped the active contact group");
         const auto &game = events.owner->encounter();
-        check(game.boundary().tick == cut_tick && game.crimes().size() == 1 &&
-                  game.traces().size() == 1 && game.traces()[0].reserved &&
-                  game.health() == combat::Snapshot{},
-              "pending chain lost or applied during maintenance");
+        if (tick == cut_tick) {
+            check(game.boundary().tick == cut_tick && game.crimes().size() == 1 &&
+                      game.traces().size() == 1 && game.traces()[0].reserved &&
+                      game.health() == combat::Snapshot{},
+                  "pending chain lost or applied during maintenance");
+        } else {
+            check_defense(game);
+        }
         check(send_value(channel, restart->instance) && receive_value<char>(channel) == 'a',
               "replacement admission not authorized");
     } else {
@@ -191,22 +219,27 @@ void host_process(Endpoint endpoint, int channel, const Replacement *restart) {
                     value(pilot::encode(*update.snapshot), "snapshot encoding failed");
                 value(listener->send(peer, frame), "snapshot failed");
             }
-            if (restart) {
-                resolve(events);
-            } else {
+            if (!restart) {
                 const auto &actor = events.pilots[0];
                 const security::Action shot{security::Source::projectile, Ship::rival,
                                             security::Spread::chain};
                 check(value(events.owner->act(actor.peer, actor.lease, cut_tick, shot),
                             "chain refused") == security::Verdict::crime,
                       "missing protected-space crime");
+            } else if (restart->latest.tick == cut_tick) {
+                defend(events);
+                check_defense(events.owner->encounter());
             }
             completed = true;
         }
         if (control_ready(fd)) {
-            check(completed && receive_value<char>(fd) == (restart ? 'q' : 'm'),
-                  "encounter did not complete");
-            if (!restart) {
+            check(completed, "encounter did not complete");
+            const auto action = receive_value<char>(fd);
+            if (action == 'q' && restart) {
+                resolve(*events.owner);
+            } else {
+                check(action == 'm' && (!restart || restart->latest.tick == cut_tick),
+                      "unexpected maintenance request");
                 check(value(events.owner->contacts(), "source contacts") == pressed,
                       "source did not reach both contacts");
                 const auto cut = value(events.owner->stop(), "encounter stop failed");
@@ -223,29 +256,33 @@ void host_process(Endpoint endpoint, int channel, const Replacement *restart) {
     throw std::runtime_error("encounter exchange timed out");
 }
 
+void publish_stop(Child &source, const CheckpointStore &store, Endpoint endpoint, SourceExit exit) {
+    const auto cut = receive_handoff(source.channel);
+    check(send_value(endpoint.channel, cut.digest), "could not retain the trusted digest");
+    publish(store.directory, cut.bytes, endpoint.channel, source, exit);
+    // Never infer exit from a broken pipe, even after publication confirms.
+    const bool notified = send_value(source.channel, 'x');
+    const int status = source.wait_status(3s);
+    const bool killed = WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL;
+    check(killed || (notified && WIFEXITED(status) && WEXITSTATUS(status) == 0),
+          "unexpected source exit");
+    check(send_value(endpoint.channel, killed ? 's' : 'x'), "could not report server exit");
+}
+
 void restart_encounter(Endpoint endpoint, SourceExit exit) {
-    CheckpointStore store;
+    CheckpointStore first;
+    std::optional<CheckpointStore> second;
     {
         Child source([&](int channel) {
-            close(store.directory);
+            close(first.directory);
             host_process(endpoint, channel, nullptr);
         });
-        const auto cut = receive_handoff(source.channel);
-        check(send_value(endpoint.channel, cut.digest), "could not retain the trusted digest");
-        publish(store.directory, cut.bytes, endpoint.channel, source, exit);
-        // Lost acknowledgement is harmless only after verified publication
-        // and an observed source exit. Never infer exit from a broken pipe.
-        const bool notified = send_value(source.channel, 'x');
-        const int status = source.wait_status(3s);
-        const bool killed = WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL;
-        check(killed || (notified && WIFEXITED(status) && WEXITSTATUS(status) == 0),
-              "unexpected source exit");
-        check(send_value(endpoint.channel, killed ? 's' : 'x'), "could not report server exit");
+        publish_stop(source, first, endpoint, exit);
     }
-    const auto latest = receive_value<EncounterAuthority::Digest>(endpoint.channel);
-    // The checkpoint records 11, not previous attempts. Consume each instance
-    // even if the process never opened a listener. Allow one pre-admission retry.
-    for (const auto instance : {12U, 13U}) {
+    auto latest = receive_value<ExpectedCut>(endpoint.channel);
+    // Each attempt consumes an instance, even if it never opened a listener.
+    for (const auto instance : {12U, 13U, 14U}) {
+        auto &store = second ? *second : first;
         const Replacement restart{store.directory, latest, {instance}};
         Child candidate([&](int channel) { host_process(endpoint, channel, &restart); });
         const auto restored = receive_value<server::AuthorityInstance>(candidate.channel);
@@ -261,16 +298,26 @@ void restart_encounter(Endpoint endpoint, SourceExit exit) {
         }
         // Once released, the candidate may have admitted pilots. Never retry it.
         check(action == 'a' && send_value(candidate.channel, 'a'), "replacement not released");
+        if (instance == 13) {
+            // Pilots have acted. Only a new terminal stop can authorize another start.
+            publish_stop(candidate, second.emplace(), endpoint, SourceExit::orderly);
+            first.finish();
+            latest = receive_value<ExpectedCut>(endpoint.channel);
+            continue;
+        }
         candidate.join(8s);
-        break;
+        store.finish();
+        return;
     }
-    store.finish();
 }
 
 void fly(Endpoint endpoint, std::size_t seat, bool retry) {
     const auto [fd, port] = endpoint;
     pilot::Snapshot previous;
-    for (const bool restart : {false, true}) {
+    pilot::Lease original;
+    const auto last = retry ? 4U : 3U;
+    for (unsigned target = 2; target <= last; ++target) {
+        const bool restart = target > 2;
         auto client = connect_client(receive_credentials(fd), port);
         const auto state = receive<pilot::Snapshot>(*client, pilot::decode_snapshot);
         check(state.lease.vessel == seats[seat].vessel && state.applied_sequence == 0 &&
@@ -281,7 +328,8 @@ void fly(Endpoint endpoint, std::size_t seat, bool retry) {
         const pilot::Input input{
             state.lease, Tick{state.tick.value + 1}, 1, {seat == 0 ? 1.F : .5F}, {sign}};
         if (restart) {
-            check(previous.lease.authority != state.lease.authority && state.tick == cut_tick &&
+            check(previous.lease.authority != state.lease.authority &&
+                      state.tick == previous.tick &&
                       previous.position_metres == state.position_metres &&
                       previous.rotation_xyzw == state.rotation_xyzw &&
                       previous.velocity_mps == state.velocity_mps &&
@@ -292,10 +340,12 @@ void fly(Endpoint endpoint, std::size_t seat, bool retry) {
                 old.lease = lease;
                 value(client->send(value(pilot::encode(old), "encode old")), "send old");
                 check(receive<pilot::Receipt>(*client, pilot::decode_receipt) ==
-                          pilot::Receipt{cut_tick, 1, pilot::Verdict::denied},
+                          pilot::Receipt{state.tick, 1, pilot::Verdict::denied},
                       message);
             };
             denied(previous.lease, "old lease accepted");
+            if (target == 4)
+                denied(original, "first lease revived after second stop");
             if (retry) {
                 // The failed instance issued no leases. Even with the correct
                 // vessel and admission number, its authority must be unusable.
@@ -303,7 +353,10 @@ void fly(Endpoint endpoint, std::size_t seat, bool retry) {
                 abandoned.authority = 12;
                 denied(abandoned, "abandoned startup instance accepted");
             }
-            check(state.lease.authority == (retry ? 13U : 12U), "wrong replacement instance");
+            const auto resumed = target == 3 ? 13U : 14U;
+            check(state.lease.authority == (retry ? resumed : 12U), "wrong replacement instance");
+        } else {
+            original = state.lease;
         }
         value(client->send(value(pilot::encode(input), "encode fresh")), "send fresh");
         check(receive<pilot::Receipt>(*client, pilot::decode_receipt) ==
@@ -316,7 +369,7 @@ void fly(Endpoint endpoint, std::size_t seat, bool retry) {
                   previous.angular_velocity_rps[0] * sign > 0,
               "wrong pilot motion");
         check(send_value(fd, previous.tick) &&
-                  receive_value<char>(fd, 12s) == (restart ? 'q' : 'c'),
+                  receive_value<char>(fd, 12s) == (target == last ? 'q' : 'c'),
               "missing launcher acknowledgement");
     }
 }
@@ -350,19 +403,22 @@ void rehearse(bool maintenance, SourceExit exit) {
     const auto issuer = value(dev::Issuer::create(subjects), "issuer creation failed");
     const auto root = issuer->root_public_key();
     const std::array channels{first.channel, second.channel};
-    EncounterAuthority::Digest latest{};
-    for (const bool restart : {false, true}) {
+    ExpectedCut latest{};
+    const auto last = retry ? 4U : 3U;
+    for (unsigned target = 2; target <= last; ++target) {
+        const bool restart = target > 2;
         if (restart) {
             check(send_value(host.channel, latest), "could not supply trusted digest");
-            check(receive_value<server::AuthorityInstance>(host.channel).value == 12,
-                  "first replacement did not restore");
-            if (retry) {
+            const auto expected = target == 3 ? 12U : 14U;
+            check(receive_value<server::AuthorityInstance>(host.channel).value == expected,
+                  "wrong replacement restored");
+            if (retry && target == 3) {
                 check(send_value(host.channel, 'k') &&
                           receive_value<server::AuthorityInstance>(host.channel).value == 13,
                       "replacement did not retry with a fresh instance");
-                if (maintenance)
-                    barrier("restored 13");
             }
+            if (maintenance)
+                barrier(target == 3 ? "restored 13" : "restored 14");
             check(send_value(host.channel, 'a'), "could not authorize admission");
         }
         check(send_value(host.channel, root), "host provisioning failed");
@@ -377,23 +433,26 @@ void rehearse(bool maintenance, SourceExit exit) {
             check(receive_value<char>(fd) == 'j', "pilot not admitted");
         }
         for (const auto fd : channels)
-            check(receive_value<Tick>(fd) == (restart ? Tick{3} : cut_tick), "pilot tick mismatch");
-        if (!restart) {
+            check(receive_value<Tick>(fd) == Tick{target}, "pilot tick mismatch");
+        if (target != last) {
             check(send_value(host.channel, 'm'), "maintenance request failed");
-            latest = receive_value<EncounterAuthority::Digest>(host.channel);
+            const auto digest = receive_value<EncounterAuthority::Digest>(host.channel);
+            check(!restart || digest != latest.digest,
+                  "second stop reused the previous checkpoint");
+            latest = {Tick{target}, digest};
             if (maintenance)
-                barrier("stopped 2");
+                barrier(restart ? "stopped 3" : "stopped 2");
             // Failed file sync, killed writer, then two lost directory sync replies.
             for (const char expected : {'p', 'k', 'u', 'u'})
                 check(send_value(host.channel, 'w') &&
                           receive_value<char>(host.channel) == expected,
                       "launcher did not retain the cut for a storage retry");
-            const char expected_exit = exit == SourceExit::orderly ? 'x' : 's';
+            const char expected_exit = restart || exit == SourceExit::orderly ? 'x' : 's';
             check(send_value(host.channel, 'w') &&
                       receive_value<char>(host.channel) == expected_exit,
                   "launcher did not confirm publication and source exit");
             if (maintenance)
-                barrier("exited");
+                barrier(restart ? "exited 3" : "exited");
         }
     }
     host.finish();
@@ -410,6 +469,6 @@ void encounter_restart(bool maintenance) {
     rehearse(maintenance, SourceExit::before_write);
     if (!maintenance)
         std::puts("Publication retry confirmed after orderly exit and source loss; startup 12 "
-                  "killed before admission, 13 resumed both pilots under ship and station "
-                  "repulsion; chain 3/4, defense 3, police 302/542");
+                  "killed before admission, 13 and 14 resumed both pilots at ticks 2 and 3 under "
+                  "ship and station repulsion; chain 3/4, defense 3, police 302/542");
 }

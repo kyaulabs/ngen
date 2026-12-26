@@ -1,5 +1,7 @@
 # Retry before pilot admission
 
+This records the [v0.56.0 reference](https://github.com/kyaulabs/ngen/tree/v0.56.0). The [second planned stop](second-restart.md) extends the retry case after both pilots regain control.
+
 On 2026-12-25 the Linux [two-pilot rehearsal](../../../tests/encounter_loopback.cpp) killed a replacement **after restore but before opening its listener**. The launcher reaped that process and started one more from the same confirmed checkpoint. Both pilots rejoined at tick 2 and applied their first fresh controls at tick 3.
 
 | Authority instance | What happened |

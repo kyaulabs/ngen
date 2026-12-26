@@ -81,9 +81,11 @@ template <class T, class Decode> T receive(net::Client &client, Decode decode) {
 
 template <class Checkpoint> std::optional<Checkpoint> read_checkpoint(int directory) {
     const int file = openat(directory, "pilot", O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
-    if (file < 0 && errno == ENOENT)
-        return {};
-    check(file >= 0, "checkpoint unavailable");
+    if (file < 0) {
+        if (errno == ENOENT)
+            return {};
+        throw std::runtime_error("checkpoint unavailable");
+    }
     Checkpoint bytes{};
     struct stat info = {};
     const bool complete =

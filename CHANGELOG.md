@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.57.0](https://github.com/kyaulabs/ngen/releases/tag/v0.57.0)
+
+#### 🚀 Features
+
+- **multiplayer:** Resume two pilots across consecutive planned stops ([1e973b8](https://github.com/kyaulabs/ngen/commit/1e973b8a65b5dffd925b68d889ab997dd79e7e22))
+
+- **multiplayer:** Resume two pilots across consecutive planned stops (#329) ([a7adf0d](https://github.com/kyaulabs/ngen/commit/a7adf0d42e0a2a35c8a57e81b2f24fc8d0a9525f))
+
 ### [0.56.0](https://github.com/kyaulabs/ngen/releases/tag/v0.56.0)
 
 #### 🚀 Features
