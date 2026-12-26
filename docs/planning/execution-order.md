@@ -27,7 +27,7 @@ engine, game or MCP implementation.
 | Last verified step | **56 — [M11-E #54](https://github.com/kyaulabs/ngen/issues/54)**: [distant nebula](../evidence/M11/distant-nebula.md) accepted on the X1. The contiguous sequence through [step 46](../evidence/M9/acceptance.md) remains complete. |
 | Release scope | [Game-only](../adr/0012-optional-currency-settlement.md#game-only-release-scope): keep the internal economy and exclude external deposits and withdrawals. M12 (57–61, including 57a) is deferred. |
 | Maintenance | The owner allows planned restarts. The [single-pilot checkpoint](../evidence/M6/pilot-restart.md) and [two-pilot shared contact restart](../evidence/M6/contact-restart.md) passed at reference scope. Both pilots [resumed twice](../evidence/M6/second-restart.md) using a new checkpoint after acting. When the active server died without a new checkpoint, the launcher [refused rollback](../evidence/M6/crash-refusal.md). This is not crash recovery, a live game or an M10 transfer. |
-| Recovery target | [Zero confirmed progress lost](simulation-network-persistence.md#server-process-loss) if only the server process dies. The launcher, host and storage must survive. The target and drill are defined, not implemented or verified. |
+| Recovery target | [Zero confirmed progress lost](simulation-network-persistence.md#server-process-loss) if only the server process dies. The launcher, host and storage must survive. A [local timing screen](../evidence/M6/launcher-timing.md) found that waiting for launcher confirmation can take longer than one flight period. Recovery remains unimplemented and unverified. |
 | Next decision | No further implementation step is selected. M10 (47–51) and M11-A–D (52–55) remain deferred. M13 still requires M10. Revisit #45 only for an operational handoff need. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -396,6 +396,7 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | Second planned restart | [Two stops in one encounter](../evidence/M6/second-restart.md) | After flight and defense at tick 3, instance 13 stopped. Instance 14 restored the new checkpoint. Both contacts, the pending hit and the separate payment receipts survived. |
 | Crash after admission | [Rollback refusal](../evidence/M6/crash-refusal.md) | After both pilots confirmed tick 3, instance 13 died without a new checkpoint. The launcher refused the intact tick-2 save and stayed offline. |
 | Process-loss decision | [Confirmation boundary and acceptance drill](simulation-network-persistence.md#server-process-loss) | Protect shared progress before sending confirmation to either pilot. Prediction may roll back. This decision does not select a recovery mechanism or complete M13-C. |
+| Launcher timing | [Proposed design](../adr/0011-regional-scaling-and-fencing.md#proposed-recovery-after-server-process-loss) and [paired trials](../evidence/M6/launcher-timing.md) | The full-state probe preserved both trajectories. Four of 10,800 gated steps spent longer than a 60 Hz period on the post-capture publication round trip. No live recovery or hardware acceptance. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
