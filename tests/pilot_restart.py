@@ -28,6 +28,15 @@ def rehearse(launcher, db, market, police, purchase):
     # 7/42 is actor 1; in the shared encounter 8/43 is actor 2. Only the
     # single-pilot SDK rehearsal needs a separate encounter probe.
     transfer = ('transfer', 1, 712, 10, 20, 1)
+
+    def verify_receipts():
+        expect(market.apply(711, 1, 'fill', 'sell', 1, 2), purchase)
+        expect(db.probe(*transfer), 'ok 712 91 44')
+        check_payments(db)
+        expect(market.listings('sell'), '1|2|4')
+        expect(db.query('SELECT station, vessel FROM ngen_market_v1.inventory ORDER BY actor'),
+               '5|0\n8|0\n5|2')
+
     with (session((police,)) if police else nullcontext()) as owner:
         barrier(launcher, 'stopped 2')
         if owner:
@@ -45,16 +54,21 @@ def rehearse(launcher, db, market, police, purchase):
         if owner:
             recover(db, owner, 1)
             expect(commit(db, owner, 2, 2, 'clock'), offense)
-        expect(market.apply(711, 1, 'fill', 'sell', 1, 2), purchase)
-        expect(db.probe(*transfer), 'ok 712 91 44')
-        check_payments(db)
-        expect(market.listings('sell'), '1|2|4')
-        expect(db.query('SELECT station, vessel FROM ngen_market_v1.inventory ORDER BY actor'),
-               '5|0\n8|0\n5|2')
+        verify_receipts()
         send(launcher, 'ok')
         if not owner:
             # Instance 12 must be gone and 13 restored before either pilot rejoins.
             barrier(launcher, 'restored 13')
+            send(launcher, 'ok')
+            barrier(launcher, 'stopped 3')
+            check_payments(db)
+            send(launcher, 'ok')
+            barrier(launcher, 'exited 3')
+            db.stop()
+            db.start()
+            verify_receipts()
+            send(launcher, 'ok')
+            barrier(launcher, 'restored 14')
             send(launcher, 'ok')
         expect(launcher.wait(timeout=10), 0)
         check_payments(db)
@@ -63,7 +77,7 @@ def rehearse(launcher, db, market, police, purchase):
             expect(commit(db, owner, 4, 302, 'clock'), (1, 2, 302, 0, 100, 80, 1, 1))
             expect(commit(db, owner, 5, 602, 'clock'), (1, 2, 302, 602, 0, 80, 1, 1))
     print('One fill, one transfer, balances 91/44;',
-          'pilot resumed 2 -> 3, police 302/602' if police else 'two pilots resumed 2 -> 3, police 302/542')
+          'pilot resumed 2 -> 3, police 302/602' if police else 'two pilots resumed 2 -> 3 -> 4, police 302/542')
 
 
 if __name__ == '__main__':
