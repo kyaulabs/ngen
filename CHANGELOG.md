@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.58.0](https://github.com/kyaulabs/ngen/releases/tag/v0.58.0)
+
+#### 🚀 Features
+
+- **multiplayer:** Refuse checkpoint rollback after pilot admission ([9be7d87](https://github.com/kyaulabs/ngen/commit/9be7d87c15829c54af2ae2828d1148f06c14c60f))
+
+- **multiplayer:** Refuse checkpoint rollback after pilot admission (#332) ([c7cf9a3](https://github.com/kyaulabs/ngen/commit/c7cf9a33d26ae7342fe9bf4f7dd74934855d2488))
+
 ### [0.57.0](https://github.com/kyaulabs/ngen/releases/tag/v0.57.0)
 
 #### 🚀 Features
