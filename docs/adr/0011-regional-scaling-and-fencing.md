@@ -45,6 +45,17 @@ The owner accepts a visible stop for maintenance. Keep one authoritative process
 
 This avoids the need for a live handoff during a planned stop. It depends on exclusive startup, a surviving launcher and trusted storage. A new pilot lease does not fence database writers. This decision neither adopts the distributed proposal nor changes M13 entry.
 
+## Proposed recovery after server process loss
+
+For the [two-pilot loss target](../planning/simulation-network-persistence.md#server-process-loss), the owner selected full state in the surviving launcher for evaluation. Unlike a checkpoint plus an input log, this need not reproduce intermediate Jolt contacts. It costs a complete capture and transfer for each newly confirmed state. It does not replace the synchronized files used for planned maintenance.
+
+1. Capture one immutable [encounter record](../evidence/M6/contact-restart.md) on the owner thread after a complete change and before releasing any corresponding confirmation. Do not call terminal `stop()` during play. Protect the initial state, each confirmed shared step and any later confirmed action at the same tick. One record can cover both pilots' replies for the same state.
+2. Use a private channel bound to the authorized server. Allow one outstanding record. Bind source instance, strictly increasing publication number, completed tick and digest. Reject gaps, reordering, tick regression, overflow, wrong source or inconsistent bytes. The digest checks integrity, not identity.
+3. Validate the incoming record separately from the last accepted one. The launcher replaces the retained bytes and their trusted metadata together before acknowledging that exact publication. Only a matching acknowledgement permits the server to release the covered results. On failure or uncertainty, withhold confirmation and pause; never skip a publication to catch up.
+4. If the reply is lost, the launcher may hold a newer state than either pilot saw. Use the latest accepted state, not the last observed client reply. Confirm process exit, reconcile committed effects and verify the record under the same executable, runtime, field and roster before reopening with a fresh authority and leases. If coverage is uncertain, [stay offline](../evidence/M6/crash-refusal.md). Never use a consumed maintenance checkpoint as fallback.
+
+The [local timing screen](../evidence/M6/launcher-timing.md) found waits longer than a flight period. Do not adopt a blocking wait on the flight thread from this evidence. The next comparison should keep the confirmation rule but separate waiting from simulation, with bounded pending work and explicit pause on saturation. This proposal covers neither launcher nor machine loss and does not authorize implementation or change M10/M13 entry.
+
 ## Evidence
 
 See the [detailed specification and primary sources](../planning/simulation-network-persistence.md). This record contains a proposed NGEN decision, not a claim that its tests passed. Record accepted/rejected status, approver, revision and test evidence only after the stated gate.
