@@ -26,7 +26,7 @@ engine, game or MCP implementation.
 |---|---|
 | Last verified step | **56 — [M11-E #54](https://github.com/kyaulabs/ngen/issues/54)**: [distant nebula](../evidence/M11/distant-nebula.md) accepted on the X1. The contiguous sequence through [step 46](../evidence/M9/acceptance.md) remains complete. |
 | Release scope | [Game-only](../adr/0012-optional-currency-settlement.md#game-only-release-scope): keep the internal economy and exclude external deposits and withdrawals. M12 (57–61, including 57a) is deferred. |
-| Maintenance | The owner allows planned restarts. The [single-pilot checkpoint](../evidence/M6/pilot-restart.md) and [two-pilot shared contact restart](../evidence/M6/contact-restart.md) passed at reference scope. Both pilots [resumed twice](../evidence/M6/second-restart.md) using a new checkpoint after acting. This is not crash recovery after admission, a live game or an M10 transfer. |
+| Maintenance | The owner allows planned restarts. The [single-pilot checkpoint](../evidence/M6/pilot-restart.md) and [two-pilot shared contact restart](../evidence/M6/contact-restart.md) passed at reference scope. Both pilots [resumed twice](../evidence/M6/second-restart.md) using a new checkpoint after acting. When the active server died without a new checkpoint, the launcher [refused rollback](../evidence/M6/crash-refusal.md). This is not crash recovery, a live game or an M10 transfer. |
 | Next decision | No further implementation step is selected. M10 (47–51) and M11-A–D (52–55) remain deferred. M13 still requires M10. Revisit #45 only for an operational handoff need. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
@@ -393,6 +393,7 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | Launcher recovery | [Source loss rehearsal](../evidence/M6/launcher-recovery.md) | The launcher retained the verified checkpoint through source loss before writing or during retries. Digest-only loss blocked recovery. Both contacts, the attack and separate economic receipts survived a complete handoff. |
 | Startup retry | [Pre-admission interruption](../evidence/M6/startup-retry.md) | The launcher reaped instance 12 before restoring the same checkpoint as 13. Both pilots rejected controls marked 12. Combat and payments occurred once. |
 | Second planned restart | [Two stops in one encounter](../evidence/M6/second-restart.md) | After flight and defense at tick 3, instance 13 stopped. Instance 14 restored the new checkpoint. Both contacts, the pending hit and the separate payment receipts survived. |
+| Crash after admission | [Rollback refusal](../evidence/M6/crash-refusal.md) | After both pilots confirmed tick 3, instance 13 died without a new checkpoint. The launcher refused the intact tick-2 save and stayed offline. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658
