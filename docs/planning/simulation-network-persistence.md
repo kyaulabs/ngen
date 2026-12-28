@@ -104,20 +104,20 @@ World recovery needs explicit durability classes. Proposed initial targets: no a
 
 ### Server process loss
 
-The owner selected **zero lost confirmed ticks or effects** for the two-pilot reference when only the authoritative server process dies. The trusted launcher, host and storage survive. This is a target, not a guarantee. The [current rehearsal](../evidence/M6/crash-refusal.md) refuses rollback and stays offline. That is safe refusal, not recovery.
+The owner selected **zero lost confirmed ticks or effects** for the two-pilot reference when only the authoritative server process dies. The trusted launcher, host and storage survive. This is a target, not a guarantee. The [reference rehearsal](../evidence/M6/encounter-crash.md) recovered from a verified live record. Without that protection, the launcher [refuses rollback](../evidence/M6/crash-refusal.md) and stays offline. That is safe refusal, not recovery.
 
 Before the server releases an `applied` receipt, authoritative snapshot or confirmed combat result to **either** pilot, the shared encounter must be recoverable through the state that message represents. Do not wait for delivery or for both players to acknowledge it. Preserve both ships' motion, contact state, ordered combat actions, pending effects and police clocks. A tick alone cannot distinguish two actions at the same boundary. A later result at that tick needs the same protection before release.
 
 Local prediction may roll back. If recovery state cannot be secured, withhold confirmation. A missing reply does not undo a committed payment or destruction. Reconcile uncertain operations by their original IDs and arguments before reopening affected gameplay. Never replay a payment as a flight action.
 
-**Future acceptance drill:**
+**Reference acceptance drill:**
 
 1. Record confirmation order outside the server. In separate runs, kill it before the first tick-3 confirmation, between the two pilots' confirmations, after both, and after confirming the defense later at tick 3. The current fixture scripts defense on the server; a flight receipt alone does not confirm it.
 2. Verify exit, start one replacement and reauthenticate with fresh leases. Reject old controls. Compare both ships and subsequent contact impulses with uninterrupted flight. Require every confirmed effect exactly once, even if only one pilot received a reply.
 3. After confirmed defense, require pilot hulls 80/80 and bystander hull 100. Check one collateral hit at tick 4, two crimes, police arrival at 302 and attacker loss at 542 as in the [planned restart](../evidence/M6/second-restart.md). Retry committed fill 711 and transfer 712 after a lost reply. Require the original receipts, two journal entries and balances 91/44.
 4. With missing or conflicting evidence, require closed admission. Count this as refusal, not a successful restore. Measure confirmation delay and downtime separately.
 
-No storage mechanism or recovery deadline is selected here. The [proposed 60-minute M13 target](https://github.com/kyaulabs/ngen/issues/63) concerns service restoration, not allowable progress loss. Host loss, distributed ownership and implementation remain separate decisions.
+The reference uses launcher memory, not a selected production recovery mechanism or deadline. The [proposed 60-minute M13 target](https://github.com/kyaulabs/ngen/issues/63) concerns service restoration, not allowable progress loss. Host loss, distributed ownership and production adoption remain separate decisions.
 
 ## Regional time dilation and distributed ownership
 

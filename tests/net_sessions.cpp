@@ -6,6 +6,7 @@
 #include "security/encounter.hpp"
 #include "server/pilot_server.hpp"
 void encounter_restart(bool maintenance);
+void encounter_recovery(bool database);
 #endif
 #include <algorithm>
 #include <array>
@@ -1130,6 +1131,11 @@ unsigned parse_number(std::string_view text) {
 
 int main(int argc, char **argv) try {
 #if defined(NGEN_NET_PILOT_TEST)
+    if (argc == 2 && (std::string_view{argv[1]} == "--recovery" ||
+                      std::string_view{argv[1]} == "--recovery-ledger")) {
+        encounter_recovery(std::string_view{argv[1]} == "--recovery-ledger");
+        return 0;
+    }
     if (argc == 2 && std::string_view{argv[1]} == "--encounter-maintenance") {
         encounter_restart(true);
         return 0;
