@@ -1,4 +1,27 @@
 ## 📜 Changelog
+### [0.59.0](https://github.com/kyaulabs/ngen/releases/tag/v0.59.0)
+
+#### 📝 Documentation
+
+- **multiplayer:** Define the server process loss target ([7303be2](https://github.com/kyaulabs/ngen/commit/7303be226c53cbf493fb2722a3fe2c485f38fd36))
+
+- **multiplayer:** Define the server process loss target (#335) ([3145667](https://github.com/kyaulabs/ngen/commit/3145667ec8880645e5a67fbcbd0205fd95a4184a))
+
+- **multiplayer:** Measure launcher retention before confirmation ([265315f](https://github.com/kyaulabs/ngen/commit/265315ffc51235d95ae0606209f1f96a7e215a7b))
+
+- **multiplayer:** Measure launcher retention before confirmation (#336) ([1f210bd](https://github.com/kyaulabs/ngen/commit/1f210bd3382a1d0d20d7d42488cb8ee87de1b306))
+
+- **multiplayer:** Compare flight and confirmation deadlines ([680ee85](https://github.com/kyaulabs/ngen/commit/680ee8596b9f569188786fdf3ab970826833f7f3))
+
+- **multiplayer:** Compare flight and confirmation deadlines (#337) ([c077e0c](https://github.com/kyaulabs/ngen/commit/c077e0cddcd8ad86e28f94bb6dfe0bfa3a90fe4b))
+
+
+#### 🚀 Features
+
+- **multiplayer:** Recover a live encounter after server process loss ([f4c1d42](https://github.com/kyaulabs/ngen/commit/f4c1d4248be9fcb54ba41275600dc777d6c3d219))
+
+- **multiplayer:** Recover a live encounter after server process loss (#338) ([7f5bc33](https://github.com/kyaulabs/ngen/commit/7f5bc33107cc8bb2570c1b0a74acc3f135c46184))
+
 ### [0.58.0](https://github.com/kyaulabs/ngen/releases/tag/v0.58.0)
 
 #### 🚀 Features

@@ -1,4 +1,5 @@
 #include "encounter_handoff.hpp"
+#include "encounter_retention.hpp"
 #include "sdk_consumer/maintenance.hpp"
 #include "server/encounter_authority.hpp"
 #include <catch2/catch_test_macros.hpp>
@@ -52,6 +53,91 @@ TEST_CASE("both pilots and the pending chain resume at one completed tick", "[en
     accepted(owner->step());
     CHECK(reopened.health().bystander.hull == 80);
     CHECK(reopened.crimes().size() == 2);
+}
+
+TEST_CASE("retaining flight does not retire control or absorb a later action", "[live-cut]") {
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    const auto state = accepted(owner->grant(player));
+    const auto flight = accepted(owner->capture());
+    REQUIRE(accepted(owner->act(player, state.lease, state.tick, shot)) ==
+            security::Verdict::crime);
+    const auto attack = accepted(owner->capture());
+    REQUIRE(attack.digest != flight.digest);
+    const pilot::Input input{state.lease, {2}, 1, {1}};
+    REQUIRE_FALSE(owner->submit(player, accepted(pilot::encode(input))));
+    REQUIRE(accepted(owner->step())[0].receipt == pilot::Receipt{{2}, 1, pilot::Verdict::applied});
+    const auto restore = [&](const EncounterAuthority::Cut &cut) {
+        return accepted(
+            EncounterAuthority::restore(seats, {12}, state.tick, cut.digest, cut.bytes));
+    };
+    REQUIRE(restore(flight)->encounter().crimes().empty());
+    auto armed = restore(attack);
+    REQUIRE(armed->encounter().crimes().size() == 1);
+    accepted(armed->step());
+    REQUIRE(armed->encounter().health().rival.hull == 80);
+    accepted(owner->stop());
+    CHECK(std::get<Error>(owner->capture()) == Error::closed);
+}
+
+TEST_CASE("one pending shot fills the queue before another step can run", "[live-cut]") {
+    using namespace ngen::test::loopback;
+    Child launcher([](int fd) {
+        const auto flight = receive_value<Publication>(fd);
+        check(receive_value<char>(fd) == 'f' && !control_ready(fd), "more than one in flight");
+        check(send_value(fd, flight.ticket), "flight reply");
+        const auto attack = receive_value<Publication>(fd);
+        check(attack.ticket.tick == flight.ticket.tick &&
+                  attack.ticket.digest != flight.ticket.digest &&
+                  attack.ticket.serial == flight.ticket.serial + 1 && send_value(fd, attack.ticket),
+              "missing distinct same-tick publication");
+    });
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    const auto state = accepted(owner->grant(player));
+    Retention queue(launcher.channel, *owner, {11});
+    const auto step = [&] { return accepted(owner->step()); };
+    REQUIRE(queue.stage(step));
+    REQUIRE(queue.stage([&] { return accepted(owner->act(player, state.lease, {2}, shot)); }));
+    REQUIRE_FALSE(queue.stage(step));
+    REQUIRE(owner->encounter().boundary().tick == Tick{2});
+    REQUIRE(send_value(launcher.channel, 'f'));
+    const auto updates = std::get<EncounterAuthority::Updates>(queue.release());
+    const auto &snapshot = updates[0].snapshot;
+    if (snapshot)
+        REQUIRE(snapshot->tick == Tick{2});
+    else
+        FAIL("flight publication lost its snapshot");
+    REQUIRE(std::get<security::Verdict>(queue.release()) == security::Verdict::crime);
+    launcher.join(3s);
+}
+
+TEST_CASE("a stale or missing reply closes confirmation even if a correct reply follows",
+          "[live-cut]") {
+    using namespace ngen::test::loopback;
+    enum class Fault : std::uint8_t { lost, stale, digest };
+    const auto fault = GENERATE(Fault::lost, Fault::stale, Fault::digest);
+    Child launcher([fault](int fd) {
+        const auto before = receive_value<Publication>(fd);
+        check(send_value(fd, before.ticket), "initial reply");
+        const auto attack = receive_value<Publication>(fd);
+        if (fault == Fault::lost)
+            return;
+        auto reply = before.ticket;
+        if (fault == Fault::digest)
+            reply.serial = attack.ticket.serial;
+        check(send_value(fd, reply) && send_value(fd, attack.ticket), "shot replies");
+    });
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    const auto state = accepted(owner->grant(player));
+    Retention queue(launcher.channel, *owner, {11});
+    REQUIRE(queue.stage([] { return std::monostate{}; }));
+    REQUIRE(std::holds_alternative<std::monostate>(queue.release()));
+    REQUIRE(
+        queue.stage([&] { return accepted(owner->act(player, state.lease, state.tick, shot)); }));
+    launcher.join(3s);
+    REQUIRE_THROWS_AS(queue.release(), std::runtime_error);
+    REQUIRE_THROWS_AS(queue.release(), std::runtime_error);
+    REQUIRE_THROWS_AS(queue.stage([&] { return accepted(owner->step()); }), std::runtime_error);
+    REQUIRE(owner->encounter().boundary().tick == state.tick);
 }
 
 TEST_CASE("a different valid save at the same tick cannot erase accepted aggression",
