@@ -174,6 +174,18 @@ Result<EncounterAuthority::Cut> EncounterAuthority::stop() {
     closed_ = true;
     for (auto &pilot : pilots_)
         pilot.clear();
+    return record();
+}
+
+Result<EncounterAuthority::Cut> EncounterAuthority::capture() const {
+    if (thread_ != std::this_thread::get_id())
+        return Error::order;
+    if (closed_)
+        return Error::closed;
+    return record();
+}
+
+Result<EncounterAuthority::Cut> EncounterAuthority::record() const {
     const auto tick = game_.boundary().tick;
     if (tick.value == UINT64_MAX || instance_.value == UINT64_MAX)
         return Error::overflow;

@@ -1,6 +1,6 @@
 # Waiting for the launcher before confirming flight
 
-**Do not put the synchronous wait on the flight thread yet.** In a local experiment, retaining a complete encounter in a second process added 0.208 ms to median server readiness, but four post-capture publication round trips took longer than the 16.667 ms flight period. The [proposed design](../../adr/0011-regional-scaling-and-fencing.md#proposed-recovery-after-server-process-loss) requires recoverable state before confirmation, not a particular scheduling strategy. The [crash recovery drill](../../planning/simulation-network-persistence.md#server-process-loss) has not run.
+**Do not put the synchronous wait on the flight thread yet.** In a local experiment, retaining a complete encounter in a second process added 0.208 ms to median server readiness, but four post-capture publication round trips took longer than the 16.667 ms flight period. The [proposed design](../../adr/0011-regional-scaling-and-fencing.md#proposed-recovery-after-server-process-loss) requires recoverable state before confirmation, not a particular scheduling strategy. The later [crash recovery drill](encounter-crash.md) used bounded asynchronous retention.
 
 ## Results
 

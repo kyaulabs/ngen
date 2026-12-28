@@ -31,6 +31,9 @@ class EncounterAuthority {
 
     [[nodiscard]] static Result<std::unique_ptr<EncounterAuthority>>
     create(Seats seats, AuthorityInstance instance, EncounterField field = {});
+    // Owner-thread copy at a completed boundary. Does not retire control or
+    // authorize confirmation: the trusted launcher must retain it first.
+    [[nodiscard]] Result<Cut> capture() const;
     // Terminal. Keep the completed tick and latest digest in trusted launcher
     // state, independent of the bytes. Retain the cut until storage confirms it.
     [[nodiscard]] Result<Cut> stop();
@@ -71,6 +74,7 @@ class EncounterAuthority {
         unsigned char actor{};
         security::Action action;
     };
+    [[nodiscard]] Result<Cut> record() const;
     [[nodiscard]] std::size_t index(net::Peer peer) const;
     [[nodiscard]] bool replay(std::span<const unsigned char> history, Tick tick);
     void retire_losses(Updates *updates = nullptr);

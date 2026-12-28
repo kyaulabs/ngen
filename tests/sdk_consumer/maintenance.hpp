@@ -196,12 +196,14 @@ template <class Host> void restart_servers(Endpoint endpoint, Host host) {
 }
 
 // Optional external rehearsal, not part of the SDK protocol.
-inline void barrier(const char *message) {
+inline void barrier(const char *message, std::chrono::seconds timeout = 4s) {
     std::puts(message);
     std::fflush(stdout);
     pollfd ready{STDIN_FILENO, POLLIN, 0};
     std::array<char, 3> answer{};
-    check(poll(&ready, 1, 4000) == 1 && read(STDIN_FILENO, answer.data(), answer.size()) == 3 &&
+    const auto limit = std::chrono::duration_cast<std::chrono::milliseconds>(timeout);
+    check(poll(&ready, 1, static_cast<int>(limit.count())) == 1 &&
+              read(STDIN_FILENO, answer.data(), answer.size()) == 3 &&
               std::string_view{answer.data(), answer.size()} == "ok\n",
           "maintenance barrier refused");
 }
