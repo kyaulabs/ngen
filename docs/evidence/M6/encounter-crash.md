@@ -40,6 +40,19 @@ In the [isolated transport build](pilot-restart.md#reproduce), run `net_recovery
 
 The queue, interruption barriers, marker and replacement policy are test fixtures. This is not a live game service, cross-build save, launcher or host recovery, or M10/M13 acceptance. The installed SDK and pilot protocol are unchanged.
 
+## Defense still queued on the server
+
+Two additional `net_recovery` runs stopped at **11:4**. The launcher held tick-3 flight without replying. The server staged the rival's defense in its second slot, saw the attacker's hull fall to 80 and refused another step. Neither pilot received a result during a 100 ms check. The launcher received no defense record or send report before it reaped the server.
+
+Both runs restored hulls **100/80/100** at tick 3. The original projectile still hit the bystander once at tick 4, and police arrived at 302. Only the rival's fresh scripted choice after rejoining changed the outcome:
+
+| Choice | Attacker hull at tick 4 | Attacker lost at tick | Both readmitted (ms) |
+|---|---:|---:|---:|
+| Defend again | 80 | 542 | 72.488 |
+| Hold fire | 100 | 602 | 73.836 |
+
+These are individual local Linux Release observations on 2026-12-29 UTC. Unlike a lost reply for **11:5**, a defense held only by the old server did not survive. Neither case changes the pilot protocol or tests database recovery.
+
 ## Two consecutive losses
 
 The [extended rehearsal](../../../tests/encounter_loopback.cpp) keeps the six single-crash cases and kills the first replacement in a separate run. Both pilots stayed in the same encounter. The launcher verified each `SIGKILL` with `waitpid` before starting the next authority.
