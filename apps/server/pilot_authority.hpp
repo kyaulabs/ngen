@@ -36,6 +36,13 @@ class PilotControl {
     [[nodiscard]] bool controls(net::Peer peer, pilot::Lease lease) const;
     [[nodiscard]] std::optional<pilot::Receipt> submit(net::Peer peer, Tick tick,
                                                        std::span<const unsigned char> frame);
+    struct History {
+        pilot::Lease lease{}; // Version zero means this seat has never been granted.
+        bool active{};
+        std::optional<pilot::Input> applied;
+    };
+    [[nodiscard]] History history() const;
+    [[nodiscard]] bool has_pending() const;
     [[nodiscard]] flight::Pilot intent(Tick tick) const;
     [[nodiscard]] PilotTick complete(const physics::BodyState &body);
     [[nodiscard]] std::optional<pilot::Snapshot> snapshot(const physics::BodyState &body) const;
@@ -43,7 +50,8 @@ class PilotControl {
   private:
     [[nodiscard]] pilot::Snapshot publish(const physics::BodyState &body) const;
     net::Peer peer_{};
-    std::uint64_t lease_version_{}, applied_{};
+    std::uint64_t lease_version_{};
+    pilot::Input applied_{};
     const InputWindow window_;
     std::array<std::optional<pilot::Input>, InputWindow::capacity> pending_{};
 };

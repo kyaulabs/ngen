@@ -271,6 +271,14 @@ jobs:
               exit 1
             fi
           done
+      - name: Prepare private PostgreSQL for persistence and encounter snapshots
+        if: matrix.suite == 'persistence' || matrix.suite == 'transport'
+        run: |
+          if [[ ! -x "$RUNNER_TEMP/ngen-postgres/prefix/bin/postgres" ]]; then
+            sudo apt-get install -y bison flex
+            sh tools/prepare_postgres.sh "$RUNNER_TEMP/ngen-postgres"
+          fi
+          "$RUNNER_TEMP/ngen-postgres/prefix/bin/postgres" --version
       - name: Verify authenticated loopback and relocated Multiplayer SDK
         if: matrix.suite == 'transport'
         run: |
@@ -285,22 +293,23 @@ jobs:
           cmake --preset transport-release -DNGEN_INSTALL_SDK=ON \
             -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=TRUE -DCMAKE_DISABLE_FIND_PACKAGE_Vulkan=TRUE
           cmake --build --preset transport-release --target ngen_simulation ngen_multiplayer_sdk \
-            net_sessions_tests dev_issuer_tests flight_protocol_tests pilot_authority_tests pilot_prediction_tests replication_tests fleet_tests fleet_soak
+            net_sessions_tests dev_issuer_tests flight_protocol_tests pilot_authority_tests region_snapshot_probe pilot_prediction_tests replication_tests fleet_tests fleet_soak
           sudo unshare --net -- sh -eu -c '
             ip link set lo up
-            runuser -u "$1" -- "$2" --preset transport-release -R "^(net_sessions|net_recovery|net_adverse_smoke|net_security_smoke|dev_issuer|flight_protocol|pilot_authority|pilot_prediction|replication|fleet|fleet_soak_smoke)$" --output-on-failure --no-tests=error
+            runuser -u "$1" -- "$2" --preset transport-release -R "^(net_sessions|net_recovery|net_adverse_smoke|net_security_smoke|dev_issuer|flight_protocol|pilot_authority|region_motion|pilot_prediction|replication|fleet|fleet_soak_smoke)$" --output-on-failure --no-tests=error
             exec runuser -u "$1" -- env "PATH=$3" python3 tests/sdk_consumer.py build/transport-release release --flight --multiplayer
           ' sh "$(id -un)" "$(command -v ctest)" "$PATH"
+      - name: Recover the committed encounter after the source exits
+        if: matrix.suite == 'transport'
+        run: |
+          sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
+            "$(command -v python3)" -B tests/region_snapshot.py "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
+              server/persistence/migrations build/transport-release/region_snapshot_probe
       - name: Verify durable transactions and portable restore on private PostgreSQL
         if: matrix.suite == 'persistence'
         run: |
           # Build the three native probes here rather than trusting another job's executables.
           cmake --build --preset flight-release --target factory_activation_probe police_probe faction_rule_probe
-          sudo apt-get install -y bison flex
-          if [[ ! -x "$RUNNER_TEMP/ngen-postgres/prefix/bin/postgres" ]]; then
-            sh tools/prepare_postgres.sh "$RUNNER_TEMP/ngen-postgres"
-          fi
-          "$RUNNER_TEMP/ngen-postgres/prefix/bin/postgres" --version
           conan install . -pr:h profiles/ci-linux-clang -pr:h profiles/persistence -pr:b profiles/ci-linux-clang \
             -s:h build_type=Release -s:b build_type=Release -o '&:persistence=True' \
             --lockfile conan-persistence.lock --build=missing -c tools.build:jobs=2 -of build/persistence-release
@@ -308,7 +317,7 @@ jobs:
           cmake --build --preset persistence-release --target durable_transfer_probe economy_worker_tests economy_latency_probe
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
             "$(command -v ctest)" --preset persistence-release \
-              -R '^(durable_transfer|portable_recovery|durable_property|sector_contest|durable_market|offline_manufacturing|market_recovery|durable_wrecks|region_fence|economy_pitr|economy_corpus_smoke|economy_faults|economy_worker|economy_latency_smoke)$'
+              -R '^(durable_transfer|portable_recovery|durable_property|sector_contest|durable_market|offline_manufacturing|market_recovery|durable_wrecks|region_fence|region_snapshot|economy_pitr|economy_corpus_smoke|economy_faults|economy_worker|economy_latency_smoke)$'
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
             "$(command -v python3)" -B tests/factory_activation.py build/flight-release/factory_activation_probe \
               build/persistence-release/durable_transfer_probe "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
