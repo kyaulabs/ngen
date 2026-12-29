@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.62.0](https://github.com/kyaulabs/ngen/releases/tag/v0.62.0)
+
+#### 🚀 Features
+
+- **server:** Publish a durable two-pilot region snapshot ([cc26cb0](https://github.com/kyaulabs/ngen/commit/cc26cb08ef6d8d457ea0002296b7c0ec88ceda4c))
+
+- **server:** Publish a durable two-pilot region snapshot (#348) ([fa4dfde](https://github.com/kyaulabs/ngen/commit/fa4dfde5bab67bde9f1999f289561e935af58a32))
+
 ### [0.61.0](https://github.com/kyaulabs/ngen/releases/tag/v0.61.0)
 
 #### 🚀 Features
