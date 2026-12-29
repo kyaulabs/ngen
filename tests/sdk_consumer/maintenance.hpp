@@ -54,8 +54,8 @@ inline void sign_request(const dev::Issuer &issuer, int fd, dev::Subject subject
 }
 
 inline std::unique_ptr<net::Client> connect_client(const net::Credentials &credentials,
-                                                   std::uint16_t port) {
-    auto client = value(net::Client::connect(credentials, port, 4), "client creation failed");
+                                                   std::uint16_t port, std::uint64_t server = 4) {
+    auto client = value(net::Client::connect(credentials, port, server), "client creation failed");
     const auto end = std::chrono::steady_clock::now() + 3s;
     while (std::chrono::steady_clock::now() < end) {
         const auto status = client->poll();

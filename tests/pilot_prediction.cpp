@@ -1,4 +1,6 @@
 #include "client/prediction/pilot.hpp"
+#include "client/region_route.hpp"
+#include "net/replication/channel.hpp"
 #include "server/pilot_authority.hpp"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
@@ -13,6 +15,8 @@ using namespace ngen;
 using client::PilotPrediction;
 using server::PilotAuthority;
 namespace pilot = net::pilot;
+namespace rep = net::replication;
+using ViewReply = Result<rep::Feedback>;
 
 namespace {
 constexpr net::Peer peer{1, 1};
@@ -237,6 +241,106 @@ TEST_CASE("a server tick ahead of prediction restores the full native motion wit
     CHECK(fixture.client->predicted() == ahead);
     REQUIRE_FALSE(fixture.forward(fixture.predict(spinning)));
     CHECK(fixture.client->predicted().position_metres == fixture.step().position_metres);
+}
+
+TEST_CASE("a regional pause stops prediction until the next owner is admitted", "[route]") {
+    Fixture fixture;
+    client::RegionRoute route({.region = 7, .vessel = 5});
+    const client::RegionOwner north{7, 1, 4, 42, {1}};
+    rep::Sender source({5, 1000});
+    const std::array world{rep::Candidate{5, {}}};
+    const auto base = std::get<rep::Frame>(source.publish({1}, world));
+    const auto admit = [&](client::RegionOwner owner, const pilot::Snapshot &state) {
+        return route.admit(owner, state, base.bytes());
+    };
+    REQUIRE(std::holds_alternative<rep::Feedback>(admit(north, fixture.initial)));
+    const auto first = std::get<pilot::Input>(route.predict(thrust));
+    REQUIRE(first.tick == Tick{2});
+    route.pause();
+    CHECK(route.predict(thrust) == Result<pilot::Input>{Error::closed});
+    CHECK(admit(north, fixture.initial) == ViewReply{Error::stale});
+    auto fresh = fixture.initial;
+    fresh.lease.authority = 43;
+    const client::RegionOwner south{7, 2, 5, 43, {1}};
+    CHECK(admit({7, 1, 5, 43, {1}}, fresh) == ViewReply{Error::stale});
+    CHECK(admit({7, 2, 4, 42, {1}}, fixture.initial) == ViewReply{Error::stale});
+    CHECK(admit(south, fixture.initial) == ViewReply{Error::invalid});
+    auto swapped = fresh;
+    swapped.lease.vessel = 6;
+    CHECK(admit(south, swapped) == ViewReply{Error::invalid});
+    REQUIRE(std::holds_alternative<rep::Feedback>(admit(south, fresh)));
+    const auto next = std::get<pilot::Input>(route.predict(thrust));
+    CHECK(next.tick == Tick{2});
+    CHECK(next.sequence == 1);
+    CHECK(next.lease == fresh.lease);
+}
+
+TEST_CASE("only confirmed flight from the pinned server sets the handoff floor", "[route]") {
+    Fixture fixture;
+    client::RegionRoute route({.region = 7, .vessel = 5});
+    const client::RegionOwner north{7, 1, 4, 42, {1}};
+    rep::Sender sender({5, 1000});
+    const std::array world{rep::Candidate{5, {}}};
+    const auto base = std::get<rep::Frame>(sender.publish({1}, world));
+    REQUIRE(
+        std::holds_alternative<rep::Feedback>(route.admit(north, fixture.initial, base.bytes())));
+    auto other = north;
+    other.server = 5;
+    CHECK_FALSE(route.current(other));
+    SECTION("motion before receipt") {
+        const auto update = fixture.step();
+        CHECK(std::get<Error>(route.reconcile(other, update)) == Error::stale);
+        REQUIRE(std::holds_alternative<client::Correction>(route.reconcile(north, update)));
+    }
+    SECTION("receipt before motion") {
+        const auto command = std::get<pilot::Input>(route.predict(thrust));
+        REQUIRE_FALSE(fixture.forward(command));
+        (void)fixture.step();
+        if (!fixture.receipt)
+            FAIL("expected a flight receipt");
+        CHECK_FALSE(route.confirm(other, *fixture.receipt, command));
+        REQUIRE(route.confirm(north, *fixture.receipt, command));
+    }
+    route.pause();
+    auto rollback = fixture.initial;
+    rollback.lease.authority = 43;
+    CHECK(route.admit({7, 2, 4, 43, {1}}, rollback, base.bytes()) == ViewReply{Error::stale});
+}
+
+TEST_CASE("an old connection cannot replace a regional view while the pilot reconnects",
+          "[route]") {
+    Fixture fixture;
+    const client::RegionOwner north{7, 1, 4, 42, {1}};
+    const client::RegionOwner south{7, 2, 5, 43, {2}};
+    client::RegionRoute route({.region = 7, .vessel = 5});
+    rep::Sender source({5, 1000});
+    std::array world{rep::Candidate{5, {}}, rep::Candidate{6, {50, 0, 0}}};
+    const auto base = std::get<rep::Frame>(source.publish({1}, world));
+    const auto ack = std::get<rep::Feedback>(route.admit(north, fixture.initial, base.bytes()));
+    REQUIRE(std::holds_alternative<std::monostate>(source.feedback(rep::encode(ack))));
+    world[1].position_mm[0] = 90;
+    const auto delayed = std::get<rep::Frame>(source.publish({2}, world));
+    route.pause();
+    CHECK(route.apply(north, delayed.bytes()) == ViewReply{Error::stale});
+    CHECK(route.view().items[1].position_mm[0] == 50);
+    auto fresh = fixture.initial;
+    fresh.tick = south.cut;
+    fresh.lease.authority = south.instance;
+    CHECK(route.admit(south, fresh, delayed.bytes()) == ViewReply{Error::stale});
+    CHECK_FALSE(route.current(south));
+    CHECK(route.view().items[1].position_mm[0] == 50);
+    rep::Sender destination({5, 1000});
+    world[1].position_mm[0] = 120;
+    const auto full = std::get<rep::Frame>(destination.publish({2}, world));
+    REQUIRE(route.admit(south, fresh, full.bytes()) ==
+            ViewReply{rep::Feedback{{2}, rep::Response::applied}});
+    const auto late = std::get<rep::Frame>(source.publish({3}, world));
+    CHECK(route.apply(north, late.bytes()) == ViewReply{Error::stale});
+    CHECK(route.view().items[1].position_mm[0] == 120);
+    route.pause();
+    auto rollback = fixture.initial;
+    rollback.lease.authority = 44;
+    CHECK(route.admit({7, 3, 4, 44, {1}}, rollback, base.bytes()) == ViewReply{Error::stale});
 }
 
 TEST_CASE("deterministic delivery faults converge in free flight and against native wall contact") {

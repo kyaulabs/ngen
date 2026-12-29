@@ -132,7 +132,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang-format-18
           clang-format-18 --dry-run --Werror engine/world/coordinates/*pp tools/project_template/*.cpp engine/core/*pp engine/jobs/*pp engine/simulation/*pp engine/script/*pp engine/physics/*pp engine/audio/*pp engine/render/*pp engine/assets/*pp engine/tools/*pp tests/*.cpp tests/*.hpp apps/sim_harness/*.cpp apps/quest_survey/*.cpp apps/render_probe/*.cpp apps/resource_probe/*.cpp apps/probe/*pp apps/asset_probe/*.cpp apps/scene_probe/*.cpp apps/scene_workload/*pp apps/inspector_probe/*.cpp apps/flight_demo/*pp game/flight/*pp game/economy/*pp game/mining/*pp game/combat/*pp game/lifecycle/*pp game/docking/*pp game/quests/*pp recipes/joltphysics/test_package/*.cpp tools/assetc/*pp tools/gpu_memory/*pp
-          clang-format-18 --dry-run --Werror samples/docking/main.cpp sdk/navigation/*pp sdk/net/*pp tests/sdk_consumer/{flight,multiplayer}.cpp tests/sdk_consumer/*hpp apps/quest_survey/console.hpp apps/server/*pp engine/net/transport/*pp engine/net/dev/*pp engine/net/protocol/*pp engine/net/replication/*pp game/client/prediction/*pp recipes/gamenetworkingsockets/test_package/*.cpp
+          clang-format-18 --dry-run --Werror samples/docking/main.cpp sdk/navigation/*pp sdk/net/*pp tests/sdk_consumer/{flight,multiplayer}.cpp tests/sdk_consumer/*hpp apps/quest_survey/console.hpp apps/server/*pp engine/net/transport/*pp engine/net/dev/*pp engine/net/protocol/*pp engine/net/replication/*pp game/client/region_route.hpp game/client/prediction/*pp recipes/gamenetworkingsockets/test_package/*.cpp
           clang-format-18 --dry-run --Werror game/factions/*pp game/security/*pp benchmarks/fleet/*pp server/persistence/*pp
 
   cpu:
@@ -308,6 +308,14 @@ jobs:
           sudo unshare --net -- runuser -u "$(id -un)" -- env "PATH=$PATH" \
             "$(command -v python3)" -B tests/region_handoff.py "$RUNNER_TEMP/ngen-postgres/prefix/bin" \
               server/persistence/migrations build/transport-release/region_snapshot_probe
+      - name: Reconnect both pilots to the committed owner
+        if: matrix.suite == 'transport'
+        run: |
+          sudo unshare --net -- sh -eu -c '
+            ip link set lo up
+            exec runuser -u "$1" -- env "PATH=$2" python3 -B tests/region_handoff.py "$3" \
+              server/persistence/migrations build/transport-release/region_snapshot_probe --routing
+          ' sh "$(id -un)" "$PATH" "$RUNNER_TEMP/ngen-postgres/prefix/bin"
       - name: Verify durable transactions and portable restore on private PostgreSQL
         if: matrix.suite == 'persistence'
         run: |

@@ -166,17 +166,43 @@ def prepared(probe):
         yield child
 
 
+def publish_cut(db, north, source):
+    digest = read_exact(source, 32)
+    payload = read_exact(source, 8802)
+    expect(sha256(payload).digest(), digest)
+    expect(run(*north, '-c', publish(payload, digest)), 'stored')
+    expect(db.query(RECEIPT), f'7|1|81|3|{digest.hex()}')
+    return digest
+
+
+def route(db, migrations, probe, move):
+    _, north, _, coordinator = prepare(db, migrations)
+    writer = 'south' if move else 'north'
+    with process(probe, '--route') as launcher:
+        digest = publish_cut(db, north, launcher)
+        restore(db, launcher, digest)
+        expect(read_exact(launcher, 1), b'L')
+        with session(coordinator) as transaction:
+            send(transaction, 'BEGIN; ' + decide(digest, move) + ';')
+            expect(line(transaction), 'destination' if move else 'source')
+            expect(db.query(OWNER), 'north|1')
+            # Reconnect requests arrive during the decision. Neither pilot
+            # may advance or receive a new route on an uncommitted result.
+            launcher.stdin.write(b'P')
+            launcher.stdin.flush()
+            expect(read_exact(launcher, 1), b'P')
+            send(transaction, 'COMMIT; SELECT 1;')
+            expect(line(transaction), '1')
+        resume(db, launcher, writer, digest)
+        print(f'{writer}/2: both pilots reconnected directly, vessels 42/43, tick 4')
+
+
 def rehearse(db, migrations, probe, scenario):
     fleet, north, south, coordinator = prepare(db, migrations)
     with prepared(probe) as destination, process(probe, '--source') as source:
-        digest = read_exact(source, 32)
-        payload = read_exact(source, 8802)
-        expect(sha256(payload).digest(), digest)
-        expect(run(*north, '-c', publish(payload, digest)), 'stored')
-        expect(db.query(RECEIPT), f'7|1|81|3|{digest.hex()}')
+        digest = publish_cut(db, north, source)
         source.stdin.write(digest)
         source.stdin.flush()
-        del payload
         restore(db, destination, digest)
         expect(read_exact(destination, 1), b'L')
         expect(db.query(OWNER), 'north|1')
@@ -223,23 +249,25 @@ def rehearse(db, migrations, probe, scenario):
         print(f'{scenario}: {db.query(OWNER)} resumed tick 4, one deposit')
 
 
-def exercise(pg_bin, migrations, *native):
+def exercise(pg_bin, migrations, check, *args):
     with tempfile.TemporaryDirectory(prefix='ngen-handoff-', dir='/tmp') as scratch:
         db = Fixture(Path(scratch), None, pg_bin, migrations / '001_ledger.sql')
         db.start()
         try:
-            if native:
-                rehearse(db, migrations, *native)
-            else:
-                verify(db, migrations)
+            check(db, migrations, *args)
         finally:
             db.stop()
 
 
 if __name__ == '__main__':
-    pg_bin, migrations, *native = map(Path, sys.argv[1:])
-    if native:
+    pg_bin, migrations = map(Path, sys.argv[1:3])
+    if len(sys.argv) == 5 and sys.argv[4] == '--routing':
+        for move in (True, False):
+            exercise(pg_bin, migrations, route, Path(sys.argv[3]), move)
+    elif len(sys.argv) == 4:
         for case in ('abort', 'move', 'source lost before commit', 'destination lost after commit'):
-            exercise(pg_bin, migrations, *native, case)
+            exercise(pg_bin, migrations, rehearse, Path(sys.argv[3]), case)
+    elif len(sys.argv) == 3:
+        exercise(pg_bin, migrations, verify)
     else:
-        exercise(pg_bin, migrations)
+        raise SystemExit('usage: region_handoff.py PG_BIN MIGRATIONS [PROBE [--routing]]')

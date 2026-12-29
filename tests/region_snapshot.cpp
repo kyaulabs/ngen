@@ -1,20 +1,13 @@
 #include "net/protocol/pilot_bytes.hpp"
+#include "region_probe.hpp"
 #include "sdk_consumer/maintenance.hpp"
-#include "server/encounter_authority.hpp"
 #include <cstdio>
 
-namespace {
-using namespace ngen;
-using test::loopback::check;
-using test::loopback::value;
-using Authority = server::EncounterAuthority;
+namespace ngen::test::region {
+using loopback::check;
+using loopback::value;
 namespace pilot = net::pilot;
-constexpr Authority::Transfer transfer{7, 1, 81};
-constexpr Authority::Seats seats{{{1, 42}, {3, 43}}};
 constexpr std::array peers{net::Peer{1, 17}, net::Peer{3, 23}};
-constexpr std::array wall{physics::Box{.position_metres = {3.0805, 0, 0}, .dynamic = false}};
-constexpr server::EncounterField field{{{{-4.1605, 0, 0}, {}}}, wall};
-constexpr Authority::Contacts pressed{true, {false, true}};
 
 pilot::Input drive(std::size_t i, Tick tick) {
     return {{11, peers[i].admission, seats[i].vessel},
@@ -135,6 +128,27 @@ void report(char phase) {
     check(std::fputc(phase, stdout) != EOF && std::fflush(stdout) == 0, "phase report");
 }
 
+void publish(const Authority::Migration &saved) {
+    for (const auto bytes : {std::span<const unsigned char>{saved.digest},
+                             std::span<const unsigned char>{saved.bytes}})
+        check(std::fwrite(bytes.data(), 1, bytes.size(), stdout) == bytes.size(), "publish");
+    check(std::fflush(stdout) == 0, "flush");
+}
+
+unsigned char decision(const Authority::Digest &expected) {
+    std::array<unsigned char, 9> grant{};
+    Authority::Digest digest{};
+    read_exact(grant);
+    read_exact(digest);
+    pilot::detail::Reader in(grant);
+    const auto writer = in.byte();
+    check((writer == 'n' || writer == 's') && in.read<std::uint64_t>() == transfer.epoch + 1 &&
+              digest == expected,
+          "wrong owner, epoch or snapshot");
+    check(std::fgetc(stdin) == EOF && !std::ferror(stdin), "extra grant bytes");
+    return writer;
+}
+
 // One prepared transfer. The coordinator binds each private pipe to one role.
 void resume(const Authority::Migration &saved, unsigned char writer,
             server::AuthorityInstance instance) {
@@ -143,23 +157,16 @@ void resume(const Authority::Migration &saved, unsigned char writer,
         candidate = load(saved, instance);
         report('L'); // Loaded, but neither granted control nor stepped.
     }
-    std::array<unsigned char, 9> grant{};
-    Authority::Digest digest{};
-    read_exact(grant);
-    read_exact(digest);
-    pilot::detail::Reader in(grant);
-    check(in.byte() == writer && in.read<std::uint64_t>() == transfer.epoch + 1 &&
-              digest == saved.digest,
-          "wrong owner, epoch or snapshot");
-    check(std::fgetc(stdin) == EOF && !std::ferror(stdin), "extra grant bytes");
+    check(decision(saved.digest) == writer, "wrong owner");
     // On abort the waiting source builds a fresh owner only after the decision.
     fly(candidate ? std::move(*candidate) : load(saved, instance), instance, true);
     std::puts("resumed 4");
 }
-} // namespace
+} // namespace ngen::test::region
 
 // Private fixture pipes only. Never feed externally supplied solver bytes here.
 int main(int argc, char **argv) try {
+    using namespace ngen::test::region;
     if (argc == 1) {
         fly(load(freeze(), {12}), {12});
         return 0;
@@ -167,12 +174,12 @@ int main(int argc, char **argv) try {
     if (argc != 2)
         return 2;
     const std::string_view mode{argv[1]};
-    if (mode == "--publish" || mode == "--source") {
+    if (mode == "--route") {
+        routing();
+        std::puts("resumed 4");
+    } else if (mode == "--publish" || mode == "--source") {
         const auto saved = freeze();
-        for (const auto bytes : {std::span<const unsigned char>{saved.digest},
-                                 std::span<const unsigned char>{saved.bytes}})
-            check(std::fwrite(bytes.data(), 1, bytes.size(), stdout) == bytes.size(), "publish");
-        check(std::fflush(stdout) == 0, "flush");
+        publish(saved);
         Authority::Digest ack{};
         read_exact(ack);
         check(ack == saved.digest, "wrong acknowledgement");
