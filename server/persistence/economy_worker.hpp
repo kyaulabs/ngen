@@ -6,6 +6,11 @@
 #include <thread>
 
 namespace ngen::persistence {
+// Captured by the trusted simulation owner when issuing a regional command.
+// The database login identifies the writer; never refresh a queued epoch.
+struct RegionFence {
+    Id region{}, epoch{};
+};
 enum class MarketAction : std::uint8_t { post, fill, cancel, deposit, withdraw };
 enum class Book : std::uint8_t { none, buy, sell };
 struct StationOrder {
@@ -14,7 +19,8 @@ struct StationOrder {
     Book book{};
     std::optional<Id> listing{}, units{};
     std::optional<Subunits> price{};
-    std::optional<Id> generation{}; // Required for enrolled actors.
+    std::optional<Id> generation{};     // Required for enrolled actors.
+    std::optional<RegionFence> fence{}; // Ship deposits and withdrawals only.
 };
 struct StationReceipt {
     Id cursor{}, units{};
@@ -29,6 +35,7 @@ struct VesselCommand {
     VesselAction action{};
     Id generation{};
     std::optional<Id> wreck{};
+    std::optional<RegionFence> fence{};
 };
 struct VesselReceipt {
     Id generation{}, units{};

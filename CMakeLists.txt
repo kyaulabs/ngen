@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(NGEN VERSION 0.60.0 LANGUAGES CXX)
+project(NGEN VERSION 0.61.0 LANGUAGES CXX)
 include(CTest)
 find_package(enkiTS CONFIG REQUIRED)
 find_package(Threads REQUIRED)
@@ -582,12 +582,15 @@ if(BUILD_TESTING)
     add_test(NAME economy_worker COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/economy_worker.py
       "$<TARGET_FILE:economy_worker_tests>" "${NGEN_POSTGRES_BIN}"
       "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
+    add_test(NAME region_fence COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/region_fence.py
+      "$<TARGET_FILE:economy_worker_tests>" "${NGEN_POSTGRES_BIN}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
     add_executable(economy_latency_probe tests/economy_latency.cpp)
     target_link_libraries(economy_latency_probe PRIVATE ngen_ledger)
     add_test(NAME economy_latency_smoke COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/economy_latency.py
       "$<TARGET_FILE:economy_latency_probe>" "${NGEN_POSTGRES_BIN}"
       "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
-    set_tests_properties(economy_worker economy_latency_smoke PROPERTIES TIMEOUT 90)
+    set_tests_properties(economy_worker region_fence economy_latency_smoke PROPERTIES TIMEOUT 90)
   endif()
   add_executable(ngen_tests tests/core.cpp tests/jobs.cpp tests/simulation.cpp tests/region_clock.cpp tests/coordinates.cpp tests/particles.cpp)
   target_link_libraries(ngen_tests PRIVATE ngen_simulation ngen_coordinates ngen_particles Catch2::Catch2WithMain)

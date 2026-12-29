@@ -21,6 +21,8 @@ Failure classify(const pqxx::failure &failure) {
     const auto code = failure.sqlstate();
     if (code == "NG001") // The optional market reserves part of the account balance.
         return Failure::insufficient;
+    if (code == "NG002") // An enrolled vessel requires its regional writer.
+        return Failure::denied;
     if (code == "55P03" || code == "57014" || code == "40P01" || code == "40001")
         return Failure::busy;
     return Failure::unavailable;
@@ -115,11 +117,30 @@ Failure refusal(std::string_view status) {
     return Failure::unavailable;
 }
 
+EconomyResult station_result(const pqxx::result &rows) {
+    const auto row = rows.one_row();
+    const auto status = row[0].as<std::string>();
+    if (status != "ok")
+        return refusal(status);
+    return StationReceipt{row[1].as<Id>(), row[2].as<Id>(), row[3].as<std::optional<Id>>(),
+                          row[4].as<Subunits>()};
+}
+
 EconomyResult apply(pqxx::work &tx, Id actor, const StationOrder &order) {
     constexpr std::array actions{"post", "fill", "cancel", "deposit", "withdraw"};
     const auto action = static_cast<std::size_t>(order.action);
     if (action >= actions.size() || order.book > Book::sell)
         return Failure::invalid;
+    if (order.fence) {
+        if ((order.action != MarketAction::deposit && order.action != MarketAction::withdraw) ||
+            order.book != Book::none || order.listing || order.price || !order.generation)
+            return Failure::invalid;
+        return station_result(
+            tx.exec("SELECT r->>'status', r->>'cursor', r->>'units', r->>'remaining', r->>'total' "
+                    "FROM ngen_region_v1.apply($1,$2,$3,$4,$5,$6,$7) AS f(r)",
+                    pqxx::params{order.fence->region, order.fence->epoch, order.operation, actor,
+                                 actions[action], order.generation, order.units}));
+    }
     std::optional<std::string_view> side;
     if (order.book != Book::none)
         side = order.book == Book::buy ? "buy" : "sell";
@@ -134,12 +155,7 @@ EconomyResult apply(pqxx::work &tx, Id actor, const StationOrder &order) {
             : "SELECT r->>'status', r->>'cursor', r->>'units', r->>'remaining', r->>'total' "
               "FROM ngen_market_v1.apply($1,$2,$3,$4,$5,$6,$7) AS f(r)",
         args);
-    const auto row = rows.one_row();
-    const auto status = row[0].as<std::string>();
-    if (status != "ok")
-        return refusal(status);
-    return StationReceipt{row[1].as<Id>(), row[2].as<Id>(), row[3].as<std::optional<Id>>(),
-                          row[4].as<Subunits>()};
+    return station_result(rows);
 }
 
 EconomyResult apply(pqxx::work &tx, Id actor, const VesselCommand &command) {
@@ -147,10 +163,17 @@ EconomyResult apply(pqxx::work &tx, Id actor, const VesselCommand &command) {
     const auto action = static_cast<std::size_t>(command.action);
     if (action >= actions.size())
         return Failure::invalid;
-    const auto rows = tx.exec(
-        "SELECT r->>'status', r->>'generation', r->>'units', r->>'state' "
-        "FROM ngen_lifecycle_v1.apply($1,$2,$3,$4,$5) AS f(r)",
-        pqxx::params{command.operation, actor, actions[action], command.generation, command.wreck});
+    pqxx::params args{command.operation, actor, actions[action], command.generation, command.wreck};
+    if (command.fence) {
+        args.append(command.fence->region);
+        args.append(command.fence->epoch);
+    }
+    const auto rows =
+        tx.exec(command.fence ? "SELECT r->>'status', r->>'generation', r->>'units', r->>'state' "
+                                "FROM ngen_region_v1.apply($6,$7,$1,$2,$3,$4,$5) AS f(r)"
+                              : "SELECT r->>'status', r->>'generation', r->>'units', r->>'state' "
+                                "FROM ngen_lifecycle_v1.apply($1,$2,$3,$4,$5) AS f(r)",
+                args);
     const auto row = rows.one_row();
     const auto status = row[0].as<std::string>();
     if (status != "ok")

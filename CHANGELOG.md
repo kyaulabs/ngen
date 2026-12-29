@@ -1,4 +1,19 @@
 ## 📜 Changelog
+### [0.61.0](https://github.com/kyaulabs/ngen/releases/tag/v0.61.0)
+
+#### 🚀 Features
+
+- **persistence:** Fence ship and cargo changes by region epoch ([cdd835d](https://github.com/kyaulabs/ngen/commit/cdd835d189a5b8fe611fa0e8c237fab2b8a015b9))
+
+- **persistence:** Fence ship and cargo changes by region epoch (#345) ([4c278e6](https://github.com/kyaulabs/ngen/commit/4c278e6a52e17c86df390e799ac84a9add17580f))
+
+
+#### 🧪 Tests
+
+- **multiplayer:** Distinguish queued defense from retained flight ([586e0d6](https://github.com/kyaulabs/ngen/commit/586e0d6b6b51c47349c6fbbb92fd0c7237817157))
+
+- **multiplayer:** Distinguish queued defense from retained flight (#344) ([a929c72](https://github.com/kyaulabs/ngen/commit/a929c724a1166093788de74aabfcbe883e188ed7))
+
 ### [0.60.0](https://github.com/kyaulabs/ngen/releases/tag/v0.60.0)
 
 #### 🚀 Features
