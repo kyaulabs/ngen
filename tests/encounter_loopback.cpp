@@ -92,11 +92,7 @@ void check_defense(const security::Encounter &game) {
           "defense or pending collateral changed at the second stop");
 }
 
-void check_collateral(EncounterAuthority &owner) {
-    const auto &game = owner.encounter();
-    // In the single-stop controls the host, not fresh pilot input, advances tick 4.
-    if (game.boundary().tick == Tick{3})
-        value(owner.step(), "collateral step failed");
+void check_collateral(const security::Encounter &game) {
     check(game.boundary().tick == Tick{4} && game.traces().size() == 1 &&
               game.traces()[0].secondary == Tick{4} && !game.traces()[0].reserved &&
               game.crimes().size() == 2 && game.crimes()[1].actor == Ship::player &&
@@ -253,7 +249,10 @@ void host_process(Endpoint endpoint, int channel, const Replacement *restart) {
                 throw std::runtime_error("active server survived interruption");
             }
             if (action == 'q' && restart) {
-                check_collateral(*events.owner);
+                // Single-stop controls have no fresh pilot input for tick 4.
+                if (events.owner->encounter().boundary().tick == Tick{3})
+                    value(events.owner->step(), "collateral step failed");
+                check_collateral(events.owner->encounter());
                 resolve_police(*events.owner);
             } else {
                 check(action == 'm' && (!restart || restart->latest.tick == cut_tick),
@@ -534,12 +533,20 @@ void rehearse(bool maintenance, SourceExit exit, bool crash = false) {
 
 using Clock = std::chrono::steady_clock;
 using Micros = std::chrono::microseconds;
+using PilotPair = std::array<pilot::Snapshot, 2>;
+struct RecoveredMotion {
+    PilotPair joined;
+    PilotPair delivered;
+};
+
 // Independent physics control, never a source of restored state. Combat changes
-// no flight body in this interval. Drive through tick 4, then coast.
-void compare_path(Events &events, const std::array<pilot::Snapshot, 2> &joined) {
+// no flight body in this interval. Drive through the first new step, then coast.
+void compare_path(Events &events, const RecoveredMotion &recovered) {
+    const auto &[joined, delivered] = recovered;
     auto control = value(EncounterAuthority::create(seats, {1}, field), "control creation failed");
-    for (unsigned tick = 2; tick <= 123; ++tick) {
-        if (tick <= 4) {
+    const auto resumed = joined.front().tick.value;
+    for (std::uint64_t tick = 2; tick <= resumed + 120; ++tick) {
+        if (tick <= resumed + 1) {
             for (std::size_t i = 0; i < seats.size(); ++i) {
                 const auto peer = events.pilots[i].peer;
                 const auto lease = value(control->grant(peer), "control grant").lease;
@@ -551,23 +558,25 @@ void compare_path(Events &events, const std::array<pilot::Snapshot, 2> &joined) 
             value(events.owner->step(), "recovered coast failed");
         }
         const auto expected = value(control->step(), "control step failed");
-        if (tick == 2)
+        if (tick < resumed)
             continue;
         const auto contacts =
-            tick == 3 ? pressed : value(events.owner->contacts(), "contacts lost");
+            tick == resumed ? pressed : value(events.owner->contacts(), "contacts lost");
         check(contacts == value(control->contacts(), "control contacts"), "contact group diverged");
         for (std::size_t i = 0; i < seats.size(); ++i) {
-            const auto actual = tick == 3 ? joined[i]
-                                          : value(events.owner->grant(events.pilots[i].peer),
-                                                  "missing recovered motion");
+            const auto actual = tick == resumed ? joined[i]
+                                                : value(events.owner->grant(events.pilots[i].peer),
+                                                        "missing recovered motion");
             const auto &motion = expected[i].snapshot;
             if (!motion || !same_motion(*motion, actual))
                 throw std::runtime_error("motion diverged from uninterrupted flight");
+            if (tick == resumed + 1)
+                check(same_motion(actual, delivered[i]), "pilot received stale motion");
         }
     }
 }
 
-// A report follows each successful tick-3 send. The launcher, not the server,
+// A report follows each successful tick-3 or tick-4 send. The launcher
 // chooses when to interrupt. No signal or client response authorizes a send.
 enum class Frame : unsigned char { receipt, snapshot, defense };
 struct Sent {
@@ -579,7 +588,7 @@ struct Sent {
 void live_server(Endpoint endpoint, int channel, const Publication *restart = nullptr) {
     const auto [fd, port] = endpoint;
     Events events;
-    const server::AuthorityInstance instance{restart ? 12U : 11U};
+    const server::AuthorityInstance instance{restart ? restart->ticket.source + 1 : 11U};
     if (restart) {
         check(send_value(fd, instance), "replacement start not reported");
         const auto &key = restart->ticket;
@@ -589,7 +598,9 @@ void live_server(Endpoint endpoint, int channel, const Publication *restart = nu
         check(value(events.owner->contacts(), "restored contacts") == pressed,
               "active repulsion lost");
         const auto &game = events.owner->encounter();
-        if (key.serial == 5)
+        if (key.tick == Tick{4})
+            check_collateral(game);
+        else if (key.serial == 5)
             check_defense(game);
         else
             check(game.boundary().tick == Tick{3} && game.health().player.hull == 100 &&
@@ -615,14 +626,30 @@ void live_server(Endpoint endpoint, int channel, const Publication *restart = nu
                                  std::span<const unsigned char> bytes, Tick tick,
                                  Clock::time_point start) {
         value(listener->send(events.pilots[seat].peer, bytes), "live result send failed");
-        if (tick != Tick{3})
+        if (tick != Tick{3} && tick != Tick{4})
             return;
         const auto delay = std::chrono::duration_cast<Micros>(Clock::now() - start);
         check(send_value(channel, Sent{frame, seat, delay}), "send report failed");
-        check(receive_value<char>(channel, phase_timeout) == 'n', "send barrier failed");
+        if (!restart)
+            check(receive_value<char>(channel, phase_timeout) == 'n', "send barrier failed");
     };
-    std::array<pilot::Snapshot, 2> joined{};
-    for (unsigned tick = restart ? 4U : 2U; tick <= (restart ? 4U : 3U); ++tick) {
+    const auto confirm_defense = [&] {
+        Clock::time_point completed;
+        check(queue.stage([&] {
+            const auto verdict = defend(events);
+            completed = Clock::now();
+            return verdict;
+        }),
+              "defense queue full");
+        const auto verdict = std::get<security::Verdict>(queue.release());
+        check_defense(events.owner->encounter());
+        // Fixture-only result on the authenticated connection, not an SDK message.
+        const std::array marker{static_cast<unsigned char>(verdict)};
+        send_result(Frame::defense, 1, marker, {3}, completed);
+    };
+    PilotPair joined{};
+    const auto first = restart ? restart->ticket.tick.value + 1 : 2U;
+    for (auto tick = first; tick <= (restart ? first : 3U); ++tick) {
         const auto end = Clock::now() + 6s;
         while (!events.pilots[0].ready || !events.pilots[1].ready) {
             check(Clock::now() < end, "joint control timed out");
@@ -633,12 +660,8 @@ void live_server(Endpoint endpoint, int channel, const Publication *restart = nu
             for (std::size_t i = 0; i < joined.size(); ++i)
                 joined[i] = value(events.owner->grant(events.pilots[i].peer), "missing rejoin");
         }
-        if (restart && restart->ticket.serial == 4) {
-            check(queue.stage([&] { return defend(events); }) &&
-                      std::get<security::Verdict>(queue.release()) == security::Verdict::defense,
-                  "unprotected defense");
-            check_defense(events.owner->encounter());
-        }
+        if (restart && restart->ticket.serial == 4)
+            confirm_defense();
         Clock::time_point completed;
         check(queue.stage([&] {
             auto result = value(events.owner->step(), "live flight failed");
@@ -662,6 +685,8 @@ void live_server(Endpoint endpoint, int channel, const Publication *restart = nu
                   "unprotected attack");
         }
         const auto updates = std::get<EncounterAuthority::Updates>(queue.release());
+        if (tick == 4)
+            check_collateral(events.owner->encounter());
         for (std::size_t i = 0; i < updates.size(); ++i) {
             const auto &result = updates[i];
             auto &pilot = events.pilots[i];
@@ -673,22 +698,12 @@ void live_server(Endpoint endpoint, int channel, const Publication *restart = nu
             pilot.ready = false;
         }
     }
-    if (!restart) {
-        Clock::time_point completed;
-        check(queue.stage([&] {
-            const auto verdict = defend(events);
-            completed = Clock::now();
-            return verdict;
-        }),
-              "defense queue full");
-        const auto verdict = std::get<security::Verdict>(queue.release());
-        // Fixture-only result on the authenticated connection, not an SDK message.
-        const std::array marker{static_cast<unsigned char>(verdict)};
-        send_result(Frame::defense, 1, marker, {3}, completed);
-    }
-    check(restart && receive_value<char>(fd) == 'q', "unplanned server exit");
-    check_collateral(*events.owner);
-    compare_path(events, joined);
+    if (!restart)
+        confirm_defense();
+    check(restart && receive_value<char>(channel, phase_timeout) == 'q', "unplanned server exit");
+    // The launcher has consumed 'q'. Read the pilots' decoded results from
+    // the supervisor only after flight has finished, never during restore.
+    compare_path(events, {.joined = joined, .delivered = receive_value<PilotPair>(fd)});
     resolve_police(*events.owner);
 }
 
@@ -697,7 +712,45 @@ struct Observation {
     Ticket flight{}, latest{};
     std::array<Sent, 5> sends{};
     std::size_t count{};
+
+    void record(int channel) { sends.at(count++) = receive_value<Sent>(channel); }
 };
+
+void check_flight_sends(std::span<const Sent> sends) {
+    for (std::size_t i = 0; i < sends.size(); ++i) {
+        const auto &sent = sends[i];
+        check(sent.seat == i / 2 && sent.frame == (i % 2 ? Frame::snapshot : Frame::receipt) &&
+                  (i == 0 || sent.delay >= sends[i - 1].delay),
+              "flight send order changed");
+    }
+}
+
+void report_loss(const Observation &observed, Micros downtime) {
+    const auto &key = observed.latest;
+    std::printf(
+        "Crash %llu:%llu at tick %llu; sends (us):", static_cast<unsigned long long>(key.source),
+        static_cast<unsigned long long>(key.serial),
+        static_cast<unsigned long long>(key.tick.value));
+    for (const auto &sent : std::span{observed.sends}.first(observed.count))
+        std::printf(" %s%lld", sent.frame == Frame::defense ? "defense=" : "",
+                    static_cast<long long>(sent.delay.count()));
+    std::printf("; both rejoined in %lld us\n", static_cast<long long>(downtime.count()));
+}
+
+bool reap_for_recovery(Child &server, int supervisor, const Ticket &latest) {
+    const auto interrupted = Clock::now();
+    check(kill(server.process, SIGKILL) == 0, "active server kill failed");
+    const int status = server.wait_status(3s);
+    char extra{};
+    check(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL &&
+              recv(server.channel, &extra, 1, MSG_DONTWAIT) == 0,
+          "unexpected sends or unverified exit");
+    check(send_value(supervisor, interrupted), "missing crash report");
+    if (receive_value<Ticket>(supervisor, phase_timeout) == latest)
+        return true;
+    check(send_value(supervisor, server::AuthorityInstance{}), "refusal report failed");
+    return false;
+}
 
 void crash_launcher(Endpoint endpoint, Loss loss) {
     Child source([&](int fd) { live_server(endpoint, fd); });
@@ -715,17 +768,14 @@ void crash_launcher(Endpoint endpoint, Loss loss) {
     }
     retain(source.channel, latest, 11, {3});
     Observation observed{.flight = latest.ticket};
-    const auto record = [&] {
-        observed.sends.at(observed.count++) = receive_value<Sent>(source.channel);
-    };
     const auto advance = [&] {
         check(send_value(source.channel, 'n'), "next frame blocked");
-        record();
+        observed.record(source.channel);
     };
     // Lose the first reply after retention, or allow one frame at a time.
     if (loss != Loss::before) {
         check(send_value(source.channel, latest.ticket), "flight reply failed");
-        record();
+        observed.record(source.channel);
         if (loss != Loss::receipt)
             advance();
         if (loss == Loss::both || loss == Loss::pending || loss == Loss::defense) {
@@ -738,7 +788,7 @@ void crash_launcher(Endpoint endpoint, Loss loss) {
         retain(source.channel, latest, 11, {3});
         if (loss == Loss::defense) {
             check(send_value(source.channel, latest.ticket), "defense reply failed");
-            record();
+            observed.record(source.channel);
         }
     }
     observed.latest = latest.ticket;
@@ -746,32 +796,45 @@ void crash_launcher(Endpoint endpoint, Loss loss) {
     // The receipt-only interruption does not wait for either client or the supervisor.
     if (loss != Loss::receipt)
         check(receive_value<char>(endpoint.channel, phase_timeout) == '!', "crash not requested");
-    const auto interrupted = Clock::now();
-    check(kill(source.process, SIGKILL) == 0, "active server kill failed");
-    const int status = source.wait_status(3s);
-    char extra{};
-    check(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL &&
-              recv(source.channel, &extra, 1, MSG_DONTWAIT) == 0,
-          "unexpected sends or unverified exit");
-    check(send_value(endpoint.channel, interrupted), "missing crash report");
-    if (receive_value<Ticket>(endpoint.channel, phase_timeout) != latest.ticket) {
-        check(send_value(endpoint.channel, server::AuthorityInstance{}), "refusal report failed");
+    if (!reap_for_recovery(source, endpoint.channel, latest.ticket))
         return;
+    for (const auto instance : {12U, 13U}) {
+        Child replacement([&](int fd) {
+            close(source.channel);
+            live_server(endpoint, fd, &latest);
+        });
+        Publication next{};
+        const auto acknowledge = [&](Tick tick) {
+            retain(replacement.channel, next, instance, tick);
+            check(send_value(replacement.channel, next.ticket), "replacement reply failed");
+        };
+        acknowledge(latest.ticket.tick);
+        if (instance == 12) {
+            Observation resumed{};
+            if (latest.ticket.serial == 4) {
+                acknowledge({3});
+                resumed.record(replacement.channel);
+            }
+            acknowledge({4});
+            resumed.latest = next.ticket;
+            for (unsigned i = 0; i < 4; ++i)
+                resumed.record(replacement.channel);
+            check(send_value(endpoint.channel, resumed), "resumed send observations missing");
+        } else {
+            acknowledge({5});
+        }
+        // Route the supervisor's command before the final pilot reports.
+        const auto command = receive_value<char>(endpoint.channel, phase_timeout);
+        if (command == 'q') {
+            check(send_value(replacement.channel, 'q'), "replacement shutdown failed");
+            replacement.join(8s);
+            return;
+        }
+        check(command == '!' && instance == 12, "unexpected recovery request");
+        if (!reap_for_recovery(replacement, endpoint.channel, next.ticket))
+            return;
+        latest = next;
     }
-    Child replacement([&](int fd) {
-        close(source.channel);
-        live_server(endpoint, fd, &latest);
-    });
-    Publication next{};
-    const auto acknowledge = [&](Tick tick) {
-        retain(replacement.channel, next, 12, tick);
-        check(send_value(replacement.channel, next.ticket), "replacement reply failed");
-    };
-    acknowledge({3});
-    if (latest.ticket.serial == 4)
-        acknowledge({3});
-    acknowledge({4});
-    replacement.join(8s);
 }
 
 void crash_pilot(Endpoint endpoint, std::size_t seat, Loss loss) {
@@ -806,7 +869,7 @@ void crash_pilot(Endpoint endpoint, std::size_t seat, Loss loss) {
             std::this_thread::sleep_for(2ms);
         } while (Clock::now() < end);
     }
-    if (seat == 1 && loss == Loss::defense) {
+    const auto receive_defense = [&] {
         const auto decode = [](std::span<const unsigned char> bytes) -> Result<security::Verdict> {
             if (bytes.size() != 1 ||
                 bytes.front() != static_cast<unsigned char>(security::Verdict::defense))
@@ -815,40 +878,51 @@ void crash_pilot(Endpoint endpoint, std::size_t seat, Loss loss) {
         };
         check(receive<security::Verdict>(*client, decode) == security::Verdict::defense,
               "defense confirmation missing");
-    }
-    check(send_value(fd, latest.tick), "pilot observation failed");
-    const auto command = receive_value<char>(fd, 4 * phase_timeout);
-    if (command == 'q')
-        return;
-    check(command == 'c', "no reconnect");
-    client.reset();
-    client = connect_client(receive_credentials(fd), port);
-    const auto state = receive<pilot::Snapshot>(*client, pilot::decode_snapshot);
-    check(state.tick == Tick{3} && state.lease == pilot::Lease{12, 2 - seat, seats[seat].vessel} &&
-              state.applied_sequence == 0,
-          "wrong recovery lease or tick");
-    if (latest.tick == state.tick)
-        check(same_motion(latest, state), "confirmed motion lost");
-    check(send_value(fd, 'j'), "rejoin not reported");
-    const auto send_control = [&](pilot::Lease lease) {
-        value(client->send(value(pilot::encode(drive(lease, seat, {4}, 1)), "encode tick 4")),
-              "send tick 4");
-        return receive<pilot::Receipt>(*client, pilot::decode_receipt);
     };
-    check(send_control(initial.lease) == pilot::Receipt{{3}, 1, pilot::Verdict::denied},
-          "crashed lease revived");
-    check(send_control(state.lease) == pilot::Receipt{{4}, 1, pilot::Verdict::applied},
-          "fresh control refused");
-    const auto resumed = receive<pilot::Snapshot>(*client, pilot::decode_snapshot);
-    check(resumed.tick == Tick{4} && resumed.applied_sequence == 1 &&
-              resumed.lease == state.lease && send_value(fd, resumed.tick) &&
-              receive_value<char>(fd) == 'q',
-          "wrong resumed pilot motion");
+    if (seat == 1 && loss == Loss::defense)
+        receive_defense();
+    check(send_value(fd, latest.tick), "pilot observation failed");
+    for (const auto target : {4U, 5U}) {
+        const auto command = receive_value<char>(fd, 4 * phase_timeout);
+        if (command == 'q')
+            return;
+        check(command == 'c', "no reconnect");
+        client.reset();
+        client = connect_client(receive_credentials(fd), port);
+        const auto state = receive<pilot::Snapshot>(*client, pilot::decode_snapshot);
+        const auto instance = target == 4 ? 12U : 13U;
+        check(state.tick == Tick{target - 1} &&
+                  state.lease == pilot::Lease{instance, 2 - seat, seats[seat].vessel} &&
+                  state.applied_sequence == 0,
+              "wrong recovery lease or tick");
+        if (latest.tick == state.tick)
+            check(same_motion(latest, state), "confirmed motion lost");
+        check(send_value(fd, 'j'), "rejoin not reported");
+        const auto send_control = [&](pilot::Lease lease) {
+            const auto input = drive(lease, seat, {target}, 1);
+            value(client->send(value(pilot::encode(input), "encode control")), "send control");
+            if (seat == 1 && target == 4 && lease == state.lease && loss != Loss::defense &&
+                loss != Loss::pending)
+                receive_defense();
+            return receive<pilot::Receipt>(*client, pilot::decode_receipt);
+        };
+        const pilot::Receipt denied{state.tick, 1, pilot::Verdict::denied};
+        check(send_control(initial.lease) == denied, "original lease revived");
+        if (target == 5)
+            check(send_control(latest.lease) == denied, "first replacement lease revived");
+        check(send_control(state.lease) == pilot::Receipt{{target}, 1, pilot::Verdict::applied},
+              "fresh control refused");
+        latest = receive<pilot::Snapshot>(*client, pilot::decode_snapshot);
+        check(latest.tick == Tick{target} && latest.applied_sequence == 1 &&
+                  latest.lease == state.lease && send_value(fd, latest),
+              "wrong resumed pilot motion");
+    }
+    check(receive_value<char>(fd) == 'q', "unexpected third restart");
 }
 
-enum class Evidence : std::uint8_t { intact, missing, conflict, wrong_digest };
+enum class Recovery : std::uint8_t { once, twice, missing, conflict, wrong_digest, prior_source };
 
-void recover(Loss loss, Evidence evidence = Evidence::intact, bool database = false) {
+void recover(Loss loss, Recovery recovery = Recovery::once, bool database = false) {
     const auto port = free_port();
     Child host([&](int fd) {
         if (database)
@@ -876,16 +950,10 @@ void recover(Loss loss, Evidence evidence = Evidence::intact, bool database = fa
     constexpr std::array counts{0U, 1U, 2U, 4U, 4U, 5U};
     const auto expected = counts.at(static_cast<std::size_t>(loss));
     check(observed.count == expected, "wrong number of sends before death");
-    for (std::size_t i = 0; i < expected; ++i) {
-        const auto &sent = observed.sends[i];
-        if (i == 4) {
-            check(sent.seat == 1 && sent.frame == Frame::defense, "unconfirmed same-tick defense");
-            continue;
-        }
-        check(sent.seat == i / 2 && sent.frame == (i % 2 ? Frame::snapshot : Frame::receipt) &&
-                  (i == 0 || sent.delay >= observed.sends[i - 1].delay),
-              "flight send order changed");
-    }
+    check_flight_sends(std::span{observed.sends}.first(std::min(expected, 4U)));
+    if (loss == Loss::defense)
+        check(observed.sends[4].seat == 1 && observed.sends[4].frame == Frame::defense,
+              "unconfirmed same-tick defense");
     if (loss == Loss::pending)
         check(send_value(second.channel, 'h'), "could not check for an early defense");
     const bool has_defense = loss == Loss::defense || loss == Loss::pending;
@@ -898,16 +966,7 @@ void recover(Loss loss, Evidence evidence = Evidence::intact, bool database = fa
     if (loss != Loss::receipt)
         check(send_value(host.channel, '!'), "crash not requested");
     const auto interrupted = receive_value<Clock::time_point>(host.channel);
-    if (database)
-        barrier("crashed 11", phase_timeout);
-    if (evidence != Evidence::intact) {
-        check(observed.flight.serial == 4 && observed.flight.tick == key.tick &&
-                  observed.flight.digest != key.digest,
-              "expected distinct pre-defense state");
-        auto offered = evidence == Evidence::missing ? Ticket{} : observed.flight;
-        if (evidence == Evidence::wrong_digest)
-            offered.serial =
-                key.serial; // Same source, tick and serial, but the pre-defense digest.
+    const auto refuse = [&](const Ticket &offered) {
         check(send_value(host.channel, offered) &&
                   receive_value<server::AuthorityInstance>(host.channel).value == 0,
               "replacement started without matching evidence");
@@ -916,42 +975,83 @@ void recover(Loss loss, Evidence evidence = Evidence::intact, bool database = fa
         check(recv(host.channel, &extra, 1, MSG_DONTWAIT) == 0, "startup after refusal");
         first.finish();
         second.finish();
-        return;
+    };
+    const bool repeat = recovery == Recovery::twice || recovery == Recovery::prior_source;
+    if (!repeat && recovery != Recovery::once) {
+        check(observed.flight.serial == 4 && observed.flight.tick == key.tick &&
+                  observed.flight.digest != key.digest,
+              "expected distinct pre-defense state");
+        auto offered = recovery == Recovery::missing ? Ticket{} : observed.flight;
+        if (recovery == Recovery::wrong_digest)
+            offered.serial =
+                key.serial; // Same source, tick and serial, but the pre-defense digest.
+        return refuse(offered);
     }
-    check(send_value(host.channel, key) &&
-              receive_value<server::AuthorityInstance>(host.channel).value == 12 &&
-              receive_value<char>(host.channel) == 'v',
-          "missing verified replacement after active loss");
-    if (database)
-        barrier("restored 12", phase_timeout);
-    check(send_value(host.channel, 'a'), "recovery admission not released");
-    admit(*issuer, host.channel, channels, true);
-    const auto downtime = std::chrono::duration_cast<Micros>(Clock::now() - interrupted);
-    for (const int fd : channels)
-        check(receive_value<Tick>(fd) == Tick{4}, "pilot did not resume");
-    host.finish();
+    PilotPair delivered{};
+    const auto readmit = [&](const Ticket &ticket, unsigned instance, Clock::time_point start) {
+        if (database)
+            barrier(instance == 12 ? "crashed 11" : "crashed 12", phase_timeout);
+        check(send_value(host.channel, ticket) &&
+                  receive_value<server::AuthorityInstance>(host.channel).value == instance &&
+                  receive_value<char>(host.channel) == 'v',
+              "missing verified replacement after active loss");
+        if (database)
+            barrier(instance == 12 ? "restored 12" : "restored 13", phase_timeout);
+        check(send_value(host.channel, 'a'), "recovery admission not released");
+        admit(*issuer, host.channel, channels, true);
+        const auto elapsed = std::chrono::duration_cast<Micros>(Clock::now() - start);
+        for (std::size_t i = 0; i < channels.size(); ++i) {
+            delivered[i] = receive_value<pilot::Snapshot>(channels[i]);
+            check(delivered[i].tick == Tick{ticket.tick.value + 1}, "pilot did not resume");
+        }
+        return elapsed;
+    };
+    const auto downtime = readmit(key, 12, interrupted);
+    const auto replacement = receive_value<Observation>(host.channel);
+    const auto &next = replacement.latest;
+    const std::size_t offset = has_defense ? 0 : 1;
+    check(next.source == 12 && next.serial == 2 + offset && next.tick == Tick{4} &&
+              next.digest != key.digest && replacement.count == 4 + offset,
+          "replacement did not retain flight and collateral");
+    if (!has_defense)
+        check(replacement.sends[0].frame == Frame::defense && replacement.sends[0].seat == 1,
+              "defense must precede resumed flight");
+    check_flight_sends(std::span{replacement.sends}.subspan(offset, 4));
+    Micros second_downtime{};
+    if (repeat) {
+        check(send_value(host.channel, '!'), "second crash not requested");
+        const auto second_loss = receive_value<Clock::time_point>(host.channel);
+        // The first ticket has a higher serial but names a dead authority.
+        if (recovery == Recovery::prior_source)
+            return refuse(key);
+        second_downtime = readmit(next, 13, second_loss);
+    }
+    check(send_value(host.channel, 'q') && send_value(host.channel, delivered),
+          "pilot result comparison failed");
+    host.join(5s);
     first.finish();
     second.finish();
-    std::printf("Crash at publication %llu; tick 3 sends (us):",
-                static_cast<unsigned long long>(key.serial));
-    for (const auto &sent : std::span{observed.sends}.first(expected))
-        std::printf(" %lld", static_cast<long long>(sent.delay.count()));
-    std::printf("; both rejoined in %lld us\n", static_cast<long long>(downtime.count()));
+    report_loss(observed, downtime);
+    if (repeat)
+        report_loss(replacement, second_downtime);
 }
 } // namespace
 
 void encounter_recovery(bool database) {
     if (database) {
-        recover(Loss::defense, Evidence::intact, true);
+        recover(Loss::defense, Recovery::twice, true);
         return;
     }
     for (const auto loss :
          {Loss::before, Loss::receipt, Loss::first, Loss::both, Loss::pending, Loss::defense})
         recover(loss);
-    recover(Loss::defense, Evidence::missing);
-    recover(Loss::defense, Evidence::conflict);
-    recover(Loss::defense, Evidence::wrong_digest);
-    std::puts("Closed admission on missing, earlier same-tick and wrong-digest evidence");
+    recover(Loss::both, Recovery::twice);
+    recover(Loss::defense, Recovery::missing);
+    recover(Loss::defense, Recovery::conflict);
+    recover(Loss::defense, Recovery::wrong_digest);
+    recover(Loss::both, Recovery::prior_source);
+    std::puts(
+        "Closed admission on missing, earlier same-tick, wrong-digest and prior-server evidence");
 }
 
 void encounter_restart(bool maintenance) {
