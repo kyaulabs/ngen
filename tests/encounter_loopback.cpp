@@ -89,23 +89,24 @@ void check_defense(const security::Encounter &game) {
               game.traces()[0].primary == Tick{3} && game.traces()[0].secondary == Tick{} &&
               game.traces()[0].reserved && game.response(Ship::player) == security::Response{{2}} &&
               !game.response(Ship::rival),
-          "defense or pending collateral changed at the second stop");
+          "wrong defense or pending collateral at tick 3");
 }
 
-void check_collateral(const security::Encounter &game) {
+void check_collateral(const security::Encounter &game, bool defended = true) {
     check(game.boundary().tick == Tick{4} && game.traces().size() == 1 &&
               game.traces()[0].secondary == Tick{4} && !game.traces()[0].reserved &&
               game.crimes().size() == 2 && game.crimes()[1].actor == Ship::player &&
               game.crimes()[1].victim == Ship::bystander && game.crimes()[1].cause == 1 &&
-              game.health().bystander.hull == 80 && game.health().player.hull == 80,
+              game.health().bystander.hull == 80 && game.health().rival.hull == 80 &&
+              game.health().player.hull == (defended ? 80 : 100),
           "chain attribution or defense damage changed");
 }
 
-void resolve_police(EncounterAuthority &owner) {
+void resolve_police(EncounterAuthority &owner, Tick resolved = {542}) {
     const auto &game = owner.encounter();
-    while (game.boundary().tick < Tick{542})
+    while (game.boundary().tick < resolved)
         value(owner.step(), "police step failed");
-    check(game.response(Ship::player) == security::Response{{2}, {302}, {542}} &&
+    check(game.response(Ship::player) == security::Response{{2}, {302}, resolved} &&
               !game.response(Ship::rival) && !game.alive(Ship::player) &&
               game.health().rival.hull == 80 && game.health().bystander.hull == 80 &&
               game.crimes().size() == 2,
@@ -585,7 +586,20 @@ struct Sent {
     Micros delay;
 };
 
-void live_server(Endpoint endpoint, int channel, const Publication *restart = nullptr) {
+enum class Loss : std::uint8_t {
+    before,
+    receipt,
+    first,
+    both,
+    pending,
+    defense,
+    queued_retry,
+    queued_hold
+};
+
+bool defense_queued(Loss loss) { return loss == Loss::queued_retry || loss == Loss::queued_hold; }
+
+void live_server(Endpoint endpoint, int channel, Loss loss, const Publication *restart = nullptr) {
     const auto [fd, port] = endpoint;
     Events events;
     const server::AuthorityInstance instance{restart ? restart->ticket.source + 1 : 11U};
@@ -660,7 +674,8 @@ void live_server(Endpoint endpoint, int channel, const Publication *restart = nu
             for (std::size_t i = 0; i < joined.size(); ++i)
                 joined[i] = value(events.owner->grant(events.pilots[i].peer), "missing rejoin");
         }
-        if (restart && restart->ticket.serial == 4)
+        // This is a fresh scripted action by the rejoined rival, not replay.
+        if (restart && restart->ticket.serial == 4 && loss != Loss::queued_hold)
             confirm_defense();
         Clock::time_point completed;
         check(queue.stage([&] {
@@ -683,10 +698,19 @@ void live_server(Endpoint endpoint, int channel, const Publication *restart = nu
                   "queued flight not reported");
             check(std::get<security::Verdict>(queue.release()) == security::Verdict::crime,
                   "unprotected attack");
+            if (defense_queued(loss)) {
+                // Flight is in transit. The later defense must fit locally, but
+                // the next step must not run while both slots are occupied.
+                check(queue.stage([&] { return defend(events); }), "defense did not fit");
+                check(!queue.stage([&] { return value(events.owner->step(), "extra step"); }),
+                      "flight advanced past pending defense");
+                check_defense(events.owner->encounter());
+                check(send_value(channel, 'd'), "queued defense not reported");
+            }
         }
         const auto updates = std::get<EncounterAuthority::Updates>(queue.release());
         if (tick == 4)
-            check_collateral(events.owner->encounter());
+            check_collateral(events.owner->encounter(), loss != Loss::queued_hold);
         for (std::size_t i = 0; i < updates.size(); ++i) {
             const auto &result = updates[i];
             auto &pilot = events.pilots[i];
@@ -704,10 +728,9 @@ void live_server(Endpoint endpoint, int channel, const Publication *restart = nu
     // The launcher has consumed 'q'. Read the pilots' decoded results from
     // the supervisor only after flight has finished, never during restore.
     compare_path(events, {.joined = joined, .delivered = receive_value<PilotPair>(fd)});
-    resolve_police(*events.owner);
+    resolve_police(*events.owner, loss == Loss::queued_hold ? Tick{602} : Tick{542});
 }
 
-enum class Loss : std::uint8_t { before, receipt, first, both, pending, defense };
 struct Observation {
     Ticket flight{}, latest{};
     std::array<Sent, 5> sends{};
@@ -753,7 +776,7 @@ bool reap_for_recovery(Child &server, int supervisor, const Ticket &latest) {
 }
 
 void crash_launcher(Endpoint endpoint, Loss loss) {
-    Child source([&](int fd) { live_server(endpoint, fd); });
+    Child source([&](int fd) { live_server(endpoint, fd, loss); });
     Publication latest{};
     for (const auto tick : {1U, 2U, 2U}) {
         retain(source.channel, latest, 11, {tick});
@@ -773,7 +796,10 @@ void crash_launcher(Endpoint endpoint, Loss loss) {
         observed.record(source.channel);
     };
     // Lose the first reply after retention, or allow one frame at a time.
-    if (loss != Loss::before) {
+    if (defense_queued(loss)) {
+        check(receive_value<char>(source.channel) == 'd' && !control_ready(source.channel),
+              "missing local defense or premature publication");
+    } else if (loss != Loss::before) {
         check(send_value(source.channel, latest.ticket), "flight reply failed");
         observed.record(source.channel);
         if (loss != Loss::receipt)
@@ -801,7 +827,7 @@ void crash_launcher(Endpoint endpoint, Loss loss) {
     for (const auto instance : {12U, 13U}) {
         Child replacement([&](int fd) {
             close(source.channel);
-            live_server(endpoint, fd, &latest);
+            live_server(endpoint, fd, loss, &latest);
         });
         Publication next{};
         const auto acknowledge = [&](Tick tick) {
@@ -811,7 +837,7 @@ void crash_launcher(Endpoint endpoint, Loss loss) {
         acknowledge(latest.ticket.tick);
         if (instance == 12) {
             Observation resumed{};
-            if (latest.ticket.serial == 4) {
+            if (latest.ticket.serial == 4 && loss != Loss::queued_hold) {
                 acknowledge({3});
                 resumed.record(replacement.channel);
             }
@@ -848,8 +874,8 @@ void crash_pilot(Endpoint endpoint, std::size_t seat, Loss loss) {
     for (unsigned tick = 2; tick <= 3; ++tick) {
         const auto input = drive(initial.lease, seat, {tick}, tick - 1);
         value(client->send(value(pilot::encode(input), "encode command")), "send command");
-        if (tick == 3 &&
-            (loss == Loss::before || loss == Loss::receipt || (loss == Loss::first && seat == 1)))
+        if (tick == 3 && (loss == Loss::before || defense_queued(loss) || loss == Loss::receipt ||
+                          (loss == Loss::first && seat == 1)))
             break;
         check(receive<pilot::Receipt>(*client, pilot::decode_receipt) ==
                   pilot::Receipt{input.tick, input.sequence, pilot::Verdict::applied},
@@ -859,13 +885,13 @@ void crash_pilot(Endpoint endpoint, std::size_t seat, Loss loss) {
                   latest.applied_sequence == input.sequence,
               "missing confirmed motion");
     }
-    if (seat == 1 && loss == Loss::pending) {
-        check(receive_value<char>(fd) == 'h', "no withheld defense reply");
+    if (defense_queued(loss) || (seat == 1 && loss == Loss::pending)) {
+        check(receive_value<char>(fd) == 'h', "no withheld publication reply");
         std::array<unsigned char, net::payload_capacity> frame{};
         const auto end = Clock::now() + 100ms;
         do {
-            check(value(client->receive(frame), "defender disconnected") == 0,
-                  "defense released before acknowledgement");
+            check(value(client->receive(frame), "pilot disconnected") == 0,
+                  "result released before acknowledgement");
             std::this_thread::sleep_for(2ms);
         } while (Clock::now() < end);
     }
@@ -902,7 +928,7 @@ void crash_pilot(Endpoint endpoint, std::size_t seat, Loss loss) {
             const auto input = drive(lease, seat, {target}, 1);
             value(client->send(value(pilot::encode(input), "encode control")), "send control");
             if (seat == 1 && target == 4 && lease == state.lease && loss != Loss::defense &&
-                loss != Loss::pending)
+                loss != Loss::pending && loss != Loss::queued_hold)
                 receive_defense();
             return receive<pilot::Receipt>(*client, pilot::decode_receipt);
         };
@@ -947,14 +973,16 @@ void recover(Loss loss, Recovery recovery = Recovery::once, bool database = fals
     admit(*issuer, host.channel, channels, false);
     const auto observed = receive_value<Observation>(host.channel);
     const auto &key = observed.latest;
-    constexpr std::array counts{0U, 1U, 2U, 4U, 4U, 5U};
+    constexpr std::array counts{0U, 1U, 2U, 4U, 4U, 5U, 0U, 0U};
     const auto expected = counts.at(static_cast<std::size_t>(loss));
     check(observed.count == expected, "wrong number of sends before death");
     check_flight_sends(std::span{observed.sends}.first(std::min(expected, 4U)));
     if (loss == Loss::defense)
         check(observed.sends[4].seat == 1 && observed.sends[4].frame == Frame::defense,
               "unconfirmed same-tick defense");
-    if (loss == Loss::pending)
+    if (defense_queued(loss))
+        check(send_value(first.channel, 'h'), "could not check for an early receipt");
+    if (defense_queued(loss) || loss == Loss::pending)
         check(send_value(second.channel, 'h'), "could not check for an early defense");
     const bool has_defense = loss == Loss::defense || loss == Loss::pending;
     check(key.source == 11 && key.serial == (has_defense ? 5U : 4U) && key.tick == Tick{3} &&
@@ -1009,11 +1037,12 @@ void recover(Loss loss, Recovery recovery = Recovery::once, bool database = fals
     const auto downtime = readmit(key, 12, interrupted);
     const auto replacement = receive_value<Observation>(host.channel);
     const auto &next = replacement.latest;
-    const std::size_t offset = has_defense ? 0 : 1;
+    const bool retry_defense = !has_defense && loss != Loss::queued_hold;
+    const std::size_t offset = retry_defense ? 1 : 0;
     check(next.source == 12 && next.serial == 2 + offset && next.tick == Tick{4} &&
               next.digest != key.digest && replacement.count == 4 + offset,
           "replacement did not retain flight and collateral");
-    if (!has_defense)
+    if (retry_defense)
         check(replacement.sends[0].frame == Frame::defense && replacement.sends[0].seat == 1,
               "defense must precede resumed flight");
     check_flight_sends(std::span{replacement.sends}.subspan(offset, 4));
@@ -1031,6 +1060,9 @@ void recover(Loss loss, Recovery recovery = Recovery::once, bool database = fals
     host.join(5s);
     first.finish();
     second.finish();
+    if (defense_queued(loss))
+        std::printf("Local defense discarded, rival %s. ",
+                    retry_defense ? "fired again" : "held fire");
     report_loss(observed, downtime);
     if (repeat)
         report_loss(replacement, second_downtime);
@@ -1045,6 +1077,8 @@ void encounter_recovery(bool database) {
     for (const auto loss :
          {Loss::before, Loss::receipt, Loss::first, Loss::both, Loss::pending, Loss::defense})
         recover(loss);
+    recover(Loss::queued_retry);
+    recover(Loss::queued_hold);
     recover(Loss::both, Recovery::twice);
     recover(Loss::defense, Recovery::missing);
     recover(Loss::defense, Recovery::conflict);
