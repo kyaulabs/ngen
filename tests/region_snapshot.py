@@ -31,6 +31,18 @@ def publish(payload, digest, *, tick=3, epoch=1, transfer=81):
             f"decode('{payload.hex()}', 'hex'), decode('{digest.hex()}', 'hex'))")
 
 
+def read_exact(child, size):
+    record = b''
+    while len(record) < size:
+        if not select.select([child.stdout], [], [], 5)[0]:
+            raise AssertionError('snapshot timed out')
+        data = os.read(child.stdout.fileno(), size - len(record))
+        if not data:
+            raise AssertionError('incomplete migration record')
+        record += data
+    return record
+
+
 @contextmanager
 def quiesce(probe):
     if probe is None:
@@ -40,15 +52,7 @@ def quiesce(probe):
     with subprocess.Popen([probe, '--publish'], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, env=ENV) as child:
         try:
-            record = b''
-            size = 32 + 8802
-            while len(record) < size:
-                if not select.select([child.stdout], [], [], 5)[0]:
-                    raise AssertionError('snapshot timed out')
-                data = os.read(child.stdout.fileno(), size - len(record))
-                if not data:
-                    raise AssertionError('incomplete migration record')
-                record += data
+            record = read_exact(child, 32 + 8802)
             digest, payload = record[:32], record[32:]
             expect(sha256(payload).digest(), digest)
             yield payload, digest
@@ -114,7 +118,7 @@ def store(db, north, payload, digest):
     expect(db.query(RECEIPT), f'7|1|81|3|{digest.hex()}')
 
 
-def verify(db, migrations, probe=None):
+def setup(db, migrations):
     fleet = provision(db, migrations)
     run(*db.prefix, '-f', migrations / '011_region_snapshot.sql')
     db.query('GRANT EXECUTE ON FUNCTION ngen_region_v1.publish(bigint,bigint,bigint,bigint,bytea,bytea) '
@@ -123,6 +127,11 @@ def verify(db, migrations, probe=None):
     expect(db.query('SHOW fsync'), 'on')
     expect(db.query('SHOW synchronous_commit'), 'on')
     expect(apply(north, 1, 926, 1, 'withdraw', 1, 1)['status'], 'ok')
+    return fleet, north
+
+
+def verify(db, migrations, probe=None):
+    fleet, north = setup(db, migrations)
     with quiesce(probe) as (payload, digest):
         store(db, north, payload, digest)
     del payload  # The source has exited. Only its expected receipt is retained.

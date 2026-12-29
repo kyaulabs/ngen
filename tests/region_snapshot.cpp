@@ -1,3 +1,4 @@
+#include "net/protocol/pilot_bytes.hpp"
 #include "sdk_consumer/maintenance.hpp"
 #include "server/encounter_authority.hpp"
 #include <cstdio>
@@ -52,9 +53,9 @@ Authority::Migration freeze() {
     return saved;
 }
 
-void verify(const Authority::Migration &saved) {
+Authority::Recovered load(const Authority::Migration &saved, server::AuthorityInstance instance) {
     auto restored =
-        value(Authority::recover(transfer, seats, {12}, {3}, saved.digest, saved.bytes, field),
+        value(Authority::recover(transfer, seats, instance, {3}, saved.digest, saved.bytes, field),
               "recover");
     auto &owner = *restored.owner;
     const auto &game = owner.encounter();
@@ -63,12 +64,18 @@ void verify(const Authority::Migration &saved) {
               game.traces().size() == 1 && game.traces()[0].reserved &&
               game.health().rival.hull == 80 && game.health().bystander.hull == 100,
           "incomplete shared cut");
+    return restored;
+}
+
+void fly(Authority::Recovered restored, server::AuthorityInstance instance, bool handoff = false) {
+    auto &owner = *restored.owner;
+    const auto &game = owner.encounter();
     for (std::size_t i = 0; i < seats.size(); ++i) {
         const auto state = value(owner.grant(peers[i]), "fresh grant");
         const auto previous = drive(i, {3});
         check(restored.pilots[i].active && restored.pilots[i].lease == previous.lease &&
                   restored.pilots[i].applied == previous && state.lease.vessel == seats[i].vessel &&
-                  state.lease.authority == 12 && state.applied_sequence == 0,
+                  state.lease.authority == instance.value && state.applied_sequence == 0,
               "pilot or command mismatch");
     }
     auto control = value(Authority::create(seats, {11}, field), "control");
@@ -76,9 +83,29 @@ void verify(const Authority::Migration &saved) {
     (void)value(control->step(), "control drain");
     for (std::uint64_t tick = 3; tick <= 123; ++tick) {
         if (tick != 3) {
-            (void)value(control->step(), "control coast");
-            const auto coast = value(owner.step(), "restored coast");
-            check(!coast[0].receipt && !coast[1].receipt, "input replayed");
+            if (handoff && tick == 4) {
+                for (std::size_t i = 0; i < peers.size(); ++i) {
+                    auto command = drive(i, {4});
+                    const auto wire = value(pilot::encode(command), "old input");
+                    check(owner.submit(peers[i], wire) ==
+                              pilot::Receipt{{3}, command.sequence, pilot::Verdict::denied},
+                          "old control revived");
+                    check(!control->submit(peers[i], wire), "control input refused");
+                    command.lease = value(owner.grant(peers[i]), "resume control").lease;
+                    command.sequence = 1;
+                    check(!owner.submit(peers[i], value(pilot::encode(command), "fresh input")),
+                          "fresh control refused");
+                }
+            }
+            (void)value(control->step(), "control step");
+            const auto updates = value(owner.step(), "restored step");
+            for (const auto &update : updates) {
+                if (handoff && tick == 4)
+                    check(update.receipt == pilot::Receipt{{4}, 1, pilot::Verdict::applied},
+                          "missing fresh flight command");
+                else
+                    check(!update.receipt, "input replayed");
+            }
         }
         check(value(control->contacts(), "control contacts") == value(owner.contacts(), "contacts"),
               "contact diverged");
@@ -103,14 +130,44 @@ void verify(const Authority::Migration &saved) {
 void read_exact(std::span<unsigned char> bytes) {
     check(std::fread(bytes.data(), 1, bytes.size(), stdin) == bytes.size(), "short record");
 }
+
+void report(char phase) {
+    check(std::fputc(phase, stdout) != EOF && std::fflush(stdout) == 0, "phase report");
+}
+
+// One prepared transfer. The coordinator binds each private pipe to one role.
+void resume(const Authority::Migration &saved, unsigned char writer,
+            server::AuthorityInstance instance) {
+    std::optional<Authority::Recovered> candidate;
+    if (writer == 's') {
+        candidate = load(saved, instance);
+        report('L'); // Loaded, but neither granted control nor stepped.
+    }
+    std::array<unsigned char, 9> grant{};
+    Authority::Digest digest{};
+    read_exact(grant);
+    read_exact(digest);
+    pilot::detail::Reader in(grant);
+    check(in.byte() == writer && in.read<std::uint64_t>() == transfer.epoch + 1 &&
+              digest == saved.digest,
+          "wrong owner, epoch or snapshot");
+    check(std::fgetc(stdin) == EOF && !std::ferror(stdin), "extra grant bytes");
+    // On abort the waiting source builds a fresh owner only after the decision.
+    fly(candidate ? std::move(*candidate) : load(saved, instance), instance, true);
+    std::puts("resumed 4");
+}
 } // namespace
 
 // Private fixture pipes only. Never feed externally supplied solver bytes here.
 int main(int argc, char **argv) try {
     if (argc == 1) {
-        verify(freeze());
+        fly(load(freeze(), {12}), {12});
         return 0;
-    } else if (argc == 2 && std::string_view{argv[1]} == "--publish") {
+    }
+    if (argc != 2)
+        return 2;
+    const std::string_view mode{argv[1]};
+    if (mode == "--publish" || mode == "--source") {
         const auto saved = freeze();
         for (const auto bytes : {std::span<const unsigned char>{saved.digest},
                                  std::span<const unsigned char>{saved.bytes}})
@@ -119,11 +176,23 @@ int main(int argc, char **argv) try {
         Authority::Digest ack{};
         read_exact(ack);
         check(ack == saved.digest, "wrong acknowledgement");
-    } else if (argc == 2 && std::string_view{argv[1]} == "--recover") {
+        if (mode == "--source")
+            resume(saved, 'n', {13});
+    } else if (mode == "--recover" || mode == "--destination" || mode == "--restart-source" ||
+               mode == "--restart-destination") {
+        if (mode == "--destination")
+            report('R');
         Authority::Migration saved;
         read_exact(saved.digest);
         read_exact(saved.bytes);
-        verify(saved);
+        if (mode == "--destination")
+            resume(saved, 's', {12});
+        else if (mode == "--restart-source")
+            resume(saved, 'n', {13});
+        else if (mode == "--restart-destination")
+            resume(saved, 's', {13});
+        else
+            fly(load(saved, {12}), {12});
     } else {
         return 2;
     }

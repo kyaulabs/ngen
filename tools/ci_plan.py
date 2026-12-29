@@ -36,7 +36,7 @@ CONSUMERS = (
 # Keep a source change plus its regression on the same path. Unlisted files
 # (including shared test helpers) deliberately widen the run to every suite.
 FILES = (
-    ({'tests/region_fence.py', 'tests/region_snapshot.py'}, NETWORK | DATABASE),
+    ({'tests/region_fence.py', 'tests/region_snapshot.py', 'tests/region_handoff.py'}, NETWORK | DATABASE),
     ({'apps/server/pilot_authority.cpp', 'apps/server/pilot_authority.hpp',
       'apps/server/pilot_server.cpp', 'apps/server/pilot_server.hpp', 'tests/fleet.cpp',
       'apps/server/fighter_authority.cpp', 'apps/server/fighter_authority.hpp', 'tests/fighter.cpp',
