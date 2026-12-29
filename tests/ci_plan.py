@@ -175,7 +175,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(ci.select(['tests/region_fleet.cpp']), net)
         for path in ('server/persistence/migrations/010_region.sql',
                      'server/persistence/migrations/011_region_snapshot.sql',
-                     'tests/region_fence.py', 'tests/region_snapshot.py'):
+                     'tests/region_fence.py', 'tests/region_snapshot.py', 'tests/region_handoff.py'):
             with self.subTest(path=path):
                 self.assertEqual(ci.select([path]), net | {'persistence-release'})
         self.assertEqual(ci.select(['engine/net/replication/channel.hpp', 'server/persistence/ledger.cpp']),
