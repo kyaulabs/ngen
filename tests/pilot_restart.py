@@ -67,10 +67,16 @@ def crash(launcher, db, market):
     barrier(launcher, 'restored 12')
     check_payments(db)
     send(launcher, 'ok')
+    barrier(launcher, 'crashed 12')
+    verify_receipts(db, market, original)
+    send(launcher, 'ok')
+    barrier(launcher, 'restored 13')
+    check_payments(db)
+    send(launcher, 'ok')
     expect(launcher.wait(timeout=10), 0)
     check_payments(db)
     print(launcher.stdout.read().strip())
-    print('Recovered confirmed defense after server death; retried lost replies 711/712, balances 91/44')
+    print('Recovered defense and collateral across two server deaths; retried 711/712, balances 91/44')
 
 
 def rehearse(launcher, db, market, police, purchase):
