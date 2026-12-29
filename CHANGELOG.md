@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.64.0](https://github.com/kyaulabs/ngen/releases/tag/v0.64.0)
+
+#### 🚀 Features
+
+- **client:** Reconnect both pilots to the committed region owner ([2039bbe](https://github.com/kyaulabs/ngen/commit/2039bbeb5f67b86a68e14f8bb4dd5281d1393ea1))
+
+- **client:** Reconnect both pilots to the committed region owner (#354) ([06baed0](https://github.com/kyaulabs/ngen/commit/06baed01f82ebe31556e57047628dbf50a56f237))
+
 ### [0.63.0](https://github.com/kyaulabs/ngen/releases/tag/v0.63.0)
 
 #### 🚀 Features
