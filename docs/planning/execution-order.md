@@ -24,11 +24,11 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **47 — [M10-A #45](https://github.com/kyaulabs/ngen/issues/45)**: [one writer for ship and cargo changes](../evidence/M10/region-fence.md). Step 56, the [distant nebula](../evidence/M11/distant-nebula.md), passed separately on the X1. |
+| Last verified step | **48 — [M10-B #46](https://github.com/kyaulabs/ngen/issues/46)**: [durable encounter snapshot](../evidence/M10/region-snapshot.md). Step 56, the [distant nebula](../evidence/M11/distant-nebula.md), passed separately on the X1. |
 | Release scope | [Game-only](../adr/0012-optional-currency-settlement.md#game-only-release-scope): keep the internal economy and exclude external deposits and withdrawals. M12 (57–61, including 57a) is deferred. |
 | Maintenance | The owner allows planned restarts. The [single-pilot checkpoint](../evidence/M6/pilot-restart.md) and [two-pilot shared contact restart](../evidence/M6/contact-restart.md) passed at reference scope. Both pilots [resumed twice](../evidence/M6/second-restart.md) using a new checkpoint after acting. When the active server died without a new checkpoint, the launcher [refused rollback](../evidence/M6/crash-refusal.md). This is not crash recovery, a live game or an M10 transfer. |
 | Recovery target | [Zero confirmed progress lost](simulation-network-persistence.md#server-process-loss) if only the server process dies. The launcher, host and storage must survive. The [two-pilot rehearsal](../evidence/M6/encounter-crash.md) recovered all confirmed progress at six interruption points and across [two consecutive losses](../evidence/M6/encounter-crash.md#two-consecutive-losses). This is not a production guarantee. |
-| Next step | **48 — [M10-B #46](https://github.com/kyaulabs/ngen/issues/46)**: a recoverable snapshot of one intact encounter at a completed tick. M11-A–D remain deferred. M13 still requires M10. |
+| Next step | **49 — [M10-C #47](https://github.com/kyaulabs/ngen/issues/47)**: commit ownership against the acknowledged snapshot and resume only the correct owner. M11-A–D remain deferred. M13 still requires M10. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
 next incomplete step.”** A later implementation request supplies the work scope;
@@ -226,7 +226,7 @@ separate. This does not replace single-process operation for ordinary play.
 | Step | Done | Issue | Outcome |
 |---|---|---|---|
 | 47 | [x] | [M10-A #45](https://github.com/kyaulabs/ngen/issues/45) | Enforce monotonically increasing region epochs at all authoritative write boundaries. |
-| 48 | [ ] | [M10-B #46](https://github.com/kyaulabs/ngen/issues/46) | Publish one durably recoverable migration snapshot at an exact tick boundary. |
+| 48 | [x] | [M10-B #46](https://github.com/kyaulabs/ngen/issues/46) | Publish one durably recoverable migration snapshot at an exact tick boundary. |
 | 49 | [ ] | [M10-C #47](https://github.com/kyaulabs/ngen/issues/47) | Implement prepare/quiesce/commit/resume for one region transfer. |
 | 50 | [ ] | [M10-D #48](https://github.com/kyaulabs/ngen/issues/48) | Route clients across the committed owner change without resetting identity. |
 | 51 | [ ] | [M10-E #49](https://github.com/kyaulabs/ngen/issues/49) | Execute 10,000 fault-injected transfers and a dense-boundary scenario. |
@@ -401,6 +401,7 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | Active server loss | [Crash and readmission](../evidence/M6/encounter-crash.md) | Both pilots resumed from flight or later defense at tick 3. Motion and contacts matched through tick 123. Lost payment replies reconciled before admission. Separate network TSan runs flagged a GNS lock-order warning, also reproduced with prior session sources. |
 | Consecutive active losses | [Replacement server crash](../evidence/M6/encounter-crash.md#two-consecutive-losses) | Authorities 11 and 12 died at ticks 3 and 4. Both pilots resumed on 13 with fresh controls. Contacts and motion matched through tick 124. The launcher refused the original server’s ticket after the second crash. |
 | 47 — M10-A | [Region fence](../evidence/M10/region-fence.md) | PostgreSQL rejected stale ship and cargo mutations for both pilots, including an old command waiting across reassignment. No live transfer yet. |
+| 48 — M10-B | [Region snapshot](../evidence/M10/region-snapshot.md) | After the source exited and PostgreSQL restarted, a fresh process recovered both pilots at tick 3. Contacts, motion and combat matched uninterrupted flight through tick 123. Ownership did not change. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658

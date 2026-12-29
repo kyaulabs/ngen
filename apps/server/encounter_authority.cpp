@@ -9,6 +9,7 @@
 namespace ngen::server {
 namespace {
 constexpr std::array<unsigned char, 4> header{'N', 'E', 'C', 2};
+constexpr std::array<unsigned char, 4> migration_header{'N', 'E', 'R', 1};
 constexpr std::array roles{combat::Ship::player, combat::Ship::rival};
 constexpr std::size_t solver_offset =
     EncounterAuthority::Checkpoint{}.size() - EncounterAuthority::solver_capacity;
@@ -41,6 +42,11 @@ const auto &build_id() {
     return digest;
 }
 
+bool valid(EncounterAuthority::Transfer key) {
+    const auto positive = [](std::uint64_t value) { return value && value <= INT64_MAX; };
+    return positive(key.region) && positive(key.epoch) && positive(key.id);
+}
+
 bool fingerprint(EncounterField field, detail::Digest &digest) {
     std::array<unsigned char, 48 + 4 + EncounterField::limit * 44> bytes{};
     pilot::detail::Writer out(bytes);
@@ -69,9 +75,8 @@ EncounterAuthority::restore(Seats seats, AuthorityInstance instance, Tick expect
                             EncounterField field) {
     Digest digest{};
     if (!expected.value || expected.value == UINT64_MAX ||
-        checkpoint.size() != Checkpoint{}.size() ||
-        !std::ranges::equal(checkpoint.first(header.size()), header) ||
-        !detail::checksum(checkpoint, digest) || digest != latest)
+        checkpoint.size() != Checkpoint{}.size() || !detail::checksum(checkpoint, digest) ||
+        digest != latest)
         return Error::invalid;
     return open(seats, instance, expected, field, checkpoint);
 }
@@ -115,7 +120,8 @@ EncounterAuthority::open(Seats seats, AuthorityInstance instance, Tick tick, Enc
     }
     if (bytes.empty())
         return owner;
-    if (!std::ranges::equal(bytes.subspan(header.size(), build->size()), *build) ||
+    if (!std::ranges::equal(bytes.first(header.size()), header) ||
+        !std::ranges::equal(bytes.subspan(header.size(), build->size()), *build) ||
         !std::ranges::equal(bytes.subspan(header.size() + build->size(), layout.size()), layout))
         return Error::invalid;
     pilot::detail::Reader in(bytes.subspan(header.size() + build->size() + layout.size()));
@@ -164,6 +170,100 @@ bool EncounterAuthority::replay(std::span<const unsigned char> history, Tick tic
     if (tick > game_.boundary().tick)
         (void)game_.advance(tick);
     return true;
+}
+
+Result<EncounterAuthority::Migration> EncounterAuthority::quiesce(Transfer transfer) {
+    if (thread_ != std::this_thread::get_id())
+        return Error::order;
+    if (closed_)
+        return Error::closed;
+    if (!valid(transfer))
+        return Error::invalid;
+    // Encounter pilots accept only the next tick. Even a zero-thrust command
+    // must complete, and stepping either ship advances the entire domain.
+    if (std::ranges::any_of(pilots_, &PilotControl::has_pending)) {
+        const auto finished = step();
+        if (const auto *error = std::get_if<Error>(&finished)) {
+            closed_ = true;
+            return *error;
+        }
+    }
+    const std::array history{pilots_[0].history(), pilots_[1].history()};
+    const auto saved = stop();
+    if (const auto *error = std::get_if<Error>(&saved))
+        return *error;
+    const auto frame = std::get<coordinates::Frame>(world_->frame()).stamp;
+    Migration result;
+    if (frame.tick.value > INT64_MAX)
+        return Error::overflow;
+    result.tick = frame.tick;
+    pilot::detail::Writer out(result.bytes);
+    for (const auto byte : migration_header)
+        out.write(byte);
+    out.write(transfer.region);
+    out.write(transfer.epoch);
+    out.write(transfer.id);
+    out.write(frame.id);
+    out.write(frame.epoch);
+    for (const auto &entry : history) {
+        out.write(entry.lease.version);
+        out.write(static_cast<unsigned char>(entry.active));
+        const auto wire = entry.applied ? std::get<pilot::InputWire>(pilot::encode(*entry.applied))
+                                        : pilot::InputWire{};
+        for (const auto byte : wire)
+            out.write(byte);
+    }
+    std::ranges::copy(std::get<Cut>(saved).bytes, result.bytes.begin() + Migration::metadata);
+    if (!detail::checksum(result.bytes, result.digest))
+        return Error::closed;
+    return result;
+}
+
+Result<EncounterAuthority::Recovered>
+EncounterAuthority::recover(Transfer transfer, Seats seats, AuthorityInstance instance,
+                            Tick expected, const Digest &latest,
+                            std::span<const unsigned char> payload, EncounterField field) {
+    Digest digest{};
+    if (!valid(transfer) || !expected.value || expected.value > INT64_MAX ||
+        payload.size() != Migration{}.bytes.size() ||
+        !std::ranges::equal(payload.first(migration_header.size()), migration_header) ||
+        !detail::checksum(payload, digest) || digest != latest)
+        return Error::invalid;
+    const auto checkpoint = payload.subspan(Migration::metadata);
+    pilot::detail::Reader binding(checkpoint.subspan(header.size() + 2 * digest.size()));
+    const auto source = binding.read<std::uint64_t>();
+    pilot::detail::Reader in(payload.subspan(migration_header.size()));
+    const Transfer stored{in.read<std::uint64_t>(), in.read<std::uint64_t>(),
+                          in.read<std::uint64_t>()};
+    if (stored != transfer)
+        return Error::stale;
+    Recovered result;
+    result.frame = {in.read<std::uint64_t>(), in.read<std::uint64_t>(), expected};
+    if (!result.frame.id || result.frame.epoch != 1)
+        return Error::invalid;
+    for (std::size_t i = 0; i < seats.size(); ++i) {
+        auto &entry = result.pilots[i];
+        entry.lease = {source, in.read<std::uint64_t>(), seats[i].vessel};
+        const auto active = in.byte();
+        if (active > 1 || (active && !entry.lease.version))
+            return Error::invalid;
+        entry.active = active != 0;
+        pilot::InputWire wire{};
+        for (auto &byte : wire)
+            byte = in.byte();
+        if (wire == pilot::InputWire{})
+            continue;
+        const auto decoded = pilot::decode_input(wire);
+        const auto *input = std::get_if<pilot::Input>(&decoded);
+        if (!input || input->lease != entry.lease || input->tick > expected)
+            return Error::invalid;
+        entry.applied = *input;
+    }
+    auto restored = open(seats, instance, expected, field, checkpoint);
+    if (const auto *error = std::get_if<Error>(&restored))
+        return *error;
+    result.owner = std::get<std::unique_ptr<EncounterAuthority>>(std::move(restored));
+    return result;
 }
 
 Result<EncounterAuthority::Cut> EncounterAuthority::stop() {

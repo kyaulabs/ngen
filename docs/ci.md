@@ -10,8 +10,9 @@ The [planner](../tools/ci_plan.py) compares the base to the actual checked-out m
 
 | Changed inputs | Additional builds |
 |---|---|
-| Transport, pilot authority, prediction, replication, fleet | Transport Release with physics, fleet and relocated SDK |
-| Persistence | Private PostgreSQL Release and locally built flight and faction probes |
+| Transport, pilot authority, prediction, replication, fleet | Transport Release with physics, fleet, relocated SDK and fresh-process encounter recovery on private PostgreSQL |
+| Database migrations and regional store fixtures | Both transport and persistence Release |
+| Other persistence sources | Private PostgreSQL Release and locally built flight and faction probes |
 | Physics, navigation, travel, encounter | Flight, renderer, transport and persistence |
 | Renderer, audio, shaders, graphical flight | Renderer Debug and ASan |
 | Shared asset reader and engine tools | Renderer and offline assets |

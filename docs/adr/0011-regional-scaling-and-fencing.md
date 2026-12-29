@@ -41,7 +41,9 @@ If a handoff is required, use the existing optional PostgreSQL store for the ref
 
 ## M10 reference scope
 
-The owner subsequently selected handoff of **one intact encounter** between two simulation processes. Move both pilots, shared contacts and combat together. Keep the global economy separate. The [first fence](../evidence/M10/region-fence.md) protects the enrolled ships and their cargo in PostgreSQL. It does not replace the single-process server or infer a throughput requirement from the local measurements. A live transfer still requires a recoverable snapshot and the remaining M10 gates.
+The owner subsequently selected handoff of **one intact encounter** between two simulation processes. Move both pilots, shared contacts and combat together. Keep the global economy separate. The [first fence](../evidence/M10/region-fence.md) protects the enrolled ships and their cargo in PostgreSQL. It does not replace the single-process server or infer a throughput requirement from the local measurements.
+
+For the [migration snapshot](../evidence/M10/region-snapshot.md), stop accepting input. The owner chose to finish the one queued flight tick on the source. If neither pilot has input, do not advance the encounter. Keep applied commands, source leases and the frame stamp as history, not fresh permission to act. Acknowledge the exact record only after PostgreSQL commits it. Publication stops further ship and cargo changes in that epoch without granting the destination ownership. Atomic cutover, client routing and B8 remain separate gates.
 
 ## Planned maintenance
 

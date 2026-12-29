@@ -55,6 +55,90 @@ TEST_CASE("both pilots and the pending chain resume at one completed tick", "[en
     CHECK(reopened.crimes().size() == 2);
 }
 
+constexpr EncounterAuthority::Transfer transfer{7, 1, 81};
+
+TEST_CASE("migration is bound to one source epoch and transfer", "[migration]") {
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    const auto saved = accepted(owner->quiesce(transfer));
+    const auto rejected = [&](EncounterAuthority::Transfer other) {
+        return std::holds_alternative<Error>(
+            EncounterAuthority::recover(other, seats, {12}, saved.tick, saved.digest, saved.bytes));
+    };
+    CHECK(rejected({8, 1, 81}));
+    CHECK(rejected({7, 2, 81}));
+    CHECK(rejected({7, 1, 82}));
+    const auto resume = [&](Tick expected, std::span<const unsigned char> bytes) {
+        return EncounterAuthority::recover(transfer, seats, {12}, expected, saved.digest, bytes);
+    };
+    CHECK(std::get<Error>(resume({2}, saved.bytes)) == Error::stale);
+    CHECK(std::get<Error>(resume(saved.tick, std::span{saved.bytes}.first(16))) == Error::invalid);
+    auto damaged = saved.bytes;
+    damaged.back() ^= 1U;
+    CHECK(std::get<Error>(resume(saved.tick, damaged)) == Error::invalid);
+    CHECK(std::holds_alternative<Error>(
+        EncounterAuthority::recover(transfer, seats, {11}, saved.tick, saved.digest, saved.bytes)));
+}
+
+TEST_CASE("migration completes both queued commands in a single shared step", "[migration]") {
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    const auto a = accepted(owner->grant(player));
+    const auto b = accepted(owner->grant(rival));
+    const pilot::Input left{a.lease, {2}, 17, {1}};
+    const pilot::Input right{b.lease, {2}, 29, {-1}};
+    REQUIRE_FALSE(owner->submit(player, accepted(pilot::encode(left))));
+    REQUIRE_FALSE(owner->submit(rival, accepted(pilot::encode(right))));
+    accepted(owner->act(player, a.lease, {1}, shot));
+    const auto saved = accepted(owner->quiesce(transfer));
+    REQUIRE(owner->encounter().boundary().tick == Tick{2});
+    CHECK(std::get<Error>(owner->step()) == Error::closed);
+    CHECK(std::get<Error>(owner->grant(player)) == Error::closed);
+    auto migration = accepted(
+        EncounterAuthority::recover(transfer, seats, {12}, {2}, saved.digest, saved.bytes));
+    CHECK(migration.pilots[0].applied == left);
+    CHECK(migration.pilots[1].applied == right);
+    auto &recovered = migration.owner;
+    CHECK(accepted(recovered->grant(player)).velocity_mps[0] > 0);
+    CHECK(accepted(recovered->grant(rival)).velocity_mps[0] < 0);
+    CHECK(recovered->encounter().health().rival.hull == 80);
+    CHECK(recovered->encounter().health().bystander.hull == 100);
+}
+
+TEST_CASE("migration does not invent a tick when a queued input was revoked", "[migration]") {
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    const auto joined = accepted(owner->grant(player));
+    const pilot::Input command{joined.lease, {2}, 11, {1}};
+    REQUIRE_FALSE(owner->submit(player, accepted(pilot::encode(command))));
+    owner->revoke(player);
+    const auto saved = accepted(owner->quiesce(transfer));
+    CHECK(owner->encounter().boundary().tick == joined.tick);
+    const auto restored = accepted(
+        EncounterAuthority::recover(transfer, seats, {12}, joined.tick, saved.digest, saved.bytes));
+    CHECK_FALSE(restored.pilots[0].active);
+    CHECK(restored.pilots[0].lease == joined.lease);
+    CHECK_FALSE(restored.pilots[0].applied);
+    CHECK(std::get<Error>(owner->quiesce(transfer)) == Error::closed);
+}
+
+TEST_CASE("migration retains the last applied input and source frame without reviving control",
+          "[migration]") {
+    auto owner = accepted(EncounterAuthority::create(seats, {11}));
+    const auto initial = accepted(owner->grant(rival));
+    const pilot::Input coast{initial.lease, {2}, 31};
+    REQUIRE_FALSE(owner->submit(rival, accepted(pilot::encode(coast))));
+    const auto saved = accepted(owner->quiesce(transfer));
+    auto restored = accepted(
+        EncounterAuthority::recover(transfer, seats, {12}, {2}, saved.digest, saved.bytes));
+    const auto &source = restored.pilots[1];
+    REQUIRE(source.applied == coast);
+    CHECK(source.active);
+    CHECK(source.lease == initial.lease);
+    CHECK(restored.frame == coordinates::FrameStamp{initial.frame, initial.frame_epoch, {2}});
+    const auto fresh = accepted(restored.owner->grant(rival));
+    CHECK(fresh.lease != initial.lease);
+    CHECK(fresh.applied_sequence == 0);
+    CHECK_FALSE(accepted(restored.owner->step())[1].receipt);
+}
+
 TEST_CASE("retaining flight does not retire control or absorb a later action", "[live-cut]") {
     auto owner = accepted(EncounterAuthority::create(seats, {11}));
     const auto state = accepted(owner->grant(player));

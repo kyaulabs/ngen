@@ -28,6 +28,7 @@ CONSUMERS = (
     (('engine/net/', 'game/client/', 'sdk/net/', 'benchmarks/fleet/'), NETWORK),
     (('engine/physics/', 'game/flight/', 'game/travel/', 'game/security/', 'sdk/navigation/'),
      FLIGHT | RENDER | NETWORK | DATABASE),
+    (('server/persistence/migrations/',), DATABASE | NETWORK),
     (('server/persistence/',), DATABASE),
 )
 
@@ -35,10 +36,11 @@ CONSUMERS = (
 # Keep a source change plus its regression on the same path. Unlisted files
 # (including shared test helpers) deliberately widen the run to every suite.
 FILES = (
+    ({'tests/region_fence.py', 'tests/region_snapshot.py'}, NETWORK | DATABASE),
     ({'apps/server/pilot_authority.cpp', 'apps/server/pilot_authority.hpp',
       'apps/server/pilot_server.cpp', 'apps/server/pilot_server.hpp', 'tests/fleet.cpp',
       'apps/server/fighter_authority.cpp', 'apps/server/fighter_authority.hpp', 'tests/fighter.cpp',
-      'tests/region_fleet.cpp', 'tests/replication.cpp', 'tests/net_sessions.cpp', 'tests/pilot_authority.cpp',
+      'tests/region_fleet.cpp', 'tests/region_snapshot.cpp', 'tests/replication.cpp', 'tests/net_sessions.cpp', 'tests/pilot_authority.cpp',
       'tests/pilot_prediction.cpp', 'tests/flight_protocol.cpp', 'tests/dev_issuer.cpp'}, NETWORK),
     ({'tests/physics.cpp', 'tests/flight.cpp', 'tests/flight_camera.cpp', 'tests/flight_input.cpp',
       'tests/travel.cpp', 'tests/encounter.cpp', 'tests/factory_activation.cpp'}, FLIGHT | RENDER),
