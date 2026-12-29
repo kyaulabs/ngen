@@ -39,6 +39,10 @@ The owner requested an [independent-region measurement](../evidence/M9/independe
 
 If a handoff is required, use the existing optional PostgreSQL store for the reference ownership record rather than introducing a separate agreement service. Check the current owner and increasing region epoch in the same transaction as each protected durable change or message effect. Keep database work outside flight ticks. If ownership cannot be verified, pause external changes. This conditional choice does not implement fencing, authorize deployment or adopt the full proposal.
 
+## M10 reference scope
+
+The owner subsequently selected handoff of **one intact encounter** between two simulation processes. Move both pilots, shared contacts and combat together. Keep the global economy separate. The [first fence](../evidence/M10/region-fence.md) protects the enrolled ships and their cargo in PostgreSQL. It does not replace the single-process server or infer a throughput requirement from the local measurements. A live transfer still requires a recoverable snapshot and the remaining M10 gates.
+
 ## Planned maintenance
 
 The owner accepts a visible stop for maintenance. Keep one authoritative process. For the [single-pilot checkpoint](../evidence/M6/pilot-restart.md), finish the current tick, retire control, reconcile outstanding durable effects and confirm storage before exit. A trusted launcher waits for the old process to exit before starting its replacement. Restore the same tick and vessel, not the old lease. Refuse admission if the cut cannot be verified.
