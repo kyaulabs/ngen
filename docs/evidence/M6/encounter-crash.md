@@ -1,6 +1,6 @@
 # Recovering a two-pilot encounter after server death
 
-The [Linux loopback rehearsal](../../../tests/encounter_loopback.cpp) recovered both pilots at tick 3 after six separate `SIGKILL` interruptions. No confirmed flight or combat progress was lost in those runs. Three more interruptions with missing or conflicting recovery evidence left the encounter offline. This tests the [server-only loss target](../../planning/simulation-network-persistence.md#server-process-loss) with a surviving trusted launcher, host and storage, not automatic failover.
+The [Linux loopback rehearsal in v0.59.0](https://github.com/kyaulabs/ngen/blob/v0.59.0/tests/encounter_loopback.cpp) recovered both pilots at tick 3 after six separate `SIGKILL` interruptions. No confirmed flight or combat progress was lost in those runs. Three more interruptions with missing or conflicting recovery evidence left the encounter offline. This tests the [server-only loss target](../../planning/simulation-network-persistence.md#server-process-loss) with a surviving trusted launcher, host and storage, not automatic failover.
 
 ## What survived
 
@@ -39,3 +39,26 @@ In the [isolated transport build](pilot-restart.md#reproduce), run `net_recovery
 - Separate TSan `[live-cut]` tests passed (60 assertions). **TSan did not pass the network tests.** With `halt_on_error=1`, both `net_sessions` and `net_recovery` stopped at a potential lock-order inversion in GameNetworkingSockets 1.6.1 during connection setup/polling. The prior `c077e0c` session sources reproduced it with the same libraries. `BInitConnection` takes the table lock for a new connection; lookup uses the reverse order with a timed `TryLock`. No deadlock was observed, and no warning was suppressed.
 
 The queue, interruption barriers, marker and replacement policy are test fixtures. This is not a live game service, cross-build save, launcher or host recovery, or M10/M13 acceptance. The installed SDK and pilot protocol are unchanged.
+
+## Two consecutive losses
+
+The [extended rehearsal](../../../tests/encounter_loopback.cpp) keeps the six single-crash cases and kills the first replacement in a separate run. Both pilots stayed in the same encounter. The launcher verified each `SIGKILL` with `waitpid` before starting the next authority.
+
+1. Authority 11 died after both pilots confirmed tick 3, before the defense. Its last publication was **11:4** (authority:serial).
+2. Authority 12 restored tick 3 and retained its own initial state. It protected the defense as **12:2** before the defender received the marker. Both pilots applied new controls and received tick 4. One collateral hit left all three hulls at 80. The launcher killed 12 with **12:3** retained.
+3. Authority 13 restored tick 4 with the second crime attributed to the original projectile. Both pilots reauthenticated, saw the same motion, tried both dead servers' leases and received denials. Fresh sequence 1 advanced each ship to tick 5. Both decoded snapshots matched the authority. Motion and contacts matched uninterrupted flight from tick 4 through 124, with thrust and opposing torques through tick 5, then coasting. Police still arrived at 302 and destroyed the attacker at 542. Exactly two crimes remained.
+
+In a separate refusal run, the supervisor offered **11:4** after 12 died. Its larger serial did not make it newer. The launcher refused it, started no third authority and exited cleanly.
+
+The [PostgreSQL variant](../../../tests/pilot_restart.py) instead killed 11 **after** confirmed defense (**11:5**). Authority 12 did not fire again. Its second publication (**12:2**) covered tick 4. After each death, before authorizing the next server, the driver retried fill 711 and transfer 712 with their original arguments. Both receipts, the two journal entries, inventory, listing and balances 91/44 matched. PostgreSQL stayed up.
+
+| Local Release run, 2026-12-29 UTC | Flight sends (µs) | Defense send (µs) | Both readmitted (ms) |
+|---|---|---:|---:|
+| Loopback, 11:4 | 183, 229, 258, 289 | — | 75.446 |
+| Loopback, 12:3 | 85, 92, 96, 99 | 161 | 53.572 |
+| PostgreSQL, 11:5 | 124, 216, 245, 302 | 54 | 97.276 |
+| PostgreSQL, 12:2 | 189, 193, 195, 297 | — | 101.857 |
+
+These are single observations using the clocks above. On 12 the defense preceded flight; on 11 it followed flight. The launcher recorded each successful send separately. Only 11 paused between sends. Database readmission includes reconciliation. No downtime bound follows.
+
+Use the same `net_recovery` and `--recovery` commands above. Linux Release passed 27/27 CTests and selected ASan/UBSan with leak detection passed 8/8. Planned and crash PostgreSQL checks passed with both session builds, without instrumenting the database or persistence probe. Both network TSan tests again stopped at the lock-order warning above. Static review exposed a gap in the client check: a temporary build sent tick-4 velocity in one tick-5 snapshot and passed. Comparing the decoded motion caught the fault. The corrected run and static recheck passed.

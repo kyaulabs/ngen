@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.60.0](https://github.com/kyaulabs/ngen/releases/tag/v0.60.0)
+
+#### 🚀 Features
+
+- **multiplayer:** Recover both pilots after a second active server loss ([ead8830](https://github.com/kyaulabs/ngen/commit/ead883063bba9cf2a7140a2db6003d8e63db863c))
+
+- **multiplayer:** Recover both pilots after a second active server loss (#341) ([569ae44](https://github.com/kyaulabs/ngen/commit/569ae440fdc7581b9fa57b3f9e0000e24948735b))
+
 ### [0.59.0](https://github.com/kyaulabs/ngen/releases/tag/v0.59.0)
 
 #### 📝 Documentation
