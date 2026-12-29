@@ -128,7 +128,7 @@ Result<pilot::Snapshot> PilotControl::grant(net::Peer peer, const physics::BodyS
         return Error::stale;
     lease_version_ = peer.admission;
     peer_ = peer;
-    applied_ = 0;
+    applied_ = {};
     return publish(body);
 }
 
@@ -166,7 +166,7 @@ std::optional<pilot::Receipt> PilotControl::submit(net::Peer peer, Tick tick,
     if (!controls(peer, input->lease))
         return refuse(pilot::Verdict::denied);
     const auto slots = std::span{pending_}.first(window_.ticks);
-    if (input->sequence <= applied_ || std::ranges::any_of(slots, [&](const auto &queued) {
+    if (input->sequence <= applied_.sequence || std::ranges::any_of(slots, [&](const auto &queued) {
             return queued && queued->sequence == input->sequence;
         }))
         return refuse(pilot::Verdict::replay);
@@ -214,6 +214,16 @@ Result<PilotTick> PilotAuthority::step() {
     return control_.complete(state.body);
 }
 
+PilotControl::History PilotControl::history() const {
+    return {{instance.value, lease_version_, seat.vessel},
+            peer_.admission != 0,
+            applied_.sequence ? std::optional{applied_} : std::nullopt};
+}
+
+bool PilotControl::has_pending() const {
+    return std::ranges::any_of(pending_, [](const auto &input) { return input.has_value(); });
+}
+
 flight::Pilot PilotControl::intent(Tick tick) const {
     if (!peer_.admission)
         return {};
@@ -229,8 +239,8 @@ PilotTick PilotControl::complete(const physics::BodyState &body) {
     auto &pending = pending_.at(tick.value % window_.ticks);
     std::optional<pilot::Receipt> receipt;
     if (pending) {
-        applied_ = pending->sequence;
-        receipt = pilot::Receipt{tick, applied_, pilot::Verdict::applied};
+        applied_ = *pending;
+        receipt = pilot::Receipt{tick, applied_.sequence, pilot::Verdict::applied};
         pending.reset();
     }
     return {publish(body), receipt};
@@ -251,7 +261,7 @@ std::optional<pilot::Snapshot> PilotControl::snapshot(const physics::BodyState &
 pilot::Snapshot PilotControl::publish(const physics::BodyState &body) const {
     return pilot::Snapshot{{instance.value, lease_version_, seat.vessel},
                            body.tick,
-                           applied_,
+                           applied_.sequence,
                            body.frame.id,
                            body.frame.epoch,
                            body.position_metres,

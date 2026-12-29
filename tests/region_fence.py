@@ -25,7 +25,7 @@ def apply(worker, *args, **kwargs):
     return json.loads(run(*worker, '-c', request(*args, **kwargs)))
 
 
-def verify(db, migrations):
+def provision(db, migrations):
     fleet = Fleet(db, migrations)
     run(*db.prefix, '-f', migrations / '009_sovereignty.sql')
     run(*db.prefix, '-f', migrations / '010_region.sql')
@@ -38,6 +38,11 @@ def verify(db, migrations):
         INSERT INTO ngen_region_v1.ownership(region, writer) VALUES (7, 'north');
         INSERT INTO ngen_region_v1.member(actor, region) VALUES (1, 7), (3, 7);
     ''')
+    return fleet
+
+
+def verify(db, migrations):
+    fleet = provision(db, migrations)
     # The original worker still has EXECUTE and the correct ship generation.
     refuses(*fleet.worker, '-c', command(901, 3, 'lock', 1), why='region authority required')
     expect(fleet.ship(), '1|live|5|2')

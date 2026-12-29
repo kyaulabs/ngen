@@ -37,6 +37,31 @@ class EncounterAuthority {
     // Terminal. Keep the completed tick and latest digest in trusted launcher
     // state, independent of the bytes. Retain the cut until storage confirms it.
     [[nodiscard]] Result<Cut> stop();
+    struct Transfer {
+        std::uint64_t region{}, epoch{}, id{};
+        bool operator==(const Transfer &) const = default;
+    };
+    struct Migration {
+        static constexpr std::size_t metadata =
+            4 + 5 * sizeof(std::uint64_t) + 2 * (9 + pilot::InputWire{}.size());
+        std::array<unsigned char, metadata + Checkpoint{}.size()> bytes{};
+        Digest digest{};
+        Tick tick{};
+    };
+    struct Recovered {
+        std::unique_ptr<EncounterAuthority> owner;
+        // Source history only. The new world and its controls are independent.
+        coordinates::FrameStamp frame;
+        std::array<PilotControl::History, 2> pilots{};
+    };
+    // A valid request is terminal. Finish the shared next tick only if needed.
+    [[nodiscard]] Result<Migration> quiesce(Transfer transfer);
+    // Same trust and build requirements as restore(). Never install old leases.
+    [[nodiscard]] static Result<Recovered> recover(Transfer transfer, Seats seats,
+                                                   AuthorityInstance instance, Tick expected,
+                                                   const Digest &latest,
+                                                   std::span<const unsigned char> payload,
+                                                   EncounterField field = {});
     // Trusted, immutable host record only. Require this exact executable,
     // the original ordered field and a strictly increasing launcher instance.
     [[nodiscard]] static Result<std::unique_ptr<EncounterAuthority>>
