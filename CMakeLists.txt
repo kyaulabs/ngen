@@ -596,7 +596,9 @@ if(BUILD_TESTING)
       "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
     add_test(NAME region_snapshot COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/region_snapshot.py
       "${NGEN_POSTGRES_BIN}" "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
-    set_tests_properties(economy_worker region_fence region_snapshot economy_latency_smoke PROPERTIES TIMEOUT 90)
+    add_test(NAME region_handoff COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/region_handoff.py
+      "${NGEN_POSTGRES_BIN}" "${CMAKE_CURRENT_SOURCE_DIR}/server/persistence/migrations")
+    set_tests_properties(economy_worker region_fence region_snapshot region_handoff economy_latency_smoke PROPERTIES TIMEOUT 90)
   endif()
   add_executable(ngen_tests tests/core.cpp tests/jobs.cpp tests/simulation.cpp tests/region_clock.cpp tests/coordinates.cpp tests/particles.cpp)
   target_link_libraries(ngen_tests PRIVATE ngen_simulation ngen_coordinates ngen_particles Catch2::Catch2WithMain)
