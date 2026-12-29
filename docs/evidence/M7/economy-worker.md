@@ -15,6 +15,8 @@ Call `EconomyWorker::open(conninfo, owner)` outside simulation ticks. Opening wa
 | `VesselCommand` | [Lifecycle](durable-wrecks.md) state, generation and units moved. Specify a source wreck only for salvage. |
 | `FactorySample` | [Production](offline-manufacturing.md) job, progress, observation watermark, reservation, issuance and clock event. Omit the job to start one. |
 
+With [M10 regional enrollment](../M10/region-fence.md), attach the issuing `RegionFence` to each `VesselCommand` and to `StationOrder` for deposits and withdrawals. Keep the station order book separate. The worker size below predates these fields.
+
 Use a positive operation ID and retain the original request. Keep IDs distinct across command kinds, particularly transfers and market payments. The host still checks game admission, including docking and control. It must suspend control before dispatching a loss and keep unresolved cargo unavailable. A historical success does not reauthorize an old vessel. Property, faction and outbox dispatch are not part of this queue.
 
 - An empty return from `submit` reserves one slot. `busy`, `invalid` or `unavailable` at submission means no admission. `poll()` returns the next `Completion` with actor, operation and typed outcome, or nothing if the oldest result is not ready. A non-owner cannot submit or consume replies.

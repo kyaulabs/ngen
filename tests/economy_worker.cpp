@@ -166,6 +166,55 @@ TEST_CASE("a loss fences cargo until an empty starter recovers a wreck once", "[
     REQUIRE_FALSE(worker->poll());
 }
 
+TEST_CASE("refusing an unfenced ship command keeps the global station worker online",
+          "[region-legacy]") {
+    auto worker = open_worker();
+    REQUIRE_FALSE(worker->submit(3, VesselCommand{915, VesselAction::lock, 2}));
+    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::denied);
+    REQUIRE_FALSE(worker->submit(1, StationOrder{916, MarketAction::post, Book::sell, 2, 1, 4, 1}));
+    REQUIRE(std::get<StationReceipt>(next_reply(*worker).result).remaining == 1);
+    REQUIRE_FALSE(
+        worker->submit(1, StationOrder{917, MarketAction::cancel, Book::sell, 2, {}, {}, 1}));
+    REQUIRE(std::get<StationReceipt>(next_reply(*worker).result).units == 1);
+}
+
+TEST_CASE("the regional worker carries the issued epoch through a queued vessel change",
+          "[region-vessel]") {
+    auto worker = open_worker();
+    VesselCommand lock{912, VesselAction::lock, 2, {}, RegionFence{7, 2}};
+    REQUIRE_FALSE(worker->submit(3, lock));
+    lock.fence = RegionFence{7, 5};
+    REQUIRE_FALSE(worker->submit(3, lock));
+    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::stale);
+    REQUIRE(std::get<VesselReceipt>(next_reply(*worker).result) ==
+            VesselReceipt{2, 0, VesselState::pending});
+}
+
+TEST_CASE("regional cargo keeps both the fence and the exact station request", "[region-cargo]") {
+    auto worker = open_worker();
+    StationOrder move{913, MarketAction::deposit, Book::none, {}, 1, {}, 1, RegionFence{7, 2}};
+    REQUIRE_FALSE(worker->submit(1, move));
+    move.fence = RegionFence{7, 5};
+    REQUIRE_FALSE(worker->submit(1, move));
+    REQUIRE_FALSE(worker->submit(1, move));
+    REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::stale);
+    const auto moved = std::get<StationReceipt>(next_reply(*worker).result);
+    REQUIRE(moved.units == 1);
+    REQUIRE(std::get<StationReceipt>(next_reply(*worker).result) == moved);
+    move.operation = 914;
+    move.action = MarketAction::withdraw;
+    move.listing = 1;
+    REQUIRE_FALSE(worker->submit(1, move));
+    move.listing.reset();
+    move.generation.reset();
+    REQUIRE_FALSE(worker->submit(1, move));
+    move.generation = 1;
+    move.action = MarketAction::post;
+    REQUIRE_FALSE(worker->submit(1, move));
+    for (int i = 0; i < 3; ++i)
+        REQUIRE(std::get<Failure>(next_reply(*worker).result) == Failure::invalid);
+}
+
 TEST_CASE("capped production reserves shared stock and issues one part", "[industry]") {
     auto worker = open_worker();
     REQUIRE_FALSE(worker->submit(3, FactorySample{4000, {}, 1000}));
