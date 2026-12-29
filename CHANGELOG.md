@@ -1,4 +1,12 @@
 ## 📜 Changelog
+### [0.63.0](https://github.com/kyaulabs/ngen/releases/tag/v0.63.0)
+
+#### 🚀 Features
+
+- **persistence:** Commit one encounter handoff against its snapshot ([c5efbab](https://github.com/kyaulabs/ngen/commit/c5efbab30fa56cb4d56d715bdd28d70f68f7c3f3))
+
+- **persistence:** Commit one encounter handoff against its snapshot (#351) ([a94d40e](https://github.com/kyaulabs/ngen/commit/a94d40e335dd0cd146491e46422e2097f6275d5f))
+
 ### [0.62.0](https://github.com/kyaulabs/ngen/releases/tag/v0.62.0)
 
 #### 🚀 Features
