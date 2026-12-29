@@ -24,11 +24,11 @@ engine, game or MCP implementation.
 
 | Field | Value |
 |---|---|
-| Last verified step | **49 — [M10-C #47](https://github.com/kyaulabs/ngen/issues/47)**: [one committed encounter handoff](../evidence/M10/region-handoff.md). Step 56, the [distant nebula](../evidence/M11/distant-nebula.md), passed separately on the X1. |
+| Last verified step | **50 — [M10-D #48](https://github.com/kyaulabs/ngen/issues/48)**: [direct pilot reconnect](../evidence/M10/region-routing.md). Step 56, the [distant nebula](../evidence/M11/distant-nebula.md), passed separately on the X1. |
 | Release scope | [Game-only](../adr/0012-optional-currency-settlement.md#game-only-release-scope): keep the internal economy and exclude external deposits and withdrawals. M12 (57–61, including 57a) is deferred. |
 | Maintenance | The owner allows planned restarts. The [single-pilot checkpoint](../evidence/M6/pilot-restart.md) and [two-pilot shared contact restart](../evidence/M6/contact-restart.md) passed at reference scope. Both pilots [resumed twice](../evidence/M6/second-restart.md) using a new checkpoint after acting. When the active server died without a new checkpoint, the launcher [refused rollback](../evidence/M6/crash-refusal.md). This is not crash recovery, a live game or an M10 transfer. |
 | Recovery target | [Zero confirmed progress lost](simulation-network-persistence.md#server-process-loss) if only the server process dies. The launcher, host and storage must survive. The [two-pilot rehearsal](../evidence/M6/encounter-crash.md) recovered all confirmed progress at six interruption points and across [two consecutive losses](../evidence/M6/encounter-crash.md#two-consecutive-losses). This is not a production guarantee. |
-| Next step | **50 — [M10-D #48](https://github.com/kyaulabs/ngen/issues/48)**: route clients to the committed owner without changing pilot or vessel identity. M11-A–D remain deferred. M13 still requires M10. |
+| Next step | **51 — [M10-E #49](https://github.com/kyaulabs/ngen/issues/49)**: verify 10,000 fault-injected transfers and a dense-boundary scenario against B8. M11-A–D remain deferred. M13 still requires M10. |
 
 Resume request: **“Read `docs/planning/execution-order.md` and continue from the
 next incomplete step.”** A later implementation request supplies the work scope;
@@ -228,7 +228,7 @@ separate. This does not replace single-process operation for ordinary play.
 | 47 | [x] | [M10-A #45](https://github.com/kyaulabs/ngen/issues/45) | Enforce monotonically increasing region epochs at all authoritative write boundaries. |
 | 48 | [x] | [M10-B #46](https://github.com/kyaulabs/ngen/issues/46) | Publish one durably recoverable migration snapshot at an exact tick boundary. |
 | 49 | [x] | [M10-C #47](https://github.com/kyaulabs/ngen/issues/47) | Implement prepare/quiesce/commit/resume for one region transfer. |
-| 50 | [ ] | [M10-D #48](https://github.com/kyaulabs/ngen/issues/48) | Route clients across the committed owner change without resetting identity. |
+| 50 | [x] | [M10-D #48](https://github.com/kyaulabs/ngen/issues/48) | Route clients across the committed owner change without resetting identity. |
 | 51 | [ ] | [M10-E #49](https://github.com/kyaulabs/ngen/issues/49) | Execute 10,000 fault-injected transfers and a dense-boundary scenario. |
 
 **After 51:** accept fencing, durable handoff/recovery, partition and measured-pause
@@ -403,6 +403,7 @@ work advances. Do not use this log instead of the issue's complete acceptance.
 | 47 — M10-A | [Region fence](../evidence/M10/region-fence.md) | PostgreSQL rejected stale ship and cargo mutations for both pilots, including an old command waiting across reassignment. No live transfer yet. |
 | 48 — M10-B | [Region snapshot](../evidence/M10/region-snapshot.md) | After the source exited and PostgreSQL restarted, a fresh process recovered both pilots at tick 3. Contacts, motion and combat matched uninterrupted flight through tick 123. Ownership did not change. |
 | 49 — M10-C | [Region handoff](../evidence/M10/region-handoff.md) | The registry committed the move or cancellation against tick 3. Only the selected owner resumed at tick 4. A healthy source stayed in process on cancellation. No client routing or B8 acceptance. |
+| 50 — M10-D | [Direct reconnect](../evidence/M10/region-routing.md) | Both pilots reauthenticated in reverse order after move or cancellation. They kept their vessels and rejected delayed source replies. Network TSan stopped at the existing GNS warning. B8 remains open. |
 
 [board]: https://github.com/orgs/kyaulabs/projects/4/views/3
 [m6-handoff]: https://github.com/kyaulabs/ngen/issues/132#issuecomment-7464863658

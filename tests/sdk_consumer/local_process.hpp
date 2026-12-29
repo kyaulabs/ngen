@@ -24,7 +24,8 @@ inline void check(bool condition, const char *message) {
 
 inline std::uint16_t free_port() {
     const int probe = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
-    check(probe >= 0, "UDP probe socket failed");
+    if (probe < 0)
+        throw std::runtime_error("UDP probe socket failed");
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
