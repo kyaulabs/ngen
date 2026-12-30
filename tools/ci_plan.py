@@ -41,6 +41,7 @@ FILES = (
       'apps/server/pilot_server.cpp', 'apps/server/pilot_server.hpp', 'tests/fleet.cpp',
       'apps/server/fighter_authority.cpp', 'apps/server/fighter_authority.hpp', 'tests/fighter.cpp',
       'tests/region_fleet.cpp', 'tests/region_snapshot.cpp', 'tests/region_routing.cpp', 'tests/region_probe.hpp',
+      'tests/region_boundary.hpp', 'tests/region_trials.py',
       'tests/replication.cpp', 'tests/net_sessions.cpp', 'tests/pilot_authority.cpp',
       'tests/pilot_prediction.cpp', 'tests/flight_protocol.cpp', 'tests/dev_issuer.cpp'}, NETWORK),
     ({'tests/physics.cpp', 'tests/flight.cpp', 'tests/flight_camera.cpp', 'tests/flight_input.cpp',
