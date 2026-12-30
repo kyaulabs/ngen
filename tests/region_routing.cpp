@@ -420,12 +420,10 @@ void routing(bool trial) {
         check(send_value(fd, 'P') && receive_value<char>(fd) == 'P', "reconnect request");
     report('P');
     bool restart = false;
-    bool retry = false;
     if (trial) {
         while (true) {
             const int command = std::fgetc(stdin);
-            if (command == '.' || command == 'R' || command == '=') {
-                retry = command == '=';
+            if (command == '.' || command == 'R') {
                 restart = command == 'R';
                 if (restart) {
                     read_exact(saved.bytes);
@@ -455,7 +453,8 @@ void routing(bool trial) {
             report(static_cast<char>(command));
         }
     }
-    const auto writer = decision(cut.digest, plan.key.epoch, retry);
+    // A complete grant is actionable without EOF or advance notice of retries.
+    const auto writer = decision(cut.digest, plan.key.epoch, true);
     const bool move = writer != plan.source;
     auto &winner = move ? destination : source;
     auto &loser = move ? source : destination;
@@ -483,13 +482,16 @@ void routing(bool trial) {
             fleet = receive_value<Boundary>(winner.channel, phase_timeout);
         winner.join(5s);
     }
-    if (retry) {
-        // Both clients applied tick 4. A replay acknowledges this completed grant,
-        // never a second startup, even while the pilots are still connected.
+    check(latest.ticket.tick == Tick{4} && latest.ticket.serial == 2, "wrong completion");
+    if (trial)
         report('A');
-        check(decision(cut.digest, plan.key.epoch) == writer && latest.ticket.tick == Tick{4} &&
-                  latest.ticket.serial == 2,
+    // Only acknowledge matching replays of the completed grant. This loop
+    // cannot create a new server or release either pilot for a second tick.
+    for (int next = std::fgetc(stdin); next != EOF; next = std::fgetc(stdin)) {
+        check(std::ungetc(next, stdin) != EOF &&
+                  decision(cut.digest, plan.key.epoch, true) == writer,
               "conflicting completed grant");
+        report('=');
     }
     const auto a = receive_value<Frames>(first.channel);
     const auto b = receive_value<Frames>(second.channel);

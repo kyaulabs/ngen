@@ -188,12 +188,13 @@ def commit(child, reader, coordinator, old, source, epoch, digest, delayed, faul
         expect(sha256(recovered).digest(), digest)
         command = b'R' + recovered
     grant = writer[0].encode() + struct.pack('<Q', epoch + 1) + digest
+    write(child, command + grant)
+    expect(read_exact(child, 1), b'A')
     if fault == 'duplicate':
-        # Retry only after both clients have already applied the winner's tick 4.
-        write(child, b'=' + grant)
-        expect(read_exact(child, 1), b'A')
-        command = b''
-    output, _ = child.communicate(input=command + grant, timeout=15)
+        # No hint in the original grant. Retry after both clients applied tick 4.
+        write(child, grant)
+        expect(read_exact(child, 1), b'=')
+    output, _ = child.communicate(timeout=15)
     expect(child.returncode, 0)
     resumed_tick, *trace = output.splitlines()
     expect(resumed_tick, b'resumed 4')
