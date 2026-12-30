@@ -10,7 +10,7 @@ The [planner](../tools/ci_plan.py) compares the base to the actual checked-out m
 
 | Changed inputs | Additional builds |
 |---|---|
-| Transport, pilot authority, prediction, replication, fleet | Transport Release with physics, fleet, relocated SDK, encounter recovery, handoff and direct pilot reconnect on private PostgreSQL and loopback |
+| Transport, pilot authority, prediction, replication, fleet | Transport Release with physics, fleet, relocated SDK, encounter recovery, handoff, direct reconnect and a [B8 fault and busy-receiver smoke test](../tests/region_trials.py) on private PostgreSQL and loopback. CI does not run the reserved timing trials. |
 | Database migrations and regional store fixtures | Both transport and persistence Release |
 | Other persistence sources | Private PostgreSQL Release and locally built flight and faction probes |
 | Physics, navigation, travel, encounter | Flight, renderer, transport and persistence |

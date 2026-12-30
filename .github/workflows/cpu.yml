@@ -316,6 +316,14 @@ jobs:
             exec runuser -u "$1" -- env "PATH=$2" python3 -B tests/region_handoff.py "$3" \
               server/persistence/migrations build/transport-release/region_snapshot_probe --routing
           ' sh "$(id -un)" "$PATH" "$RUNNER_TEMP/ngen-postgres/prefix/bin"
+      - name: Exercise B8 faults and a busy receiver on private loopback
+        if: matrix.suite == 'transport'
+        run: |
+          sudo unshare --net -- sh -eu -c '
+            ip link set lo up
+            exec runuser -u "$1" -- env "PATH=$2" python3 -B tests/region_trials.py "$3" \
+              server/persistence/migrations build/transport-release/region_snapshot_probe
+          ' sh "$(id -un)" "$PATH" "$RUNNER_TEMP/ngen-postgres/prefix/bin"
       - name: Verify durable transactions and portable restore on private PostgreSQL
         if: matrix.suite == 'persistence'
         run: |

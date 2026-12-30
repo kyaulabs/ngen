@@ -174,7 +174,9 @@ class Selection(unittest.TestCase):
         renderer = core | {'renderer-debug', 'renderer-asan'}
         self.assertEqual(ci.select(['benchmarks/fleet/scenario.cpp', 'docs/x.md']), net)
         self.assertEqual(ci.select(['benchmarks/fleet/support.hpp']), net | {'persistence-release'})
-        self.assertEqual(ci.select(['tests/region_fleet.cpp']), net)
+        for path in ('tests/region_fleet.cpp', 'tests/region_boundary.hpp', 'tests/region_trials.py'):
+            with self.subTest(path=path):
+                self.assertEqual(ci.select([path]), net)
         for path in ('server/persistence/migrations/010_region.sql',
                      'server/persistence/migrations/011_region_snapshot.sql',
                      'tests/region_fence.py', 'tests/region_snapshot.py', 'tests/region_handoff.py'):
