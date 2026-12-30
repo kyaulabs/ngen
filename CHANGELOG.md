@@ -1,4 +1,22 @@
 ## 📜 Changelog
+### [0.64.1](https://github.com/kyaulabs/ngen/releases/tag/v0.64.1)
+
+#### 🐛 Fixes
+
+- **region:** Acknowledge repeated grants without advance notice ([878aa87](https://github.com/kyaulabs/ngen/commit/878aa879a5bf0832bba9d2d030a087bd67e22891))
+
+- **region:** Handle repeated grants and verify handoff recovery (#357) ([ca63896](https://github.com/kyaulabs/ngen/commit/ca63896f39c6aff704eae89c6ea430b50d7ae8c0))
+
+
+#### 📝 Documentation
+
+- **region:** Record the two-process handoff acceptance ([078239d](https://github.com/kyaulabs/ngen/commit/078239d0fcc4843b2b64240836992ceff7f8ad67))
+
+
+#### 🧪 Tests
+
+- **region:** Exercise interrupted handoffs with two live pilots ([3599456](https://github.com/kyaulabs/ngen/commit/35994561a6ff8d105aae275339cee60bf79feb0f))
+
 ### [0.64.0](https://github.com/kyaulabs/ngen/releases/tag/v0.64.0)
 
 #### 🚀 Features

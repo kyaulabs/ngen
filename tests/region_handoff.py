@@ -249,8 +249,8 @@ def rehearse(db, migrations, probe, scenario):
         print(f'{scenario}: {db.query(OWNER)} resumed tick 4, one deposit')
 
 
-def exercise(pg_bin, migrations, check, *args):
-    with tempfile.TemporaryDirectory(prefix='ngen-handoff-', dir='/tmp') as scratch:
+def exercise(pg_bin, migrations, check, *args, directory='/tmp'):
+    with tempfile.TemporaryDirectory(prefix='ngen-handoff-', dir=directory) as scratch:
         db = Fixture(Path(scratch), None, pg_bin, migrations / '001_ledger.sql')
         db.start()
         try:

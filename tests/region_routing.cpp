@@ -1,7 +1,10 @@
 #include "client/region_route.hpp"
 #include "encounter_retention.hpp"
+#include "net/protocol/pilot_bytes.hpp"
+#include "region_boundary.hpp"
 #include "region_probe.hpp"
 #include <cmath>
+#include <steam/isteamnetworkingutils.h>
 
 namespace ngen::test::region {
 namespace {
@@ -10,9 +13,22 @@ using client::RegionOwner;
 namespace pilot = net::pilot;
 namespace rep = net::replication;
 constexpr std::array approved{seats[0].identity, seats[1].identity};
-constexpr RegionOwner original{transfer.region, transfer.epoch, 4, 11, {1}};
-constexpr RegionOwner moved{transfer.region, transfer.epoch + 1, 5, 12, {3}};
-constexpr RegionOwner cancelled{transfer.region, transfer.epoch + 1, 4, 13, {3}};
+struct Plan {
+    Authority::Transfer key{transfer};
+    unsigned char source{'n'};
+    enum Mode : unsigned char { normal, partition, unavailable, dense, cut_loss } mode{};
+    RegionOwner original() const {
+        return {key.region, key.epoch, source == 'n' ? 4U : 5U, 11 + 4 * (key.epoch - 1), {1}};
+    }
+    RegionOwner target(bool move) const {
+        const auto from = original();
+        return {key.region,
+                key.epoch + 1,
+                move ? 9 - from.server : from.server,
+                from.instance + (move ? 1U : 2U),
+                {3}};
+    }
+};
 
 // Each authenticated client acknowledges the full view, then flies one tick.
 struct Events final : net::ListenerEvents {
@@ -64,7 +80,12 @@ struct Events final : net::ListenerEvents {
     }
 };
 
-void exchange(int fd, Authority &owner, RegionOwner origin) {
+struct Impact {
+    std::size_t cause{};
+    unsigned rival{}, bystander{};
+};
+
+void exchange(int fd, Authority &owner, RegionOwner origin, bool partition = false) {
     Events events;
     const auto port = free_port();
     auto listener =
@@ -79,13 +100,34 @@ void exchange(int fd, Authority &owner, RegionOwner origin) {
     Retention retention(fd, owner, {origin.instance});
     check(retention.stage([] { return std::monostate{}; }), "initial retention");
     (void)retention.release();
+    // GNS test knobs are process-global. This isolated receiver owns one listener.
+    const auto loss = [](float percent) {
+        auto &utils = *SteamNetworkingUtils();
+        check(utils.SetGlobalConfigValueFloat(k_ESteamNetworkingConfig_FakePacketLoss_Send,
+                                              percent) &&
+                  utils.SetGlobalConfigValueFloat(k_ESteamNetworkingConfig_FakePacketLoss_Recv,
+                                                  percent),
+              "cannot configure loopback partition");
+    };
+    if (partition)
+        loss(100.F);
     events.publish(*listener, initial);
+    if (partition) {
+        const auto end = std::chrono::steady_clock::now() + 60ms;
+        do {
+            (void)listener->poll();
+            check(!events.failed && events.received_count == std::array{0U, 0U},
+                  "baselines acknowledged during partition");
+            std::this_thread::sleep_for(1ms);
+        } while (std::chrono::steady_clock::now() < end);
+        loss(0.F);
+    }
     events.wait(*listener, [&] { return events.received_count == std::array{2U, 2U}; });
     check(retention.stage([&] {
         for (std::size_t i = 0; i < seats.size(); ++i)
             check(!owner.submit(events.peers[i], events.inputs[i]), "input refused");
         const auto updates = value(owner.step(), "shared tick");
-        if (origin == original) {
+        if (origin.cut == Tick{1}) {
             const security::Action shot{security::Source::projectile, combat::Ship::rival,
                                         security::Spread::chain};
             check(value(owner.act(events.peers[0], initial[0].lease, {2}, shot), "shot") ==
@@ -109,32 +151,52 @@ void exchange(int fd, Authority &owner, RegionOwner origin) {
     events.publish(*listener, states());
     events.wait(*listener, [&] { return control_ready(fd); });
     check(receive_value<char>(fd) == 'q', "exchange not complete");
+    if (origin.cut == Tick{3}) {
+        const auto &game = owner.encounter();
+        const auto health = game.health();
+        check(send_value(fd,
+                         Impact{game.crimes()[1].cause, health.rival.hull, health.bystander.hull}),
+              "combat report");
+    }
 }
 
-void simulate(int fd, bool source) {
+void simulate(int fd, const Plan &plan, bool source) {
     Authority::Migration saved;
+    std::future<Boundary> busy;
     if (source) {
-        auto owner = value(Authority::create(seats, {original.instance}, field), "source");
-        exchange(fd, *owner, original);
-        saved = value(owner->quiesce(transfer), "quiesce");
+        auto owner = value(Authority::create(seats, {plan.original().instance}, field), "source");
+        exchange(fd, *owner, plan.original());
+        saved = value(owner->quiesce(plan.key), "quiesce");
         check(saved.tick == Tick{3} && send_value(fd, saved), "transfer cut");
     } else {
+        if (plan.mode == Plan::dense) {
+            std::promise<void> ready;
+            auto started = ready.get_future();
+            busy = std::async(std::launch::async, dense_boundary, std::move(ready));
+            started.get();
+        }
         check(send_value(fd, 'R'), "prepare");
         saved = receive_value<Authority::Migration>(fd, phase_timeout);
     }
-    const auto target = source ? cancelled : moved;
+    const auto target = plan.target(!source);
     std::optional<Authority::Recovered> candidate;
     if (!source) {
-        candidate = load(saved, {target.instance});
+        candidate = load(saved, {target.instance}, plan.key);
         check(send_value(fd, 'L'), "load");
     }
-    const auto grant = receive_value<char>(fd, phase_timeout);
+    auto grant = receive_value<char>(fd, phase_timeout);
+    if (source && grant == 'C') {
+        check(send_value(fd, plan.key.epoch), "delayed writer");
+        grant = receive_value<char>(fd, phase_timeout);
+    }
     if (grant == 'q')
         return;
     check(grant == 'a', "missing decision");
     if (source)
-        candidate = load(saved, {target.instance});
-    exchange(fd, *candidate->owner, target);
+        candidate = load(saved, {target.instance}, plan.key);
+    exchange(fd, *candidate->owner, target, plan.mode == Plan::partition);
+    if (busy.valid())
+        check(send_value(fd, busy.get()), "fleet results");
 }
 
 struct Delivery {
@@ -156,10 +218,17 @@ auto receive_view(net::Client &connection) {
     });
 }
 
+struct Frames {
+    unsigned count{};
+    long long gap{}, first{};
+};
+
 void pilot_process(int fd, server::Seat controlled) {
     const auto seat = controlled.identity == approved[0] ? 0U : 1U;
     client::RegionRoute route({.region = transfer.region, .vessel = controlled.vessel});
     std::optional<Delivery> delayed;
+    Frames frames;
+    std::jthread presentation;
     for (const bool reconnect : {false, true}) {
         const auto origin = receive_value<RegionOwner>(fd, phase_timeout);
         const auto port = receive_value<std::uint16_t>(fd);
@@ -200,6 +269,26 @@ void pilot_process(int fd, server::Seat controlled) {
               "wrong receipt");
         if (!reconnect) {
             delayed = received; // Defer the old connection's entire delivery past the decision.
+            // Headless presentation owns an immutable copy, never the live pilot route.
+            presentation = std::jthread([view = route.view(), seat, controlled, &frames,
+                                         start = now_ns()](const std::stop_token &stop) {
+                auto previous = start;
+                while (!stop.stop_requested()) {
+                    const auto now = now_ns();
+                    if (view.count != 3 || view.items[seat].id != controlled.vessel ||
+                        view.items[seat].priority != rep::Priority::controlled) {
+                        frames.count = 0;
+                        return;
+                    }
+                    if (!frames.count)
+                        frames.first = now;
+                    ++frames.count;
+                    frames.gap = std::max(frames.gap, now - previous);
+                    previous = now;
+                    std::this_thread::sleep_for(16667us);
+                }
+                frames.gap = std::max(frames.gap, now_ns() - previous);
+            });
             check(send_value(fd, 'b') && receive_value<char>(fd, phase_timeout) == 'P', "pause");
             route.pause();
             connection.reset();
@@ -221,12 +310,20 @@ void pilot_process(int fd, server::Seat controlled) {
                       received.motion.applied_sequence == 1 && received.view.size < full.size &&
                       reply == rep::Feedback{{4}, rep::Response::applied},
                   "missing fresh delta");
-            check(send_value(fd, 'b') && receive_value<char>(fd) == 'q', "finish");
+            check(send_value(fd, 'b'), "delivery");
+            presentation.request_stop();
+            presentation.join();
+            check(frames.count && send_value(fd, frames) && receive_value<char>(fd) == 'q',
+                  "finish");
         }
     }
 }
 
-void admit(int host, const std::array<int, 2> &pilots, RegionOwner origin, Publication &latest) {
+struct Timing {
+    long long retained{}, delivered{};
+    Impact hit;
+};
+Timing admit(int host, const std::array<int, 2> &pilots, RegionOwner origin, Publication &latest) {
     // One development root per pinned listener. Provision after all forks.
     const std::array subjects{dev::Subject{net::EndpointRole::server, origin.server},
                               dev::Subject{net::EndpointRole::client, approved[0]},
@@ -237,32 +334,59 @@ void admit(int host, const std::array<int, 2> &pilots, RegionOwner origin, Publi
     sign_request(*issuer, host, subjects[0], 120s);
     const auto port = receive_value<std::uint16_t>(host);
     for (std::size_t n = 0; n < pilots.size(); ++n) {
-        const auto i = origin == original ? n : 1 - n;
+        const auto i = origin.cut == Tick{1} ? n : 1 - n;
         const auto fd = pilots[i];
         check(send_value(fd, origin) && send_value(fd, port) && send_value(fd, root), "route");
         sign_request(*issuer, fd, subjects[i + 1], 120s);
         check(receive_value<char>(fd) == 'j', "pilot join");
     }
+    Timing times;
     latest = {};
-    for (const auto tick : {origin.cut, origin == original ? Tick{3} : Tick{4}}) {
+    for (const auto tick : {origin.cut, origin.cut == Tick{1} ? Tick{3} : Tick{4}}) {
         retain(host, latest, origin.instance, tick);
+        times.retained = now_ns();
         check(send_value(host, latest.ticket), "retention receipt");
     }
     for (const auto fd : pilots)
         check(receive_value<char>(fd) == 'b', "delivery");
+    times.delivered = now_ns();
     check(send_value(host, 'q'), "stop listener");
+    if (origin.cut == Tick{3}) {
+        times.hit = receive_value<Impact>(host);
+        check(times.hit.cause == 1 && times.hit.rival == 80 && times.hit.bystander == 80,
+              "wrong resumed damage or cause");
+    }
+    return times;
+}
+
+void interrupt(Child &child) {
+    check(child.process > 0 && kill(child.process, SIGKILL) == 0, "interruption");
+    const auto status = child.wait_status(5s);
+    check(WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL, "server not killed");
 }
 } // namespace
 
-void routing() {
-    Child north([](int fd) { simulate(fd, true); });
-    Child south([&](int fd) {
-        close(north.channel);
-        simulate(fd, false);
+void routing(bool trial) {
+    Plan plan;
+    if (trial) {
+        std::array<unsigned char, 10> header{};
+        read_exact(header);
+        pilot::detail::Reader in(header);
+        plan.source = in.byte();
+        const auto epoch = in.read<std::uint64_t>();
+        check((plan.source == 'n' || plan.source == 's') && epoch && epoch <= 20000, "bad trial");
+        plan.key = {7, epoch, 80 + epoch};
+        plan.mode = static_cast<Plan::Mode>(in.byte());
+        check(plan.mode <= Plan::cut_loss, "bad mode");
+    }
+    Child source([&](int fd) { simulate(fd, plan, true); });
+    Child destination([&](int fd) {
+        close(source.channel);
+        simulate(fd, plan, false);
     });
     const auto client = [&](int fd, server::Seat seat) {
-        close(north.channel);
-        close(south.channel);
+        close(source.channel);
+        close(destination.channel);
         pilot_process(fd, seat);
     };
     Child first([&](int fd) { client(fd, seats[0]); });
@@ -271,29 +395,119 @@ void routing() {
         client(fd, seats[1]);
     });
     const std::array pilots{first.channel, second.channel};
-    check(receive_value<char>(south.channel) == 'R', "no destination");
+    check(receive_value<char>(destination.channel, phase_timeout) == 'R', "no destination");
     Publication latest;
-    admit(north.channel, pilots, original, latest);
-    const auto cut = receive_value<Authority::Migration>(north.channel);
+    const auto before = admit(source.channel, pilots, plan.original(), latest);
+    const auto cut = receive_value<Authority::Migration>(source.channel);
+    if (plan.mode == Plan::cut_loss)
+        interrupt(source);
     publish(cut);
     Authority::Migration saved;
     read_exact(saved.digest);
     read_exact(saved.bytes);
-    check(saved.digest == cut.digest && saved.bytes == cut.bytes &&
-              send_value(south.channel, saved) && receive_value<char>(south.channel) == 'L',
-          "wrong published snapshot");
-    report('L');
+    check(saved.digest == cut.digest && saved.bytes == cut.bytes, "wrong published snapshot");
+    if (plan.mode == Plan::unavailable) {
+        interrupt(destination);
+        report('U');
+    } else {
+        check(send_value(destination.channel, saved) &&
+                  receive_value<char>(destination.channel) == 'L',
+              "destination did not load");
+        report('L');
+    }
     check(std::fgetc(stdin) == 'P', "missing pending decision");
     for (const auto fd : pilots)
         check(send_value(fd, 'P') && receive_value<char>(fd) == 'P', "reconnect request");
     report('P');
-    const bool move = decision(cut.digest) == 's';
-    auto &winner = move ? south : north;
-    (move ? north : south).finish();
-    check(send_value(winner.channel, 'a'), "authorize");
-    admit(winner.channel, pilots, move ? moved : cancelled, latest);
-    winner.join(5s);
+    bool restart = false;
+    if (trial) {
+        while (true) {
+            const int command = std::fgetc(stdin);
+            if (command == '.' || command == 'R') {
+                restart = command == 'R';
+                if (restart) {
+                    read_exact(saved.bytes);
+                    check(saved.bytes == cut.bytes, "replacement snapshot mismatch");
+                }
+                break;
+            }
+            if (command == 'S') {
+                int status{};
+                check(source.process > 0 && kill(source.process, SIGSTOP) == 0 &&
+                          waitpid(source.process, &status, WUNTRACED) == source.process &&
+                          WIFSTOPPED(status) && WSTOPSIG(status) == SIGSTOP,
+                      "source not stopped");
+                report('S');
+                continue;
+            }
+            if (command == 'C') {
+                check(source.process > 0 && kill(source.process, SIGCONT) == 0 &&
+                          send_value(source.channel, 'C') &&
+                          receive_value<std::uint64_t>(source.channel) == plan.key.epoch,
+                      "paused writer changed epoch");
+                report('C');
+                continue;
+            }
+            check(command == 'K' || command == 'D', "unknown interruption");
+            interrupt(command == 'K' ? source : destination);
+            report(static_cast<char>(command));
+        }
+    }
+    // A complete grant is actionable without EOF or advance notice of retries.
+    const auto writer = decision(cut.digest, plan.key.epoch, true);
+    const bool move = writer != plan.source;
+    auto &winner = move ? destination : source;
+    auto &loser = move ? source : destination;
+    if (loser.process > 0)
+        loser.finish();
+    check(restart == (winner.process == -1), "incorrect restart decision");
+    auto target = plan.target(move);
+    Timing after;
+    std::optional<Boundary> fleet;
+    if (restart) {
+        target.instance = plan.original().instance + 3;
+        Child replacement([&](int fd) {
+            for (const int inherited :
+                 {source.channel, destination.channel, first.channel, second.channel})
+                close(inherited);
+            auto loaded = load(saved, {target.instance}, plan.key);
+            exchange(fd, *loaded.owner, target);
+        });
+        after = admit(replacement.channel, pilots, target, latest);
+        replacement.join(5s);
+    } else {
+        check(send_value(winner.channel, 'a'), "authorize");
+        after = admit(winner.channel, pilots, target, latest);
+        if (plan.mode == Plan::dense)
+            fleet = receive_value<Boundary>(winner.channel, phase_timeout);
+        winner.join(5s);
+    }
+    check(latest.ticket.tick == Tick{4} && latest.ticket.serial == 2, "wrong completion");
+    if (trial)
+        report('A');
+    // Only acknowledge matching replays of the completed grant. This loop
+    // cannot create a new server or release either pilot for a second tick.
+    for (int next = std::fgetc(stdin); next != EOF; next = std::fgetc(stdin)) {
+        check(std::ungetc(next, stdin) != EOF &&
+                  decision(cut.digest, plan.key.epoch, true) == writer,
+              "conflicting completed grant");
+        report('=');
+    }
+    const auto a = receive_value<Frames>(first.channel);
+    const auto b = receive_value<Frames>(second.channel);
     first.finish();
     second.finish();
+    std::puts("resumed 4");
+    if (trial)
+        std::printf("%lld %lld %lld %u %lld %u %lld %zu %u %u %lld %lld\n", before.retained,
+                    after.retained, after.delivered, a.count, a.gap, b.count, b.gap,
+                    after.hit.cause, after.hit.rival, after.hit.bystander, a.first, b.first);
+    if (fleet) {
+        for (const auto &step : fleet->steps) {
+            const auto &t = step.totals;
+            std::printf("%lu %lld %lld %lld %lu %lu %lu %lu %lu\n", t.steps, step.start, step.end,
+                        step.deadline, t.sweeps, t.hits, t.misses, t.views, fleet->resolved);
+        }
+    }
 }
 } // namespace ngen::test::region

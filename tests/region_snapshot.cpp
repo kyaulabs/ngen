@@ -46,10 +46,10 @@ Authority::Migration freeze() {
     return saved;
 }
 
-Authority::Recovered load(const Authority::Migration &saved, server::AuthorityInstance instance) {
-    auto restored =
-        value(Authority::recover(transfer, seats, instance, {3}, saved.digest, saved.bytes, field),
-              "recover");
+Authority::Recovered load(const Authority::Migration &saved, server::AuthorityInstance instance,
+                          Authority::Transfer key) {
+    auto restored = value(
+        Authority::recover(key, seats, instance, {3}, saved.digest, saved.bytes, field), "recover");
     auto &owner = *restored.owner;
     const auto &game = owner.encounter();
     check(restored.frame.tick == Tick{3} && restored.frame.epoch == 1 &&
@@ -135,17 +135,16 @@ void publish(const Authority::Migration &saved) {
     check(std::fflush(stdout) == 0, "flush");
 }
 
-unsigned char decision(const Authority::Digest &expected) {
-    std::array<unsigned char, 9> grant{};
-    Authority::Digest digest{};
+unsigned char decision(const Authority::Digest &expected, std::uint64_t epoch, bool allow_retry) {
+    std::array<unsigned char, 9 + Authority::Digest{}.size()> grant{};
     read_exact(grant);
-    read_exact(digest);
     pilot::detail::Reader in(grant);
     const auto writer = in.byte();
-    check((writer == 'n' || writer == 's') && in.read<std::uint64_t>() == transfer.epoch + 1 &&
-              digest == expected,
+    check((writer == 'n' || writer == 's') && in.read<std::uint64_t>() == epoch + 1 &&
+              std::ranges::equal(std::span{grant}.subspan(9), expected),
           "wrong owner, epoch or snapshot");
-    check(std::fgetc(stdin) == EOF && !std::ferror(stdin), "extra grant bytes");
+    if (!allow_retry)
+        check(std::fgetc(stdin) == EOF && !std::ferror(stdin), "extra grant bytes");
     return writer;
 }
 
@@ -174,9 +173,8 @@ int main(int argc, char **argv) try {
     if (argc != 2)
         return 2;
     const std::string_view mode{argv[1]};
-    if (mode == "--route") {
-        routing();
-        std::puts("resumed 4");
+    if (mode == "--route" || mode == "--trial") {
+        routing(mode == "--trial");
     } else if (mode == "--publish" || mode == "--source") {
         const auto saved = freeze();
         publish(saved);

@@ -47,7 +47,7 @@ For the [migration snapshot](../evidence/M10/region-snapshot.md), stop accepting
 
 The [ownership decision](../evidence/M10/region-handoff.md) references that committed snapshot and consumes one epoch on either outcome. The owner chose to keep a healthy source process waiting. If the destination fails before commitment, the source rebuilds the stopped encounter in the same process, with a new authority and fresh controls, only after the registry confirms cancellation. A lost decision reply is not a cancellation. Once the destination owns the region, never return to the source on that transfer. The decision itself does not reroute clients.
 
-The owner chose [direct reconnect](../evidence/M10/region-routing.md), not a relay. Wait for the committed decision, then authenticate each pilot to the selected server and rebuild motion and interest baselines for the same vessel. Keep the original connection's route with delayed messages. Reusing a server identity on cancellation does not revive its previous epoch. B8 and independent distributed-systems review remain open.
+The owner chose [direct reconnect](../evidence/M10/region-routing.md), not a relay. Wait for the committed decision, then authenticate each pilot to the selected server and rebuild motion and interest baselines for the same vessel. Keep the original connection's route with delayed messages. Reusing a server identity on cancellation does not revive its previous epoch. [B8 and independent distributed-systems re-review](../evidence/M10/acceptance.md) passed for this same-host scope. The owner selected a separate dense B7 fleet inside the receiving process, not a split of the incoming contact group. The result does not adopt the broader proposal.
 
 ## Planned maintenance
 

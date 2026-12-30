@@ -273,6 +273,8 @@ Deliver two simulation processes sharing one logical universe under a single-wri
 
 Performance gate: maintain M9 steady-state tick budgets and target a fault-free transfer pause ≤500 ms at P95 for the declared region payload. Fault recovery may pause longer but cannot compromise ownership. Preserve transfer latency distributions, payload sizes and recovery timelines. Independent distributed-systems review must approve fencing, rollback boundaries and partition behavior. Passing two nodes does not prove five-figure concurrency.
 
+[M10 acceptance](../evidence/M10/acceptance.md): 10,000 faulted moves and 4,000 separate cancellations preserved the tested cargo, salvage and combat outcomes. Healthy authority-pause p95 was 216–218 ms. The independent dense B7 fleet inside the receiving process met every measured deadline. Distributed-systems re-review passed after correcting unannounced grant retries. This covers one trusted host and a headless retained view, not a deployed service.
+
 ## C1 — Deliver a reusable 3D creator SDK and toolchain
 
 Deliver a supported path from new project to authored, tested, packaged game without engine-core edits or private flagship assets. This mandatory creator track starts from M3 alongside M4. C1-A/B precede M5 expansion; full C1 can ship independently of the MMO. The [creator plan](creator-toolchain.md) defines scope and trust boundaries. C1-D retains former M11-F issue #55; preserve its identity rather than duplicate the editor work.
